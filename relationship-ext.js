@@ -355,7 +355,7 @@
       return jCard({
         tag: pTitle(L),
         person: personObj(L, "sad"),
-        iconSrc: "emoji/1f614.png",
+        iconSrc: "emoji/1f61e.png",
         title: "Not Tonight",
         lead: declineReason,
         bars: [
@@ -1408,7 +1408,7 @@
     const ll = langObj(x);
     const headerRows =
       `<div class="sec">${esc(L.first)} ${esc(L.last)} · ${esc(phaseLabel(L))}</div>` +
-      `<div class="row sm"><img src="emoji/1f496.png"><div class="t"><b>Depth Profile</b><span>Trust ${x.trust}% · Passion ${x.passion}% · Chemistry ${x.chemistry}%</span></div></div>` +
+      `<div class="row sm"><img src="emoji/1f498.png"><div class="t"><b>Depth Profile</b><span>Trust ${x.trust}% · Passion ${x.passion}% · Chemistry ${x.chemistry}%</span></div></div>` +
       `<div class="row sm"><img src="emoji/1f4ac.png"><div class="t"><b>Love Language</b><span>${x.langKnown ? `${esc(ll.name)} — ${esc(ll.hint)}` : "Unknown (have a Deep Talk to discover!)"}</span></div></div>`;
 
     const mems = x.memories
@@ -1495,7 +1495,7 @@
         jCard({
           tag: pTitle(L),
           person: personObj(L, "sad"),
-          iconSrc: "emoji/1f614.png",
+          iconSrc: "emoji/1f61e.png",
           title: "Growing Distant",
           surprise: true,
           lead: `${L.first} sat down beside you. "Lately it feels like we're just roommates. I miss when we actually made time for each other."`,
@@ -1833,7 +1833,7 @@
 
     const html =
       `<div class="sec" data-rext="depth">Relationship Extended · ${esc(phase)}</div>` +
-      `<div class="row sm" data-rext="stats"><img src="emoji/1f496.png"><div class="t"><b>Bond Meters</b><span>${meterBar("Trust", x.trust)}${meterBar("Passion", x.passion)}${meterBar("Chem", x.chemistry)}</span></div>${chevHtml()}</div>` +
+      `<div class="row sm" data-rext="stats"><img src="emoji/1f498.png"><div class="t"><b>Bond Meters</b><span>${meterBar("Trust", x.trust)}${meterBar("Passion", x.passion)}${meterBar("Chem", x.chemistry)}</span></div>${chevHtml()}</div>` +
       rows
         .map(
           ([id, ico, title, desc]) =>

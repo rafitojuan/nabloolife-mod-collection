@@ -390,7 +390,7 @@
     const curOv = OVERRIDE_PRESETS.find((p) => p.id === cfg.override) || OVERRIDE_PRESETS[0];
 
     const row = (id, ico, title, desc, checked) =>
-      `<div class="row sm" data-cf="${id}" data-nosort="1"><img src="emoji/${ico}.png"><div class="t"><b>${title}</b><span>${desc}</span></div>${
+      `<div class="row sm" data-cf="${id}" data-nosort="1"><img src="${ico}"><div class="t"><b>${title}</b><span>${desc}</span></div>${
         checked != null ? `<span style="font-weight:800;font-size:13px;color:${checked ? "#2ea043" : "#777"}">${checked ? "✓" : ""}</span>` : ""
       }</div>`;
 
@@ -398,15 +398,15 @@
       `<div class="sec">Live Preview (${activeSymbol().trim()} · Rate ${activeRate()}x)</div>` +
       `<div class="mm-foot" style="padding:10px 14px;text-align:left;font-weight:700;line-height:1.5">${previewText}</div>` +
       `<div class="sec">Format Style</div>` +
-      row("mode_compact_k", "1f4b5", "Compact (K / M / B / T / Q)", "1,000,000,000 → 1B · 25,000 → 25K", cfg.mode === "compact_k") +
-      row("mode_compact_m", "1f4b0", "Compact M+ (No K)", "1,000,000,000 → 1B · 25,000 → 25,000", cfg.mode === "compact_m") +
-      row("mode_indo", "1f1ee-1f1e9", "Indonesian Style (Rb / Jt / M / T)", "1.000.000.000 → 1M · 1.500.000 → 1,5Jt", cfg.mode === "indo") +
-      row("mode_full", "1f522", "Full Digits", "Always show full numbers (1,000,000,000)", cfg.mode === "full") +
+      row("mode_compact_k", "emoji/1f4b5.png", "Compact (K / M / B / T / Q)", "1,000,000,000 → 1B · 25,000 → 25K", cfg.mode === "compact_k") +
+      row("mode_compact_m", "emoji/1f4b0.png", "Compact M+ (No K)", "1,000,000,000 → 1B · 25,000 → 25,000", cfg.mode === "compact_m") +
+      row("mode_indo", "flags/id.png", "Indonesian Style (Rb / Jt / M / T)", "1.000.000.000 → 1M · 1.500.000 → 1,5Jt", cfg.mode === "indo") +
+      row("mode_full", "emoji/1f4cb.png", "Full Digits", "Always show full numbers (1,000,000,000)", cfg.mode === "full") +
       `<div class="sec">Precision & Separator</div>` +
-      row("dec_cycle", "1f3af", `Max Decimals: ${cfg.decimals}`, "Tap to cycle 0 / 1 / 2 (trailing zeros auto-trimmed)") +
-      row("sep_cycle", "1f524", `Separator: ${cfg.sep === "auto" ? "Auto" : cfg.sep === "dot" ? "Dot (1.000,5)" : "Comma (1,000.5)"}`, "Tap to cycle Auto / Comma / Dot") +
+      row("dec_cycle", "emoji/1f4cf.png", `Max Decimals: ${cfg.decimals}`, "Tap to cycle 0 / 1 / 2 (trailing zeros auto-trimmed)") +
+      row("sep_cycle", "emoji/1f4dd.png", `Separator: ${cfg.sep === "auto" ? "Auto" : cfg.sep === "dot" ? "Dot (1.000,5)" : "Comma (1,000.5)"}`, "Tap to cycle Auto / Comma / Dot") +
       `<div class="sec">Display Currency</div>` +
-      row("ov_cycle", "1f30d", `Currency: ${curOv.label}`, "Tap to cycle Auto (Country) / USD / IDR / EUR / GBP / JPY / SGD / MYR / KRW");
+      row("ov_cycle", "emoji/1f310.png", `Currency: ${curOv.label}`, "Tap to cycle Auto (Country) / USD / IDR / EUR / GBP / JPY / SGD / MYR / KRW");
 
     const bind = (id, fn) => {
       const el = listEl.querySelector(`[data-cf="${id}"]`);
@@ -480,7 +480,7 @@
           const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
           if (listEl && !document.getElementById("cfMenuRow")) {
             const rowHtml =
-              `<div class="row" id="cfMenuRow" data-nosort="1"><img src="emoji/1f4b1.png">` +
+              `<div class="row" id="cfMenuRow" data-nosort="1"><img src="ui/gear.png">` +
               `<div class="t"><b>Currency Format</b><span>${modeLabel(cfg.mode)} · ${activeSymbol().trim()}</span></div>` +
               (typeof CHEV !== "undefined" ? CHEV : "") +
               `</div>`;
