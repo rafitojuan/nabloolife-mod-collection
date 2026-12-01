@@ -20,7 +20,8 @@
 
   if (window.FL_REL_EXT) return;
 
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
+  let relExtActive = true;
   const LOVE_LANGUAGES = [
     { id: "time", name: "Quality Time", hint: "Loves dates, getaways, and undivided attention" },
     { id: "words", name: "Words of Affirmation", hint: "Loves deep talks, vows, and heartfelt appreciation" },
@@ -127,17 +128,29 @@
   };
   const isAbroad = (L) => {
     if (!L) return false;
+    const s = st();
+    const lc =
+      (L.internationalDateV1 && L.internationalDateV1.country) ||
+      L.residenceCountry ||
+      L.livesIn ||
+      (L.npcLocationExpansionV1 && L.npcLocationExpansionV1.country) ||
+      L.country;
+    if (s && lc && s.country && lc !== s.country) return true;
     try {
       if (typeof livesAbroad === "function") return !!livesAbroad(L);
     } catch {
       // fallback
     }
-    const s = st();
-    const lc = L.livesIn || L.country;
-    return !!(s && lc && s.country && lc !== s.country);
+    return false;
   };
   const abroadCountryName = (L) => {
-    const code = L && (L.livesIn || L.country);
+    const code =
+      L &&
+      ((L.internationalDateV1 && L.internationalDateV1.country) ||
+        L.residenceCountry ||
+        L.livesIn ||
+        (L.npcLocationExpansionV1 && L.npcLocationExpansionV1.country) ||
+        L.country);
     if (!code) return "abroad";
     try {
       if (typeof COUNTRIES !== "undefined" && COUNTRIES[code]) return COUNTRIES[code][0] || code.toUpperCase();
@@ -427,17 +440,33 @@
     return "Navigating Life";
   }
 
+  function hasActiveLuxPregnancy(s, L) {
+    if (!s || !Array.isArray(s.modPregnanciesV42) || !s.modPregnanciesV42.length) return false;
+    return s.modPregnanciesV42.some(
+      (p) =>
+        p &&
+        p.status !== "lossPending" &&
+        p.status !== "loss" &&
+        p.status !== "ended" &&
+        p.status !== "born" &&
+        (!L || (p.other && p.other.first === L.first && p.other.last === L.last)),
+    );
+  }
+
   function hasActivePregnancyWith(L) {
     const s = st();
-    if (!s || !Array.isArray(s.babies) || !s.babies.length) return false;
-    return s.babies.some((b) => b && b.keep && b.other && b.other.first === L.first && b.other.last === L.last);
+    if (!s || !L) return false;
+    const nat =
+      Array.isArray(s.babies) &&
+      s.babies.some((b) => b && b.keep && b.other && b.other.first === L.first && b.other.last === L.last);
+    return nat || hasActiveLuxPregnancy(s, L);
   }
 
   function calcPregnancyOdds(L, opts = {}) {
     const s = st();
     if (!s || !L) return 0;
     if (L.g === bioSex()) return 0;
-    if (Array.isArray(s.babies) && s.babies.length) return 0;
+    if ((Array.isArray(s.babies) && s.babies.length) || hasActiveLuxPregnancy(s, bioSex() === "f" ? null : L)) return 0;
     const x = extOf(L);
     if (s.sterilized || x.sterilized) return 0;
 
@@ -1045,8 +1074,35 @@
         const acceptProb = clampN(25 + (L.rel ?? 50) * 0.45 + x.trust * 0.3 + (L.married ? 20 : 0), 20, 95) / 100;
         if (ch(acceptProb)) {
           s.money -= moveCost;
+          const homeCity = s.city || (typeof COUNTRIES !== "undefined" && COUNTRIES[s.country] && COUNTRIES[s.country][1]) || "";
           L.livesIn = s.country;
           L.country = s.country;
+          L.residenceCountry = s.country;
+          L.currentCountry = s.country;
+          L.modRelationshipResidenceV31 = s.country;
+          L.modFriendResidence = s.country;
+          if (homeCity) {
+            L.city = homeCity;
+            L.residenceCity = homeCity;
+            L.livesInCity = homeCity;
+            L.currentCity = homeCity;
+          }
+          if (L.internationalDateV1 && typeof L.internationalDateV1 === "object") {
+            L.internationalDateV1.country = s.country;
+            if (homeCity) L.internationalDateV1.city = homeCity;
+            L.internationalDateV1.relocated = true;
+          }
+          if (L.npcLocationExpansionV1 && typeof L.npcLocationExpansionV1 === "object") {
+            L.npcLocationExpansionV1.country = s.country;
+            if (homeCity) L.npcLocationExpansionV1.city = homeCity;
+          }
+          if (L.__npcVacationLocationV1 && typeof L.__npcVacationLocationV1 === "object") {
+            L.__npcVacationLocationV1 = { country: s.country, city: homeCity || L.__npcVacationLocationV1.city };
+          }
+          if (L.look && L.look.__npcSwitchResidenceV1 && typeof L.look.__npcSwitchResidenceV1 === "object") {
+            L.look.__npcSwitchResidenceV1.country = s.country;
+            if (homeCity) L.look.__npcSwitchResidenceV1.city = homeCity;
+          }
           L.rel = clampN((L.rel ?? 50) + ri(8, 14));
           x.trust = clampN(x.trust + ri(8, 12));
           x.passion = clampN(x.passion + ri(8, 14));
@@ -2721,9 +2777,17 @@
     const abroad = isAbroad(L);
     const old = isOld();
 
-    // Override native Make Love row click so it launches our Extended Intimacy flow
-    const nativeML = listEl.querySelector('[data-mg="makelove"]');
+    // Override native or third-party-replaced Make Love row so it always launches our Extended Intimacy flow
+    let nativeML = listEl.querySelector('[data-mg="makelove"]');
+    if (!nativeML) {
+      nativeML = [...listEl.querySelectorAll(".row")].find((el) => {
+        const lbl = (el.querySelector(".t b")?.textContent || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+        return lbl === "makelove";
+      });
+    }
     if (nativeML) {
+      nativeML.dataset.mg = "makelove";
+      nativeML.classList.remove("dis");
       nativeML.onclick = () => {
         playIt("choice");
         extendedMakeLove(L);
@@ -2818,7 +2882,9 @@
     if (!wb || wb.__flRelExtBound) return false;
     wb.__flRelExtBound = true;
     wb.addEventListener("click", () => {
+      if (!relExtActive) return;
       setTimeout(() => {
+        if (!relExtActive) return;
         try {
           weeklyTick();
         } catch (e) {
@@ -2838,6 +2904,7 @@
     if (typeof origOpenLover === "function") {
       window.openLover = function (idx) {
         const out = origOpenLover.apply(this, arguments);
+        if (!relExtActive) return out;
         try {
           const s = st();
           const L = s && Array.isArray(s.lovers) ? s.lovers[idx] : null;
@@ -2856,6 +2923,7 @@
     if (window.LOVE && typeof window.LOVE.makeLove === "function") {
       const origML = window.LOVE.makeLove;
       window.LOVE.makeLove = function (L) {
+        if (!relExtActive) return origML.apply(this, arguments);
         try {
           return extendedMakeLove(L);
         } catch (e) {
@@ -2869,7 +2937,9 @@
     const ageBtn = (typeof ageBtnEl !== "undefined" && ageBtnEl) || document.getElementById("ageBtn");
     if (ageBtn) {
       ageBtn.addEventListener("click", () => {
+        if (!relExtActive) return;
         setTimeout(() => {
+          if (!relExtActive) return;
           try {
             yearlyTick();
           } catch (e) {
@@ -2889,6 +2959,7 @@
 
     window.FL_REL_EXT = {
       version: VERSION,
+      isActive: () => relExtActive,
       extOf,
       calcPregnancyOdds,
       makeLove: extendedMakeLove,
@@ -2908,6 +2979,7 @@
   }
 
   function boot() {
+    if (!relExtActive) return;
     const ready =
       typeof window.openLover === "function" &&
       typeof st() === "object" &&
@@ -2916,8 +2988,23 @@
       (window.MARRIAGE || document.readyState === "complete");
     if (!ready) return setTimeout(boot, 80);
     // Defer slightly so marriage.js finishes wrapping openLover first
-    setTimeout(installHooks, 120);
+    setTimeout(() => {
+      if (relExtActive) installHooks();
+    }, 120);
   }
 
-  boot();
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    relExtActive = false;
+    window.__JK_REGISTER_HELPER({
+      on() {
+        relExtActive = true;
+        if (!window.__FL_REL_EXT_HOOKED) boot();
+      },
+      off() {
+        relExtActive = false;
+      },
+    });
+  } else {
+    boot();
+  }
 })();
