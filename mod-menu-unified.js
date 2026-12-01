@@ -6,7 +6,7 @@
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.1.0";
+  const VERSION = "3.1.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -498,6 +498,8 @@
     #umPanel .um-tabs {
       display: flex; overflow-x: auto; scrollbar-width: none;
       background: #0c0e11; border-bottom: 1px solid #272d38; flex: none;
+      touch-action: pan-x; -webkit-overflow-scrolling: touch;
+      cursor: grab; user-select: none;
     }
     #umPanel .um-tabs::-webkit-scrollbar { display: none; }
     #umPanel .um-tab {
@@ -507,6 +509,7 @@
       padding: 9px 11px;
       font: 700 10.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+      user-select: none;
     }
     #umPanel .um-tab:last-child { border-right: 0; }
     #umPanel .um-tab.on {
@@ -517,13 +520,20 @@
     #umPanel .um-subtabs {
       display: flex; overflow-x: auto; scrollbar-width: none;
       background: #13161b; border-bottom: 1px solid #272d38; flex: none;
+      touch-action: pan-x; -webkit-overflow-scrolling: touch;
+      cursor: grab; user-select: none;
     }
     #umPanel .um-subtabs::-webkit-scrollbar { display: none; }
+    #umPanel .um-tabs.dragging, #umPanel .um-tabs.dragging button,
+    #umPanel .um-subtabs.dragging, #umPanel .um-subtabs.dragging button {
+      cursor: grabbing !important;
+    }
     #umPanel .um-subtab {
       flex: 1 0 auto; border: 0; border-right: 1px solid #272d38;
       background: transparent; color: #8a94a6; padding: 7px 8px;
       font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+      user-select: none;
     }
     #umPanel .um-subtab:last-child { border-right: 0; }
     #umPanel .um-subtab.on { background: #eef1f6; color: #0c0e11; }
@@ -544,8 +554,12 @@
 
     /* Body */
     #umPanel .um-body {
-      flex: 1; overflow-y: auto; padding: 10px 10px 14px;
+      flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 10px 14px;
       overscroll-behavior: contain; background: #0c0e11;
+      touch-action: pan-y; will-change: transform;
+    }
+    #umPanel .um-body.swiping {
+      user-select: none; cursor: grabbing;
     }
 
     /* Section Header */
@@ -4254,15 +4268,29 @@
     paintFab();
 
     const scroll = body.scrollTop;
-    [...tabsBar.children].forEach((b) => b.classList.toggle("on", b.dataset.tab === primaryTab));
+    let activeTabEl = null;
+    [...tabsBar.children].forEach((b) => {
+      const on = b.dataset.tab === primaryTab;
+      b.classList.toggle("on", on);
+      if (on) activeTabEl = b;
+    });
+    if (activeTabEl && typeof activeTabEl.scrollIntoView === "function") {
+      try {
+        activeTabEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+      } catch {
+        // ignore
+      }
+    }
 
     const sk = currentSubKey();
     const subs = SUB_TAB_MAP[sk];
     subBar.replaceChildren();
     if (subs) {
       subBar.style.display = "flex";
+      let activeSubEl = null;
       subs.forEach((stName) => {
-        const b = el("button", `um-subtab${subTabs[sk] === stName ? " on" : ""}`, stName);
+        const isSubOn = subTabs[sk] === stName;
+        const b = el("button", `um-subtab${isSubOn ? " on" : ""}`, stName);
         b.type = "button";
         b.addEventListener("click", () => {
           subTabs[sk] = stName;
@@ -4270,7 +4298,15 @@
           render();
         });
         subBar.appendChild(b);
+        if (isSubOn) activeSubEl = b;
       });
+      if (activeSubEl && typeof activeSubEl.scrollIntoView === "function") {
+        try {
+          activeSubEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+        } catch {
+          // ignore
+        }
+      }
     } else {
       subBar.style.display = "none";
     }
@@ -4548,6 +4584,169 @@
 
     // Body
     body = el("div", "um-body");
+
+    // Drag-to-scroll horizontal bars (PC mouse/pen + wheel; mobile uses native pan-x inertia)
+    const enableDragScroll = (bar) => {
+      let down = false;
+      let dragging = false;
+      let startX = 0;
+      let startScroll = 0;
+      let pid = null;
+      let suppressClick = false;
+      bar.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        down = true;
+        dragging = false;
+        startX = e.clientX;
+        startScroll = bar.scrollLeft;
+        pid = e.pointerId;
+      });
+      bar.addEventListener("pointermove", (e) => {
+        if (!down || e.pointerId !== pid) return;
+        const dx = e.clientX - startX;
+        if (!dragging && Math.abs(dx) > 6) {
+          dragging = true;
+          bar.classList.add("dragging");
+          try {
+            if (bar.setPointerCapture) bar.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+        }
+        if (dragging) {
+          bar.scrollLeft = startScroll - dx;
+        }
+      });
+      const finish = (e) => {
+        if (!down || (pid !== null && e.pointerId !== pid)) return;
+        if (dragging) {
+          suppressClick = true;
+          setTimeout(() => (suppressClick = false), 140);
+          bar.classList.remove("dragging");
+        }
+        down = false;
+        dragging = false;
+        pid = null;
+      };
+      bar.addEventListener("pointerup", finish);
+      bar.addEventListener("pointercancel", finish);
+      bar.addEventListener(
+        "click",
+        (e) => {
+          if (suppressClick) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClick = false;
+          }
+        },
+        true,
+      );
+      bar.addEventListener(
+        "wheel",
+        (e) => {
+          if (bar.scrollWidth <= bar.clientWidth) return;
+          const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+          if (!delta) return;
+          e.preventDefault();
+          bar.scrollLeft += delta;
+        },
+        { passive: false },
+      );
+    };
+    enableDragScroll(tabsBar);
+    enableDragScroll(subBar);
+
+    // Drag / swipe panel body left or right to switch to adjacent menu tab (PC & mobile)
+    const stepPrimaryTab = (dir) => {
+      const idx = PRIMARY_TABS.indexOf(primaryTab);
+      if (idx < 0) return false;
+      const nextIdx = clamp(idx + dir, 0, PRIMARY_TABS.length - 1);
+      if (nextIdx === idx) return false;
+      primaryTab = PRIMARY_TABS[nextIdx];
+      body.scrollTop = 0;
+      render();
+      return true;
+    };
+    (() => {
+      let down = false;
+      let axis = null; // null | "x" | "y"
+      let startX = 0;
+      let startY = 0;
+      let lastDx = 0;
+      let pid = null;
+      let suppressClick = false;
+
+      body.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const t = e.target;
+        if (t && t.closest && t.closest("input, textarea, select, option, [data-no-swipe]")) return;
+        down = true;
+        axis = null;
+        startX = e.clientX;
+        startY = e.clientY;
+        lastDx = 0;
+        pid = e.pointerId;
+      });
+      body.addEventListener("pointermove", (e) => {
+        if (!down || e.pointerId !== pid) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        lastDx = dx;
+        if (axis === null) {
+          if (Math.hypot(dx, dy) < 10) return;
+          if (Math.abs(dy) >= Math.abs(dx) * 0.85) {
+            axis = "y";
+            down = false;
+            return;
+          }
+          axis = "x";
+          body.classList.add("swiping");
+          try {
+            if (body.setPointerCapture) body.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+        }
+        if (axis === "x") {
+          const idx = PRIMARY_TABS.indexOf(primaryTab);
+          const atEdge = (dx > 0 && idx <= 0) || (dx < 0 && idx >= PRIMARY_TABS.length - 1);
+          const offset = atEdge ? clamp(dx * 0.14, -14, 14) : clamp(dx * 0.35, -36, 36);
+          body.style.transform = `translateX(${offset}px)`;
+        }
+      });
+      const finish = (e) => {
+        if (!down && axis !== "x") return;
+        if (pid !== null && e.pointerId !== pid) return;
+        const wasX = axis === "x";
+        const dx = lastDx;
+        down = false;
+        axis = null;
+        pid = null;
+        body.style.transform = "";
+        body.classList.remove("swiping");
+        if (wasX) {
+          suppressClick = true;
+          setTimeout(() => (suppressClick = false), 140);
+          if (e.type === "pointerup" && Math.abs(dx) >= 48) {
+            stepPrimaryTab(dx < 0 ? 1 : -1);
+          }
+        }
+      };
+      body.addEventListener("pointerup", finish);
+      body.addEventListener("pointercancel", finish);
+      body.addEventListener(
+        "click",
+        (e) => {
+          if (suppressClick) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClick = false;
+          }
+        },
+        true,
+      );
+    })();
 
     // Toast
     toastEl = el("div", "um-toast", `READY · JUANKEBAB MODPACK v${VERSION}`);
