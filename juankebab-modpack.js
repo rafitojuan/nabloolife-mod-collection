@@ -15380,7 +15380,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.1.1";
+  const VERSION = "3.1.2";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -15760,7 +15760,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let casinoWinMult = 2;
   let casinoBetCap = 1e7;
   let casinoNekoLuck = false;
+  let hasSavedNeko = false;
+  let savedStateNeko = undefined;
   let casinoObs = null;
+  let logObs = null;
   let lastCasinoLife = 0;
   let casinoLifeStamp = "";
   let lastFlippedWin = null;
@@ -18892,10 +18895,74 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
   function isNekoActive() {
     if (casinoNekoLuck) return true;
+    const s = st();
+    if (s && s.neko) return true;
     try {
       return typeof window.nekoLuck === "function" && !!window.nekoLuck();
     } catch {
       return false;
+    }
+  }
+  function applyNekoState(enable) {
+    const s = st();
+    if (!s) return;
+    if (enable) {
+      if (!hasSavedNeko) {
+        hasSavedNeko = true;
+        savedStateNeko = own(s, "neko") ? s.neko : undefined;
+      }
+      s.neko = true;
+    } else if (hasSavedNeko) {
+      if (savedStateNeko === undefined) delete s.neko;
+      else s.neko = savedStateNeko;
+      hasSavedNeko = false;
+      savedStateNeko = undefined;
+    }
+  }
+  function rewriteCasinoLostLog(text, profit) {
+    const str = String(text || "").trim();
+    if (/^I lost\b/i.test(str) && /(?:\bat\b|\bon a hand of blackjack\b)/i.test(str)) {
+      return str.replace(/^I lost\s+.+?(?=\s+(?:at|on)\b)/i, `I won ${fmtMoney(profit)}`);
+    }
+    if (/^Perd[ií]\b/i.test(str) && /\ben\b/i.test(str)) {
+      return str.replace(/^Perd[ií]\s+.+?(?=\s+en\b)/i, `Gané ${fmtMoney(profit)}`);
+    }
+    if (/^(?:Saya|Aku)\s+kalah\b/i.test(str) && /\bdi\b/i.test(str)) {
+      return str.replace(/^(Saya|Aku)\s+kalah\s+.+?(?=\s+di\b)/i, `$1 menang ${fmtMoney(profit)}`);
+    }
+    return null;
+  }
+  function rewriteCasinoLostNotice(text, profit) {
+    const str = String(text || "");
+    if (!/You lost\b/i.test(str)) return null;
+    const out = /\s+(?:at|on)\b/i.test(str)
+      ? str.replace(/You lost\s+.+?(?=\s+(?:at|on)\b)/i, `You won ${fmtMoney(profit)}`)
+      : str.replace(/You lost\s+\S+/i, `You won ${fmtMoney(profit)}`);
+    return out.replace(/\.$/, "!");
+  }
+  function patchCasinoLogDom() {
+    if (!active || !casinoAlwaysWin) return;
+    checkCasinoAlwaysWin();
+    if (!lastFlippedWin || lastFlippedWin.logUsed || Date.now() - lastFlippedWin.at > 5000) return;
+    const logEl = document.getElementById("log");
+    if (!logEl) return;
+    const ps = logEl.querySelectorAll("p");
+    for (let i = ps.length - 1; i >= Math.max(0, ps.length - 4); i--) {
+      const p = ps[i];
+      if (!p || p.dataset.jkWinLog) continue;
+      const rewritten = rewriteCasinoLostLog(p.textContent, lastFlippedWin.profit);
+      if (rewritten) {
+        p.dataset.jkWinLog = "1";
+        p.textContent = rewritten;
+        lastFlippedWin.logUsed = true;
+        try {
+          if (typeof window.blSaveLife === "function") Promise.resolve(window.blSaveLife()).catch(() => {});
+          else if (typeof saveLife === "function") Promise.resolve(saveLife()).catch(() => {});
+        } catch {
+          // ignore
+        }
+        break;
+      }
     }
   }
   function checkCasinoAlwaysWin() {
@@ -18918,7 +18985,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         s.money = Math.min(Number.MAX_SAFE_INTEGER, (Number(s.money) || 0) + totalAdd);
         s.casinoLife = cur + totalAdd;
         lastCasinoLife = s.casinoLife;
-        lastFlippedWin = { lost, profit, at: Date.now(), noticeUsed: false };
+        lastFlippedWin = { lost, profit, at: Date.now(), noticeUsed: false, logUsed: false };
         return lastFlippedWin;
       } finally {
         insideCasinoAdjust = false;
@@ -18946,9 +19013,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
       }
     }
-    // 2. Always Win result banner rewrite inside #cgEnd / Blackjack
+    // 2. Always Win result banner + life log rewrite inside #cgEnd / Blackjack
     if (casinoAlwaysWin) {
       checkCasinoAlwaysWin();
+      patchCasinoLogDom();
       if (lastFlippedWin && Date.now() - lastFlippedWin.at < 2500) {
         const resEl = evEl.querySelector("#cgEnd .bj-result, .bj-result");
         if (resEl && !resEl.dataset.jkWinPatched) {
@@ -19025,6 +19093,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       `GOLDEN NEKO LUCK (+20% PROFIT): ${casinoNekoLuck ? "ON" : "OFF"}`,
       () => {
         casinoNekoLuck = !casinoNekoLuck;
+        applyNekoState(casinoNekoLuck);
         paintFab();
         render();
         toast(casinoNekoLuck ? "GOLDEN NEKO LUCK (+20%) ENABLED" : "GOLDEN NEKO LUCK DISABLED");
@@ -19574,6 +19643,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           casinoWinMult = 2;
           casinoBetCap = 1e7;
           casinoNekoLuck = false;
+          applyNekoState(false);
           lastFlippedWin = null;
           if (window.INVEST && window.INVEST.CFG) {
             window.INVEST.CFG.taxRate = savedTaxRate;
@@ -19840,11 +19910,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     wrapGlobal("say", (orig) => function (msg, ...rest) {
       if (active && casinoAlwaysWin && typeof msg === "string") {
         checkCasinoAlwaysWin();
-        if (lastFlippedWin && Date.now() - lastFlippedWin.at < 1000 && /^I lost\b/i.test(msg)) {
-          const rewritten = /\sat\b/i.test(msg)
-            ? msg.replace(/^I lost\s+.+?(?=\s+at\b)/i, `I won ${fmtMoney(lastFlippedWin.profit)}`)
-            : msg.replace(/^I lost\s+\S+/i, `I won ${fmtMoney(lastFlippedWin.profit)}`);
-          return orig.call(this, rewritten, ...rest);
+        if (lastFlippedWin && Date.now() - lastFlippedWin.at < 2000) {
+          const rewritten = rewriteCasinoLostLog(msg, lastFlippedWin.profit);
+          if (rewritten) {
+            lastFlippedWin.logUsed = true;
+            return orig.call(this, rewritten, ...rest);
+          }
         }
       }
       return orig.call(this, msg, ...rest);
@@ -19856,15 +19927,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         typeof text === "string" &&
         lastFlippedWin &&
         !lastFlippedWin.noticeUsed &&
-        Date.now() - lastFlippedWin.at < 60000 &&
-        /You lost\b/i.test(text)
+        Date.now() - lastFlippedWin.at < 60000
       ) {
-        lastFlippedWin.noticeUsed = true;
-        const rewritten = (/\sat\b/i.test(text)
-          ? text.replace(/You lost\s+.+?(?=\s+at\b)/i, `You won ${fmtMoney(lastFlippedWin.profit)}`)
-          : text.replace(/You lost\s+\S+/i, `You won ${fmtMoney(lastFlippedWin.profit)}`)
-        ).replace(/\.$/, "!");
-        return orig.call(this, "Winner winner", rewritten, ...rest);
+        const rewritten = rewriteCasinoLostNotice(text, lastFlippedWin.profit);
+        if (rewritten) {
+          lastFlippedWin.noticeUsed = true;
+          return orig.call(this, "Winner winner", rewritten, ...rest);
+        }
       }
       return orig.call(this, title, text, ...rest);
     });
@@ -19880,6 +19949,19 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
       });
       casinoObs.observe(evEl, { childList: true, subtree: true });
+    }
+
+    // Lightweight #log observer — intercepts lexical `const say` in game.html so life log shows WIN instead of LOST
+    const logEl = document.getElementById("log");
+    if (logEl && typeof MutationObserver !== "undefined") {
+      logObs = new MutationObserver(() => {
+        try {
+          patchCasinoLogDom();
+        } catch {
+          // ignore
+        }
+      });
+      logObs.observe(logEl, { childList: true, subtree: true });
     }
   }
 
@@ -20263,6 +20345,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       casinoObs.disconnect();
       casinoObs = null;
     }
+    if (logObs) {
+      logObs.disconnect();
+      logObs = null;
+    }
+    applyNekoState(false);
     if (docClickHandler) {
       document.removeEventListener("click", docClickHandler, true);
       docClickHandler = null;
