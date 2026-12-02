@@ -15380,7 +15380,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.1.2";
+  const VERSION = "3.1.3";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -19656,6 +19656,53 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         "danger",
       );
       body.appendChild(g);
+      if (window.JK_LOADER) {
+        const ldr = window.JK_LOADER;
+        sec(body, "Auto-Updater (GitHub)");
+        const uStrip = el("div", "um-strip");
+        const st = ldr.state || {};
+        uStrip.innerHTML = `<span>PACK <strong>v${esc(st.version || VERSION)}</strong> · ${esc(String(st.source || "LOCAL").toUpperCase())}</span>`;
+        body.appendChild(uStrip);
+        const gu = el("div", "um-grid");
+        mkBtn(
+          gu,
+          "CHECK GITHUB UPDATE",
+          async (b) => {
+            b.disabled = true;
+            toast("CHECKING GITHUB MANIFEST...", false);
+            try {
+              const r = await ldr.checkUpdate(true);
+              if (r && r.updated) {
+                toast(`UPDATED TO v${r.version} — RELOAD GAME TO APPLY`);
+              } else if (r && r.upToDate) {
+                toast(`UP TO DATE (v${r.version})`);
+              } else {
+                toast((r && r.error) || "UPDATE CHECK FAILED", false);
+              }
+            } catch {
+              toast("OFFLINE OR GITHUB UNREACHABLE", false);
+            } finally {
+              b.disabled = false;
+              render();
+            }
+          },
+          "primary",
+        );
+        mkBtn(
+          gu,
+          "CLEAR LOADER CACHE",
+          async () => {
+            try {
+              await ldr.clearCache();
+              toast("CACHE CLEARED — RELOAD TO RE-DOWNLOAD");
+            } catch {
+              toast("FAILED TO CLEAR CACHE", false);
+            }
+          },
+          "warn",
+        );
+        body.appendChild(gu);
+      }
       sec(body, "Menu");
       nativeButtons(body, ["Main menu"]);
     }
