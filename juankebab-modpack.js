@@ -15368,19 +15368,2964 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
-// SOURCE: mod-menu-unified.js (v3.0.0 — Zero-Radius Mod Menu + Football + Invest)
+// SOURCE: acting-ext.js (v1.0.0 - Acting Career Extended)
+currentModule='acting-ext.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Acting Career Extended v1.0.0 — JuanKebab Modpack Edition
+ * Deep Hollywood Adult Acting Expansion for NaBlooLife:
+ *  - Adult Streaming & Studio Catalog (Netflix, HBO/Max, Prime, Apple TV+, Network TV, Blockbuster, Major Studio, Prestige A24, Voice & Mocap)
+ *  - Talent Agent Extended (3 Agency Tiers, Specialties, huge Freelance vs Agent acceptance gap, Pitch-a-Role, Contract/Backend % Negotiation, Commission Renegotiation, Loyalty Growth, Direct Offers)
+ *  - Interactive Adult "On Set" Production Hub (Method Acting, Stunts, Co-Star Chemistry / Showmance, Improvise, Press Tour)
+ *  - Sequel & Franchise Engine + TV Series Multi-Season Renegotiation
+ *  - Child Star -> Adult Transition (Typecasting Arc), FYC Awards Campaign (Oscar/Emmy/Golden Globe/BAFTA/Razzie), Brand Endorsements & PR Control
+ *  - Director & Production Studio Endgame (produce/direct your own movies & streaming series)
+ *  - 1800s Era support, sort-menus.js safe (data-prof / data-nosort), saveLife() autosave, clean MOD_SOURCES on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkActingExtInit) return;
+  window.__jkActingExtInit = true;
+
+  const VERSION = "1.0.0";
+  const STYLE_ID = "jkActingExtCss";
+
+  // ------------------------------------------------------------------ Verified Assets (0 missing)
+  const E = (code) => `emoji/${code}.png`;
+  const GENRE_ICONS = {
+    Action: "1f4a5",
+    Comedy: "1f3ad",
+    Drama: "1f3ad",
+    Horror: "1f47b",
+    Romance: "2764-fe0f",
+    "Sci-Fi": "1f680",
+    Thriller: "1f52a",
+    Western: "1f920",
+    Fantasy: "1f31f",
+    Musical: "1f3b5",
+    Animated: "1f3a8",
+    Mystery: "1f575-fe0f",
+  };
+  const genreIcon = (g) => E(GENRE_ICONS[g] || "1f3ac");
+
+  // ------------------------------------------------------------------ Safe Game Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  const isOldEraNow = () => {
+    try {
+      if (typeof isOldEra === "function") return !!isOldEra();
+      return hasState() && state.era === "1800s";
+    } catch {
+      return false;
+    }
+  };
+  const inflMul = () => {
+    try {
+      return typeof window.inflFx === "function" ? window.inflFx() : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const roundMoney = (v) =>
+    v >= 1e6 ? 1e4 * Math.round(v / 1e4) : v >= 1e4 ? 100 * Math.round(v / 100) : 10 * Math.round(v / 10);
+  const price = (baseUsd) => {
+    let val = Math.round(baseUsd * inflMul());
+    try {
+      if (typeof localPrice === "function") val = localPrice(val);
+    } catch {}
+    return roundMoney(Math.max(10, val));
+  };
+  const fmtMoney = (n) => {
+    try {
+      if (typeof usd === "function") return usd(n);
+    } catch {}
+    const abs = Math.abs(Math.round(Number(n) || 0));
+    return (n < 0 ? "-$" : "$") + abs.toLocaleString("en-US");
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safePlay = (id) => {
+    try {
+      if (typeof play === "function") play(id);
+    } catch {}
+  };
+  const safeSfx = (file) => {
+    try {
+      new Audio(`sounds/${file}`).play().catch(() => {});
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRenderStats = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const safeBarCol = (v) => {
+    try {
+      if (typeof barCol === "function") return barCol(v);
+    } catch {}
+    return v >= 70 ? "#22c55e" : v >= 40 ? "#f59e0b" : "#ef4444";
+  };
+  const barHtml = (label, val, col) => {
+    const v = clamp(val);
+    return `<div class="rel">${label} <i><u style="width:${Math.max(v, 2)}%;background:${col || safeBarCol(v)}"></u></i></div>`;
+  };
+  const getGender = () => {
+    try {
+      if (typeof PG === "function") return PG();
+    } catch {}
+    return hasState() && state.gender === "f" ? "f" : "m";
+  };
+  const actorNoun = () => (getGender() === "f" ? "Actress" : "Actor");
+  const hasActingTalent = () => hasState() && state.talent === "acting";
+  const getFame = () => (hasState() && state.art && state.art.fameOn ? Number(state.art.fame) || 0 : 0);
+  const addFame = (delta) => {
+    if (!hasState()) return;
+    if (!state.art) state.art = { fameOn: true, fame: 0 };
+    if (!state.art.fameOn && delta > 0) {
+      const a = actState();
+      a.fameBank = (a.fameBank || 0) + delta;
+      if (a.fameBank >= 12 || (a.films || []).length >= 2) {
+        state.art.fameOn = true;
+        state.art.fame = clamp(a.fameBank);
+      }
+      return;
+    }
+    if (state.art.fameOn) {
+      state.art.fame = clamp((state.art.fame || 0) + delta);
+    }
+  };
+  const isActiveActorJob = () => !!(hasState() && state.job && state.job.acting);
+  const syncActingJob = () => {
+    if (!hasState()) return;
+    const a = actState();
+    const active = (a.films || []).some((f) => !f.left && (!f.released || (f.kind === "TV" && !f.cancelled)));
+    const agName = a.agent ? `${a.agent.first} ${a.agent.last} (${a.agent.agency || "Talent"})` : "Freelance";
+    if (active && (!state.job || state.job.acting)) {
+      state.job = {
+        title: actorNoun(),
+        emp: agName,
+        pay: 0,
+        perf: clamp(a.skill || 50),
+        yrs: state.job && state.job.acting ? state.job.yrs || 0 : 0,
+        acting: true,
+        boss: null,
+        co: [],
+      };
+    } else if (state.job && state.job.acting) {
+      state.job.emp = agName;
+      state.job.perf = clamp(a.skill || 50);
+    }
+  };
+  const randFirst = (g) => {
+    try {
+      if (typeof uname === "function") return uname(g);
+    } catch {}
+    const m = ["Liam", "Noah", "Lucas", "Julian", "Marcus", "Ethan", "Devon", "Cole", "Adrian", "Roman", "Mateo", "Caleb"];
+    const f = ["Elena", "Maya", "Chloe", "Sienna", "Claire", "Nadia", "Hannah", "Tessa", "Zoe", "Sofia", "Audrey", "Jade"];
+    return pick(g === "f" ? f : m);
+  };
+  const randLast = () => {
+    try {
+      if (typeof any === "function" && typeof LAST !== "undefined" && Array.isArray(LAST) && LAST.length) return any(LAST);
+    } catch {}
+    return pick(["Sterling", "Vance", "Mercer", "Kensington", "Moreau", "Castellano", "Hayes", "Thorne", "Delgado", "Sinclair", "Chen", "Kowalski", "Park", "Alvarez"]);
+  };
+  const randLook = (g, age) => {
+    try {
+      if (typeof randomLook === "function") return randomLook(g, age);
+    } catch {}
+    return null;
+  };
+  const chevHtml = () => (typeof CHEV !== "undefined" ? CHEV : '<span class="chev">›</span>');
+  const dotsHtml = () => (typeof DOTS !== "undefined" ? DOTS : '<span class="dots">•••</span>');
+  const backIconHtml = () => (typeof BACK_ICON !== "undefined" ? BACK_ICON : "‹");
+
+  // ------------------------------------------------------------------ State & Migration
+  function actState() {
+    if (!hasState()) return null;
+    if (!state.acting || typeof state.acting !== "object") {
+      state.acting = {
+        skill: 0,
+        films: [],
+        agent: null,
+        coworkers: [],
+        awards: [],
+        did: {},
+        classAge: -1,
+        classN: 0,
+        aud: { age: -1, n: 0 },
+        board: null,
+        seq: 0,
+      };
+    }
+    const a = state.acting;
+    if (!Array.isArray(a.films)) a.films = [];
+    if (!Array.isArray(a.coworkers)) a.coworkers = [];
+    if (!Array.isArray(a.awards)) a.awards = [];
+    if (!a.did || typeof a.did !== "object") a.did = {};
+    if (!a.aud || typeof a.aud !== "object") a.aud = { age: -1, n: 0 };
+    if (typeof a.seq !== "number") a.seq = a.films.length;
+    return a;
+  }
+
+  function extOf() {
+    const a = actState();
+    if (!a) return null;
+    if (!a.ext || typeof a.ext !== "object") {
+      a.ext = {
+        v: 1,
+        industryRep: 20,
+        wasChildStar: false,
+        typecasted: false,
+        typecastBreakAge: null,
+        scandal: null, // { title, severity, age }
+        directOffers: [],
+        sequelOffers: [],
+        endorsements: [], // { id, brand, category, annualPay, yearsLeft, fameMin }
+        studio: null, // { name, foundedAge, projects: [], totalProfit, prestige }
+        fyc: null, // { age, tier, bonus, spent }
+        agentRoster: null, // { age, list }
+        tvCatalog: null, // { age, list }
+        movieCatalog: null, // { age, list }
+        pitches: { age: -1, n: 0 },
+        setDays: { age: -1, map: {} },
+        agentAct: { age: -1, map: {} },
+        endorseActAge: -1,
+        directOfferAge: -1,
+        lastProcessedAge: -1,
+        totalBoxOffice: 0,
+        totalBackend: 0,
+        razzies: [],
+      };
+    }
+    const x = a.ext;
+    // Safe field migration for older saves
+    if (typeof x.industryRep !== "number") x.industryRep = 20;
+    if (!Array.isArray(x.directOffers)) x.directOffers = [];
+    if (!Array.isArray(x.sequelOffers)) x.sequelOffers = [];
+    if (!Array.isArray(x.endorsements)) x.endorsements = [];
+    if (!Array.isArray(x.razzies)) x.razzies = [];
+    if (!x.pitches || typeof x.pitches !== "object") x.pitches = { age: -1, n: 0 };
+    if (!x.setDays || typeof x.setDays !== "object") x.setDays = { age: -1, map: {} };
+    if (!x.setDays.map || typeof x.setDays.map !== "object") x.setDays.map = {};
+    if (!x.agentAct || typeof x.agentAct !== "object") x.agentAct = { age: -1, map: {} };
+    if (!x.agentAct.map || typeof x.agentAct.map !== "object") x.agentAct.map = {};
+    if (typeof x.totalBoxOffice !== "number") x.totalBoxOffice = 0;
+    if (typeof x.totalBackend !== "number") x.totalBackend = 0;
+
+    // Migrate existing native agent to Extended fields seamlessly
+    if (a.agent && !a.agent.extMigrated) {
+      const rep = clamp(a.agent.rep || 45);
+      a.agent.tier = rep >= 80 ? 3 : rep >= 55 ? 2 : 1;
+      a.agent.agency =
+        a.agent.tier === 3
+          ? pick(BIG4_AGENCIES)
+          : a.agent.tier === 2
+            ? pick(MID_AGENCIES)
+            : `${a.agent.last} Boutique Talent`;
+      a.agent.specialty = pick(AGENT_SPECIALTIES);
+      a.agent.loyalty = clamp(55 + rint(0, 20));
+      a.agent.negotiation = clamp(rep + rint(-8, 10));
+      a.agent.extMigrated = true;
+    }
+
+    // Track former child star status automatically
+    if (state.age < 18 && a.films.length > 0) {
+      x.wasChildStar = true;
+    }
+    return x;
+  }
+
+  // ------------------------------------------------------------------ Catalog Data
+  const BIG4_AGENCIES = [
+    "Apex Creative (CAA)",
+    "Titan Endeavor (WME)",
+    "Vanguard Talent (UTA)",
+    "Summit Partners (ICM)",
+  ];
+  const MID_AGENCIES = [
+    "Silverline Talent Group",
+    "Pacific Coast Management",
+    "Westside Artists Agency",
+    "Mirage Entertainment Reps",
+    "Harborview Representation",
+    "Crown & Star Agency",
+  ];
+  const AGENT_SPECIALTIES = ["Blockbuster", "Streaming TV", "Prestige / Oscar", "Brand & Commercial"];
+  const FAMOUS_CLIENTS = [
+    "Meryl Strap",
+    "Keanu Breeves",
+    "Scarlett Johanssen",
+    "Denzel Washingtown",
+    "Tom Hankerchief",
+    "Emma Rockstone",
+    "Brad Pitts",
+    "Zendaya Cole",
+    "Timothee Chalamet-esque",
+    "Pedro Pasqual",
+  ];
+
+  const TV_PLATFORMS_MODERN = [
+    { key: "Netflix", label: "Netflix", grp: "Netflix", color: "#e50914", payMul: 1.35, hypeBase: 76, prestige: 68, major: true },
+    { key: "HBO Max", label: "HBO / Max", grp: "HBO/Max", color: "#7c3aed", payMul: 1.45, hypeBase: 82, prestige: 90, major: true },
+    { key: "Prime Video", label: "Prime Video", grp: "Prime/Apple", color: "#0284c7", payMul: 1.3, hypeBase: 72, prestige: 66, major: true },
+    { key: "Apple TV+", label: "Apple TV+", grp: "Prime/Apple", color: "#475569", payMul: 1.4, hypeBase: 70, prestige: 86, major: true },
+    { key: "Network TV", label: "Network TV", grp: "Network TV", color: "#0f766e", payMul: 1.0, hypeBase: 58, prestige: 52, major: false },
+    { key: "Hulu", label: "Hulu", grp: "Netflix", color: "#16a34a", payMul: 1.12, hypeBase: 64, prestige: 64, major: false },
+  ];
+
+  const TV_PLATFORMS_1800 = [
+    { key: "Royal Stage", label: "Royal Theatre", grp: "Theatre", color: "#b45309", payMul: 1.3, hypeBase: 78, prestige: 88, major: true },
+    { key: "Grand Opera", label: "Opera House", grp: "Opera", color: "#7c3aed", payMul: 1.25, hypeBase: 72, prestige: 85, major: true },
+    { key: "Touring", label: "Touring Troupe", grp: "Touring", color: "#0f766e", payMul: 0.9, hypeBase: 54, prestige: 55, major: false },
+  ];
+
+  const MOVIE_TIERS_MODERN = [
+    { key: "Blockbuster", label: "Blockbuster", color: "#dc2626", budget: [120e6, 280e6], payMul: 1.85, hypeBase: 84, prestige: 58, major: true, studios: ["Titan Studios", "Marvelous Pictures", "Apex Universal", "Paramount Peak", "Warner Horizon"] },
+    { key: "Major Studio", label: "Major Studio", color: "#2563eb", budget: [35e6, 110e6], payMul: 1.25, hypeBase: 70, prestige: 70, major: true, studios: ["Atlas Pictures", "Silver Lake Studios", "Crescent Films", "Northstar Entertainment", "Columbia Gate"] },
+    { key: "Prestige/A24", label: "Prestige / A24", color: "#7c3aed", budget: [4e6, 24e6], payMul: 0.65, hypeBase: 64, prestige: 92, major: false, studios: ["A242 Indie", "Neon Lantern", "Searchlight Circle", "Sundance Collective", "Cannes Atelier"] },
+    { key: "Voice & Mocap", label: "Voice & Mocap", color: "#059669", budget: [20e6, 140e6], payMul: 0.85, hypeBase: 68, prestige: 60, major: false, studios: ["Pixarion Animation", "Dreamcraft Studio", "Rockstar Interactive", "Naughty Fox Games", "Illumina Voice"] },
+  ];
+
+  const MOVIE_TIERS_1800 = [
+    { key: "Grand Production", label: "Grand Play", color: "#b45309", budget: [4e4, 2e5], payMul: 1.5, hypeBase: 80, prestige: 90, major: true, studios: ["Globe Pavilion", "Imperial Playhouse", "Lyceum Company"] },
+    { key: "Vaudeville", label: "Vaudeville", color: "#059669", budget: [5e3, 3e4], payMul: 0.8, hypeBase: 55, prestige: 50, major: false, studios: ["Union Music Hall", "Broadway Variety", "Metropolitan Stage"] },
+  ];
+
+  const TV_TITLES = [
+    ["Crown of Ash", "Drama"],
+    ["Neon Precinct", "Thriller"],
+    ["The Last Meridian", "Sci-Fi"],
+    ["House of Velvet", "Drama"],
+    ["Midnight Cartel", "Thriller"],
+    ["Starlight Colony", "Sci-Fi"],
+    ["Paper Dynasties", "Drama"],
+    ["Dead Reckoning", "Mystery"],
+    ["High Society", "Comedy"],
+    ["Shadow Protocol", "Action"],
+    ["The Alchemist's Ward", "Fantasy"],
+    ["Cold Harbor", "Mystery"],
+    ["Silicon Sharks", "Comedy"],
+    ["Blood & Ivory", "Horror"],
+    ["Empire of Dust", "Western"],
+    ["Velvet Underground", "Musical"],
+    ["Heartbreak Clinic", "Romance"],
+    ["Zero Hour: Seoul", "Action"],
+    ["The White Lotus Club", "Drama"],
+    ["Stranger Frequencies", "Sci-Fi"],
+    ["Severed Minds", "Thriller"],
+    ["Black Swan Protocol", "Mystery"],
+  ];
+
+  const MOVIE_TITLES = [
+    ["Vanguard: Endgame", "Action"],
+    ["Chronos Protocol", "Sci-Fi"],
+    ["The Glass Conservatory", "Drama"],
+    ["Nocturne in Paris", "Romance"],
+    ["Crimson Frontier", "Western"],
+    ["Ashes of the Sovereign", "Fantasy"],
+    ["The Silent Witness", "Thriller"],
+    ["Hollow Manor", "Horror"],
+    ["Starfall: Genesis", "Sci-Fi"],
+    ["Symphony of Broken Glass", "Musical"],
+    ["Velvet Alibi", "Mystery"],
+    ["Overdrive: Tokyo Driftwood", "Action"],
+    ["The Last Portrait", "Drama"],
+    ["Suburban Chaos", "Comedy"],
+    ["Titanfall: Dawn", "Action"],
+    ["Whispers in the Orchard", "Drama"],
+    ["Neon Odyssey", "Animated"],
+    ["Cyberheart 2099", "Sci-Fi"],
+    ["Phantom of the Metro", "Horror"],
+    ["Golden Hour", "Romance"],
+    ["Kingdom of Glass", "Fantasy"],
+    ["Apex Predator", "Thriller"],
+  ];
+
+  const VOICE_TITLES = [
+    ["Cyberpunk Legends: Shadow", "Sci-Fi"],
+    ["Grand Theft Metropolis VII", "Action"],
+    ["Kingdom Hearts of Steel", "Fantasy"],
+    ["Galaxy Paws", "Animated"],
+    ["Dragonborn Chronicles", "Fantasy"],
+    ["Super Nova Squad", "Animated"],
+    ["Last of the Fallen", "Horror"],
+    ["Star Voyager VR", "Sci-Fi"],
+  ];
+
+  const BRAND_CATALOG_MODERN = [
+    { brand: "Maison Aurelia", category: "Luxury Fragrance", basePay: 650000, fameMin: 35, icon: "1f48e" },
+    { brand: "Chronos Geneve", category: "Swiss Watches", basePay: 1400000, fameMin: 55, icon: "231a" },
+    { brand: "Valenti Couture", category: "High Fashion", basePay: 1100000, fameMin: 48, icon: "1f451" },
+    { brand: "Veloce Motors", category: "Supercar Ambassador", basePay: 2200000, fameMin: 70, icon: "1f3ce-fe0f" },
+    { brand: "NovaTech Mobile", category: "Flagship Tech", basePay: 1750000, fameMin: 60, icon: "1f680" },
+    { brand: "SparkCola Global", category: "Global Beverage", basePay: 900000, fameMin: 30, icon: "1f37e" },
+  ];
+
+  const BRAND_CATALOG_1800 = [
+    { brand: "Savile & Sons", category: "Bespoke Tailoring", basePay: 4500, fameMin: 30, icon: "1f451" },
+    { brand: "Geneve Horology", category: "Pocket Watches", basePay: 7500, fameMin: 50, icon: "231a" },
+    { brand: "Grand Carriage Co.", category: "Luxury Coaches", basePay: 9500, fameMin: 65, icon: "1f48e" },
+  ];
+
+  const SCANDAL_EVENTS = [
+    { title: "Leaked On-Set Tantrum", desc: "A crew member leaked audio of you snapping on set. Tabloids are calling you a nightmare to work with.", sev: 18 },
+    { title: "Paparazzi Nightclub Clash", desc: "Photos of you shoving a photographer outside an exclusive club went viral overnight.", sev: 15 },
+    { title: "Award Show Hot-Mic Slip", desc: "Your mic stayed live during a commercial break while you roasted a rival actor's film.", sev: 14 },
+    { title: "Box Office Feud", desc: "A famous director accused you in an interview of sabotaging reshoots.", sev: 20 },
+  ];
+
+  // ------------------------------------------------------------------ CSS Injection
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const st = document.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent = `
+      .jk-act-tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:rgba(15,23,42,.06);border-bottom:1px solid rgba(148,163,184,.25);scrollbar-width:none}
+      .jk-act-tabs::-webkit-scrollbar{display:none}
+      .jk-act-tabs button{flex:0 0 auto;padding:6px 10px;border:1.5px solid #334155;background:#fff;color:#1e293b;font:700 11px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:.03em;text-transform:uppercase;border-radius:0;cursor:pointer}
+      .jk-act-tabs button.on{background:#111827;color:#fff;border-color:#111827}
+      .jk-act-badge{display:inline-block;padding:1px 5px;font:700 10px/1.3 ui-monospace,monospace;text-transform:uppercase;border:1px solid currentColor;margin-left:5px;vertical-align:middle}
+      .jk-act-odds{font:700 11px/1.2 ui-monospace,monospace;margin-top:2px}
+      .jk-act-odds.hi{color:#15803d}
+      .jk-act-odds.mid{color:#b45309}
+      .jk-act-odds.lo{color:#b91c1c}
+      .jk-act-pill{display:inline-block;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.04em;margin-right:4px}
+      .jk-act-pill.warn{background:#991b1b;color:#fff}
+      .jk-act-pill.ok{background:#166534;color:#fff}
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // ------------------------------------------------------------------ Actor Tier & Agent Acceptance Math
+  function actorTierInfo() {
+    const a = actState();
+    const x = extOf();
+    const fame = getFame();
+    const awards = (a.awards || []).length;
+    const score = fame * 0.45 + (a.skill || 0) * 0.25 + x.industryRep * 0.2 + Math.min(20, awards * 4);
+    if (score >= 88 && awards >= 2) return { name: "Hollywood Legend", badge: "LEGEND", col: "#eab308" };
+    if (score >= 70) return { name: "A-List Star", badge: "A-LIST", col: "#7c3aed" };
+    if (score >= 48) return { name: "Rising Star", badge: "RISING", col: "#2563eb" };
+    if (score >= 25 || a.films.length > 0) return { name: "Working " + actorNoun(), badge: "WORKING", col: "#0f766e" };
+    return { name: "Aspiring " + actorNoun(), badge: "NEWCOMER", col: "#64748b" };
+  }
+
+  /**
+   * Core Freelance vs Agent Acceptance Formula
+   * Makes having a Talent Agent massively impactful, especially for Major Studios, Streaming & Lead roles.
+   */
+  function computeAcceptanceChance(proj, roleTier, isPitched = false) {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    const fame = getFame();
+    const skill = Number(a.skill) || 0;
+    const looks = (state.stats && Number(state.stats.Looks)) || 50;
+    const major = !!proj.major;
+
+    // Base difficulty by role tier
+    let base =
+      roleTier === "Lead"
+        ? 0.18
+        : roleTier === "Supporting" || roleTier === "Recurring"
+          ? 0.36
+          : 0.62;
+
+    // Talent & skill contribution
+    let skillMod = 0.45 + (skill / 100) * 0.85 + (hasActingTalent() ? 0.14 : 0) + (looks - 50) / 350;
+    let fameMod = 1 + (fame / 100) * (major ? 0.55 : 0.35);
+    let repMod = 1 + (x.industryRep - 30) / 250;
+
+    let raw = base * skillMod * fameMod * repMod;
+
+    // Typecasting penalty for former child stars trying Prestige/Drama Lead
+    let typecastPenalty = 0;
+    if (x.typecasted && roleTier === "Lead" && proj.extCategory === "Prestige/A24") {
+      typecastPenalty = 0.14;
+      raw -= typecastPenalty;
+    }
+
+    // Scandal penalty
+    let scandalPenalty = 0;
+    if (x.scandal && x.scandal.severity > 0) {
+      scandalPenalty = x.scandal.severity / 120;
+      raw -= scandalPenalty;
+    }
+
+    // THE BIG DIFFERENCE: Freelance vs Talent Agent!
+    let agentBonus = 0;
+    let specialtyBonus = 0;
+    let label = "";
+
+    if (!ag) {
+      // Freelance penalty on Major Studios / Lead roles
+      if (major && roleTier === "Lead") {
+        raw = Math.min(0.16, raw * 0.28);
+        label = "Freelance penalty (need Agent!)";
+      } else if (major) {
+        raw = Math.min(0.32, raw * 0.48);
+        label = "Freelance penalty on major studio";
+      } else if (roleTier === "Lead") {
+        raw = Math.min(0.45, raw * 0.65);
+        label = "Freelance (no representation)";
+      } else {
+        raw = Math.min(0.72, raw * 0.85);
+        label = "Freelance";
+      }
+    } else {
+      const tier = ag.tier || (ag.rep >= 80 ? 3 : ag.rep >= 55 ? 2 : 1);
+      const tierFlat = tier === 3 ? 0.38 : tier === 2 ? 0.25 : 0.15;
+      const repFlat = (clamp(ag.rep) / 100) * 0.22;
+      const loyalFlat = (clamp(ag.loyalty || 50) / 100) * 0.06;
+      agentBonus = tierFlat + repFlat + loyalFlat;
+
+      // Specialty match
+      const spec = ag.specialty || "";
+      if (
+        (spec === "Blockbuster" && (proj.extCategory === "Blockbuster" || proj.extCategory === "Major Studio")) ||
+        (spec === "Streaming TV" && proj.kind === "TV") ||
+        (spec === "Prestige / Oscar" && proj.extCategory === "Prestige/A24") ||
+        (spec === "Brand & Commercial" && proj.extCategory === "Voice & Mocap")
+      ) {
+        specialtyBonus = 0.12;
+      }
+
+      raw = raw + agentBonus + specialtyBonus + (isPitched ? 0.18 : 0);
+      label = `Agent T${tier} +${Math.round((agentBonus + specialtyBonus + (isPitched ? 0.18 : 0)) * 100)}%`;
+    }
+
+    const finalProb = Math.max(0.04, Math.min(0.97, raw));
+    return {
+      prob: finalProb,
+      pct: Math.round(finalProb * 100),
+      agentBonusPct: Math.round((agentBonus + specialtyBonus) * 100),
+      hasAgent: !!ag,
+      label,
+      typecastPenalty,
+      scandalPenalty,
+    };
+  }
+
+  // ------------------------------------------------------------------ Agency Roster Generation
+  function generateAgentCandidate(tier) {
+    const g = chance(0.5) ? "f" : "m";
+    const age = tier === 3 ? rint(36, 62) : tier === 2 ? rint(30, 54) : rint(25, 46);
+    const first = randFirst(g);
+    const last = randLast();
+    const rep = tier === 3 ? rint(83, 98) : tier === 2 ? rint(58, 78) : rint(30, 52);
+    const comm = tier === 3 ? rint(15, 20) : tier === 2 ? rint(12, 16) : rint(8, 12);
+    const agency =
+      tier === 3
+        ? pick(BIG4_AGENCIES)
+        : tier === 2
+          ? pick(MID_AGENCIES)
+          : `${last} Boutique Talent`;
+    const specialty = pick(AGENT_SPECIALTIES);
+    const reqFame = tier === 3 ? 50 : tier === 2 ? 15 : 0;
+    const reqSkill = tier === 3 ? 65 : tier === 2 ? 35 : 0;
+    return {
+      id: `ag_${Date.now()}_${rint(1000, 9999)}`,
+      first,
+      last,
+      g,
+      age,
+      look: randLook(g, age),
+      yrs: Math.max(2, age - 23),
+      tier,
+      agency,
+      specialty,
+      comm,
+      rep,
+      loyalty: rint(55, 75),
+      negotiation: clamp(rep + rint(-5, 10)),
+      clients: tier >= 2 ? pick(FAMOUS_CLIENTS) : chance(0.35) ? pick(FAMOUS_CLIENTS) : "Indie Rising Stars",
+      reqFame,
+      reqSkill,
+      hiredAt: state.age,
+      extMigrated: true,
+    };
+  }
+
+  function getAgencyRoster() {
+    const x = extOf();
+    if (!x.agentRoster || x.agentRoster.age !== state.age || !Array.isArray(x.agentRoster.list)) {
+      x.agentRoster = {
+        age: state.age,
+        list: [
+          generateAgentCandidate(1),
+          generateAgentCandidate(1),
+          generateAgentCandidate(2),
+          generateAgentCandidate(2),
+          generateAgentCandidate(3),
+          generateAgentCandidate(3),
+        ],
+      };
+    }
+    return x.agentRoster.list;
+  }
+
+  // ------------------------------------------------------------------ Catalog Generators (Adult TV & Movies)
+  function buildAdultTvCatalog() {
+    const x = extOf();
+    if (x.tvCatalog && x.tvCatalog.age === state.age && Array.isArray(x.tvCatalog.list)) {
+      return x.tvCatalog.list;
+    }
+    const old = isOldEraNow();
+    const plats = old ? TV_PLATFORMS_1800 : TV_PLATFORMS_MODERN;
+    const a = actState();
+    const fame = getFame();
+    const used = new Set();
+    const list = [];
+    const count = old ? 6 : 10;
+
+    for (let i = 0; i < count; i++) {
+      const plat = plats[i % plats.length];
+      let pair = pick(TV_TITLES);
+      let tries = 0;
+      while (used.has(pair[0]) && tries++ < 15) pair = pick(TV_TITLES);
+      used.add(pair[0]);
+      const [title, genre] = pair;
+      const hype = clamp(plat.hypeBase + rint(-16, 18));
+      const quality = clamp(plat.prestige + rint(-18, 16));
+      const eps = old ? rint(12, 30) : plat.key === "Network TV" ? rint(18, 24) : rint(8, 12);
+      const scale = (0.75 + (a.skill || 0) / 110) * (1 + fame / 42) * plat.payMul;
+      const leadPayEp = price(Math.min(1.6e6, rint(35000, 190000) * scale));
+      const dirG = chance(0.6) ? "m" : "f";
+      list.push({
+        cid: `tv_${state.age}_${i}`,
+        kind: "TV",
+        title,
+        genre,
+        studio: plat.label,
+        extPlatform: plat.key,
+        grp: plat.grp,
+        color: plat.color,
+        major: plat.major,
+        extCategory: "Streaming TV",
+        hype,
+        quality,
+        eps,
+        seasons: rint(1, 4),
+        leadPay: leadPayEp,
+        budget: price(rint(3e6, 25e6) * plat.payMul),
+        director: `${randFirst(dirG)} ${randLast()}`,
+        dir: { first: randFirst(dirG), last: randLast(), g: dirG, age: rint(34, 65) },
+        tried: false,
+      });
+    }
+    x.tvCatalog = { age: state.age, list };
+    return list;
+  }
+
+  function buildAdultMovieCatalog() {
+    const x = extOf();
+    if (x.movieCatalog && x.movieCatalog.age === state.age && Array.isArray(x.movieCatalog.list)) {
+      return x.movieCatalog.list;
+    }
+    const old = isOldEraNow();
+    const tiers = old ? MOVIE_TIERS_1800 : MOVIE_TIERS_MODERN;
+    const a = actState();
+    const fame = getFame();
+    const used = new Set();
+    const list = [];
+    const count = old ? 6 : 10;
+
+    for (let i = 0; i < count; i++) {
+      const tier = tiers[i % tiers.length];
+      const pool = tier.key === "Voice & Mocap" ? VOICE_TITLES : MOVIE_TITLES;
+      let pair = pick(pool);
+      let tries = 0;
+      while (used.has(pair[0]) && tries++ < 15) pair = pick(pool);
+      used.add(pair[0]);
+      const [title, genre] = pair;
+      const hype = clamp(tier.hypeBase + rint(-15, 16));
+      const quality = clamp(tier.prestige + rint(-18, 16));
+      const budget = price(rint(tier.budget[0], tier.budget[1]));
+      const scale = (0.75 + (a.skill || 0) / 100) * (1 + fame / 35) * tier.payMul;
+      const leadPay = price(Math.min(28e6, rint(250000, 2600000) * scale));
+      const dirG = chance(0.65) ? "m" : "f";
+      const df = randFirst(dirG);
+      const dl = randLast();
+      list.push({
+        cid: `mv_${state.age}_${i}`,
+        kind: "Movie",
+        title,
+        genre,
+        studio: pick(tier.studios),
+        extPlatform: tier.label,
+        grp: tier.key,
+        color: tier.color,
+        major: tier.major,
+        extCategory: tier.key,
+        hype,
+        quality,
+        budget,
+        eps: 0,
+        seasons: 1,
+        leadPay,
+        director: `${df} ${dl}`,
+        dir: { first: df, last: dl, g: dirG, age: rint(32, 68) },
+        tried: false,
+      });
+    }
+    x.movieCatalog = { age: state.age, list };
+    return list;
+  }
+
+  function rolePayFor(proj, roleTier) {
+    const mult =
+      roleTier === "Lead" ? 1 : roleTier === "Supporting" || roleTier === "Recurring" ? 0.34 : 0.08;
+    return roundMoney(Math.max(price(1200), Math.round(proj.leadPay * mult)));
+  }
+
+  // ------------------------------------------------------------------ Audition, Contract Negotiation & Signing
+  function auditionsUsedThisYear() {
+    const a = actState();
+    if (!a.aud || a.aud.age !== state.age) a.aud = { age: state.age, n: 0 };
+    return a.aud.n;
+  }
+  function maxAuditionsPerYear() {
+    const ag = actState().agent;
+    return ag ? (ag.tier >= 3 ? 6 : ag.tier === 2 ? 5 : 4) : 3;
+  }
+
+  function runAudition(proj, roleTier, isPitched, backFn) {
+    const a = actState();
+    const x = extOf();
+    const used = auditionsUsedThisYear();
+    const maxA = maxAuditionsPerYear();
+    if (!isPitched && used >= maxA) {
+      return notice(
+        "Audition Limit Reached",
+        `You've done all ${maxA} auditions this year.${!a.agent ? " Hiring a Talent Agent gives you more audition slots and much higher acceptance odds." : ""}`,
+        backFn,
+        true,
+      );
+    }
+    if (!isPitched) a.aud.n++;
+    proj.tried = true;
+
+    const odds = computeAcceptanceChance(proj, roleTier, isPitched);
+    const charName =
+      roleTier === "Bit" || roleTier === "Guest"
+        ? pick(["Detective #2", "Barista", "Tech Analyst", "Bodyguard", "News Anchor", "Waiter", "Doctor"])
+        : `${randFirst(getGender())} ${randLast()}`;
+    const basePay = rolePayFor(proj, roleTier);
+
+    safeSay(`I auditioned for the ${roleTier.toLowerCase()} role of ${charName} in '${proj.title}' (${proj.studio}).`);
+
+    if (!chance(odds.prob)) {
+      safeSave();
+      const why = !a.agent && proj.major
+        ? `<br><br>The casting director preferred actors represented by a Talent Agency. (Your odds: ${odds.pct}%)`
+        : `<br><br>Your audition odds were ${odds.pct}%. Keep sharpening your craft or leverage a higher-tier agent.`;
+      return notice(
+        pick(["Passed Over", "No Callback", "Tough Casting Room"]),
+        `You didn't land the ${roleTier.toLowerCase()} role in '${proj.title}'.${why}`,
+        backFn,
+        true,
+      );
+    }
+
+    // Passed audition -> Contract Negotiation!
+    openContractNegotiation(
+      {
+        ...proj,
+        tier: roleTier === "Recurring" ? "Supporting" : roleTier === "Guest" ? "Bit" : roleTier,
+        roleLabel: roleTier,
+        char: charName,
+        pay: basePay,
+      },
+      false,
+      backFn,
+    );
+  }
+
+  function openContractNegotiation(offer, isDirect, backFn) {
+    const a = actState();
+    const ag = a.agent;
+    const isTv = offer.kind === "TV";
+    const totalUpfront = isTv ? offer.pay * (offer.eps || 10) : offer.pay;
+    const commPct = ag ? ag.comm : 0;
+    const canBackend = !isTv && offer.tier === "Lead" && offer.extCategory !== "Voice & Mocap";
+    const backendRate = ag ? (ag.tier >= 3 ? rint(5, 10) : ag.tier === 2 ? rint(3, 6) : rint(2, 4)) : 2;
+    const negSuccess = ag ? clamp(45 + (ag.negotiation || ag.rep || 50) * 0.5, 45, 94) : 28;
+
+    const choices = [
+      [
+        `Sign Standard Deal (${fmtMoney(totalUpfront)})`,
+        () => finalizeSigning(offer, offer.pay, 0, isDirect, backFn),
+      ],
+      [
+        ag
+          ? `Have ${ag.first} Negotiate Higher Pay (~${negSuccess}% safe)`
+          : `Negotiate Higher Pay Yourself (~${negSuccess}% safe)`,
+        () => {
+          if (chance(negSuccess / 100)) {
+            const bump = ag ? (ag.tier >= 3 ? rint(30, 65) : ag.tier === 2 ? rint(20, 45) : rint(15, 30)) : rint(10, 22);
+            const newPay = roundMoney(Math.round(offer.pay * (1 + bump / 100)));
+            const newTotal = isTv ? newPay * (offer.eps || 10) : newPay;
+            safeSay(
+              `${ag ? `My agent ${ag.first} ${ag.last}` : "I"} negotiated a +${bump}% pay raise for '${offer.title}'.`,
+            );
+            notice(
+              "Deal Sweetened!",
+              `${ag ? `${ag.first} played hardball and` : "You"} boosted your pay by <b>+${bump}%</b> to <b>${fmtMoney(newTotal)}</b>!`,
+              () => finalizeSigning(offer, newPay, 0, isDirect, backFn),
+              true,
+            );
+          } else {
+            safeSay(`Contract negotiations for '${offer.title}' fell apart.`);
+            safeSave();
+            notice(
+              "Studio Walked Away",
+              `${offer.studio} pulled the offer after aggressive negotiations.${!ag ? " A stronger Talent Agent handles studio pushback much better." : ""}`,
+              backFn,
+              true,
+            );
+          }
+        },
+      ],
+    ];
+
+    if (canBackend) {
+      const reducedUpfront = roundMoney(Math.round(offer.pay * 0.72));
+      choices.push([
+        `Take ${backendRate}% Box Office Backend (${fmtMoney(reducedUpfront)} upfront)`,
+        () => finalizeSigning(offer, reducedUpfront, backendRate, isDirect, backFn),
+      ]);
+    }
+
+    choices.push(["Decline Offer", () => { if (backFn) backFn(); }]);
+
+    jCard({
+      tag: isDirect ? "Direct Offer" : "Contract Offer",
+      iconSrc: isTv ? E("1f4fa") : genreIcon(offer.genre),
+      title: offer.title,
+      close: backFn || (() => openActingExt()),
+      lead: `${offer.studio} wants you as <b>${offer.char}</b> (${offer.roleLabel || offer.tier}) in '${offer.title}'!${isDirect ? "<br><br><b>No audition required</b> — they offered the role straight to you." : ""}`,
+      rows: [
+        ["Platform / Studio", offer.studio],
+        ["Genre", offer.genre],
+        ["Director", offer.director],
+        ...(isTv ? [["Episodes", `${offer.eps} eps (Season ${offer.seasons || 1})`]] : [["Budget", fmtMoney(offer.budget)]]),
+        ["Base Offer", isTv ? `${fmtMoney(offer.pay)}/ep (${fmtMoney(totalUpfront)})` : fmtMoney(totalUpfront)],
+        ["Agent Commission", ag ? `${commPct}% (${ag.first} ${ag.last})` : "0% (Freelance)"],
+      ],
+      bars: [
+        ["Script Quality", offer.quality],
+        ["Expectations / Hype", offer.hype || offer.quality],
+      ],
+      choices,
+    });
+  }
+
+  function finalizeSigning(offer, finalPay, backendPct, isDirect, backFn) {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    const isTv = offer.kind === "TV";
+    const gross = isTv ? finalPay * (offer.eps || 10) : finalPay;
+    const commCut = ag ? Math.round((gross * (ag.comm || 10)) / 100) : 0;
+    const net = Math.max(0, gross - commCut);
+
+    // Create co-workers compatible with acting.js
+    const coIds = [];
+    const makeCrew = (jobName, forced) => {
+      const cg = forced ? forced.g : chance(0.5) ? "f" : "m";
+      const cage = forced ? forced.age : rint(22, 60);
+      const id = `co_${Date.now()}_${rint(1000, 99999)}`;
+      return {
+        id,
+        first: forced ? forced.first : randFirst(cg),
+        last: forced ? forced.last : randLast(),
+        g: cg,
+        age: cage,
+        born: (state.birthYear || 2000) + state.age - cage,
+        look: randLook(cg, cage),
+        job: jobName,
+        film: offer.title,
+        rel: rint(30, 65),
+        fame: rint(20, 88),
+      };
+    };
+    const crew = [
+      makeCrew("Director", offer.dir),
+      makeCrew("Co-star"),
+      makeCrew("Co-star"),
+      makeCrew("Producer"),
+    ];
+    crew.forEach((c) => {
+      coIds.push(c.id);
+      a.coworkers.unshift(c);
+    });
+    a.coworkers = a.coworkers.slice(0, 60);
+
+    const filmObj = {
+      id: ++a.seq,
+      kind: isTv ? "TV" : "Movie",
+      title: offer.title,
+      genre: offer.genre,
+      tier: offer.tier,
+      role: offer.roleLabel || offer.tier,
+      char: offer.char,
+      studio: offer.studio,
+      quality: offer.quality,
+      budget: offer.budget || price(15e6),
+      pay: finalPay,
+      eps: isTv ? offer.eps || 10 : 0,
+      seasons: offer.seasons || 1,
+      director: offer.director,
+      signedAge: state.age,
+      released: false,
+      paid: net,
+      bonus: 0,
+      co: coIds,
+      // Extended metadata
+      extPlatform: offer.extPlatform || offer.studio,
+      extCategory: offer.extCategory || (isTv ? "Streaming TV" : "Major Studio"),
+      hype: offer.hype || offer.quality,
+      backendPct: backendPct || 0,
+      chemistry: 50,
+      pressBoost: 0,
+      isDirect: !!isDirect,
+      isSequelOf: offer.isSequelOf || null,
+    };
+
+    a.films.push(filmObj);
+    state.money = (Number(state.money) || 0) + net;
+    x.industryRep = clamp(x.industryRep + (offer.major ? 3 : 1));
+    if (ag) ag.loyalty = clamp((ag.loyalty || 50) + 3);
+
+    // Remove from direct/sequel offers if accepted from there
+    if (offer.offerId) {
+      x.directOffers = x.directOffers.filter((o) => o.offerId !== offer.offerId);
+      x.sequelOffers = x.sequelOffers.filter((o) => o.offerId !== offer.offerId);
+    }
+
+    syncActingJob();
+    safeSfx("a16_sndCasinoCardFlip.wav");
+    try {
+      if (typeof chaChing === "function") chaChing();
+    } catch {}
+    safeSay(
+      `I signed to play ${filmObj.char} in the ${filmObj.extPlatform} ${isTv ? "series" : "film"} '${filmObj.title}' for ${fmtMoney(net)}${backendPct ? ` + ${backendPct}% box office backend` : ""}.`,
+    );
+    safeRenderStats();
+    safeSave();
+
+    notice(
+      "Contract Signed!",
+      `You're locked in as <b>${filmObj.char}</b> in <b>'${filmObj.title}'</b> (${filmObj.studio}).<br><br>Upfront pay: <b>${fmtMoney(net)}</b>${commCut ? ` (after ${fmtMoney(commCut)} agent cut)` : ""}${backendPct ? `<br>Backend deal: <b>${backendPct}%</b> of Box Office gross!` : ""}<br><br>Visit <b>On Set</b> to rehearse, film stunts, build chemistry, and run press tours before release!`,
+      () => openActingExt(),
+      true,
+    );
+  }
+
+  // ------------------------------------------------------------------ SCREEN 1: Main Adult Acting Extended Hub
+  function clearNoSort() {
+    try {
+      if (typeof sList !== "undefined" && sList) delete sList.dataset.nosort;
+    } catch {}
+  }
+
+  function appendYouthAgencyRow() {
+    try {
+      injectStyles();
+      extOf();
+      if (typeof sList !== "undefined" && sList && !sList.querySelector('[data-ae="youth-ag"]')) {
+        const ag = actState().agent;
+        const sub = ag
+          ? `${ag.first} ${ag.last} (${ag.agency} · T${ag.tier || 1})`
+          : "Hire a Talent Agent early & carry loyalty into adulthood";
+        sList.insertAdjacentHTML(
+          "beforeend",
+          `<div class="row" data-ae="youth-ag"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>Talent Agency (Extended)</b><span>${sub}</span></div>${chevHtml()}</div>`,
+        );
+        const rowEl = sList.querySelector('[data-ae="youth-ag"]');
+        if (rowEl) {
+          rowEl.onclick = () => {
+            safePlay("choice");
+            openAgencyHub();
+          };
+        }
+      }
+    } catch {}
+  }
+
+  function openActingExt() {
+    if (!hasState()) return;
+    if (state.age < 5) {
+      return notice("Acting", "You're too young to act. Try acting classes when you're 5.", null, true);
+    }
+    if (state.age < 18 && !isActiveActorJob()) {
+      if (typeof origActingOpen === "function") {
+        origActingOpen();
+        appendYouthAgencyRow();
+      }
+      return;
+    }
+
+    injectStyles();
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    const tier = actorTierInfo();
+    const inProd = a.films.filter((f) => !f.released && !f.left);
+    const auditionsLeft = Math.max(0, maxAuditionsPerYear() - auditionsUsedThisYear());
+    const offerCount = x.directOffers.length + x.sequelOffers.length;
+    const old = isOldEraNow();
+
+    try {
+      if (typeof syncProfile === "function") syncProfile();
+    } catch {}
+
+    sTitle.textContent = isActiveActorJob() ? "ACTING CAREER" : "ACTING EXTENDED";
+    if (typeof sSub !== "undefined" && sSub) sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = () => {
+      clearNoSort();
+      if (isActiveActorJob() && typeof openOccupation === "function") openOccupation();
+      else if (typeof openSpecialCareers === "function") openSpecialCareers();
+    };
+
+    sList.dataset.nosort = "1";
+    const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false) =>
+      `<div class="row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ae="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
+
+    const badges = [
+      `<span class="jk-act-pill">${tier.badge}</span>`,
+      x.typecasted ? `<span class="jk-act-pill warn">TYPECAST</span>` : "",
+      x.scandal ? `<span class="jk-act-pill warn">SCANDAL</span>` : "",
+      x.fyc && x.fyc.age === state.age ? `<span class="jk-act-pill ok">FYC ACTIVE</span>` : "",
+    ].join("");
+
+    const agentSub = ag
+      ? `<span>${ag.agency} · Tier ${ag.tier || 1} · ${ag.specialty || "General"} · ${ag.comm}% comm</span>` +
+        barHtml(`Agent Rep (${ag.rep}) · Loyalty ${ag.loyalty || 50}`, ag.rep)
+      : `<span>Freelance — major studio & lead odds heavily reduced!</span>`;
+
+    sList.innerHTML =
+      row(
+        "profile",
+        "special/actor.png",
+        `${tier.name} ${badges}`,
+        barHtml("Acting Skill", a.skill) + barHtml("Industry Rep", x.industryRep, "#38bdf8"),
+        chevHtml(),
+        false,
+        true,
+      ) +
+      row(
+        "fame",
+        E("2b50"),
+        "Star Power & Box Office",
+        barHtml("Fame", getFame(), "#f5b82e") +
+          `<span>Career Box Office: ${fmtMoney(x.totalBoxOffice)} · Backend Earned: ${fmtMoney(x.totalBackend)}</span>`,
+        "",
+        false,
+        true,
+      ) +
+      '<div class="sec">Representation & Casting</div>' +
+      row(
+        "agent",
+        E("1f4bc"),
+        ag ? `Agent: ${ag.first} ${ag.last}` : "Talent Agency Hub",
+        agentSub,
+        chevHtml(),
+      ) +
+      row(
+        "offers",
+        E("1f389"),
+        `Direct Offers & Sequels${offerCount ? ` (${offerCount})` : ""}`,
+        `<span>${offerCount ? `${offerCount} exclusive offer${offerCount > 1 ? "s" : ""} waiting (no audition!)` : "Build Fame & Agent Loyalty for Direct Offers & Sequels"}</span>`,
+        chevHtml(),
+        !offerCount,
+      ) +
+      row(
+        "tv",
+        E("1f4fa"),
+        old ? "Theatre & Opera Casting" : "Streaming & TV Casting",
+        `<span>${old ? "Royal Stage, Opera & Touring" : "Netflix, HBO/Max, Prime, Apple TV+, Network"} · ${auditionsLeft}/${maxAuditionsPerYear()} auditions left</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "movies",
+        E("1f37f"),
+        old ? "Grand Plays & Vaudeville" : "Movies, Blockbusters & Voice",
+        `<span>${old ? "Headline major productions" : "Blockbuster, Major Studio, Prestige A24, Voice & Mocap"}</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "onset",
+        E("1f3ac"),
+        `On Set${inProd.length ? ` (${inProd.length} Filming)` : ""}`,
+        `<span>${inProd.length ? inProd.map((f) => f.title).join(", ") : "No active productions — land a role first"}</span>`,
+        chevHtml(),
+        !inProd.length,
+      ) +
+      '<div class="sec">Hollywood Ecosystem</div>' +
+      row(
+        "awards",
+        "acting/award3.png",
+        `Awards & FYC Campaign (${a.awards.length} Won)`,
+        `<span>${x.fyc && x.fyc.age === state.age ? `FYC Campaign active (+${x.fyc.bonus}% award odds)` : "View trophies, Razzie shelf & launch Oscar/Emmy campaigns"}</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "brands",
+        E("1f48e"),
+        `Brand Endorsements & PR (${x.endorsements.length})`,
+        `<span>${x.scandal ? `ACTIVE SCANDAL: ${x.scandal.title} — run PR control!` : x.endorsements.length ? `${fmtMoney(x.endorsements.reduce((s, d) => s + d.annualPay, 0))}/yr passive deals` : "Sign luxury fashion, watch & supercar sponsorships"}</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "studio",
+        "special/producer.png",
+        x.studio ? `Studio: ${x.studio.name}` : "Director & Production Studio",
+        `<span>${x.studio ? `${x.studio.projects.length} self-produced title(s) · Net Profit ${fmtMoney(x.studio.totalProfit)}` : "Found your own studio, direct & produce films/series"}</span>`,
+        chevHtml(),
+      ) +
+      '<div class="sec">Craft & Legacy</div>' +
+      row(
+        "practice",
+        E("1f4dd"),
+        "Practice Lines",
+        `<span>${a.did.practice === state.age ? "Already rehearsed this year" : "Sharpen acting skill on your own"}</span>`,
+        dotsHtml(),
+        a.did.practice === state.age,
+      ) +
+      row("classes", "mind/acting.png", "Acting Classes", "<span>Take professional acting lessons</span>", chevHtml()) +
+      row(
+        "filmo",
+        E("1f3a5"),
+        "Filmography",
+        `<span>${a.films.length} credit${a.films.length === 1 ? "" : "s"}</span>`,
+        chevHtml(),
+        !a.films.length,
+      ) +
+      row(
+        "co",
+        E("1f465"),
+        "Co-workers",
+        `<span>${a.coworkers.length} cast & crew contacts</span>`,
+        chevHtml(),
+        !a.coworkers.length,
+      ) +
+      (isActiveActorJob()
+        ? row("quit", "mafia/leave.png", "Quit Acting", "<span>Retire or step away from Hollywood</span>", dotsHtml())
+        : "");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-ae]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const k = el.dataset.ae;
+        if (k === "profile") openActorProfileCard();
+        else if (k === "agent") openAgencyHub();
+        else if (k === "offers") openOffersScreen();
+        else if (k === "tv") openAdultTvCatalog("All");
+        else if (k === "movies") openAdultMovieCatalog("All");
+        else if (k === "onset") openOnSetHub();
+        else if (k === "awards") openAwardsHub();
+        else if (k === "brands") openEndorsementsHub();
+        else if (k === "studio") openStudioHub();
+        else if (k === "practice") doPracticeLines();
+        else if (k === "classes") {
+          clearNoSort();
+          if (typeof MB_DO !== "undefined" && MB_DO && typeof MB_DO.acting === "function") MB_DO.acting();
+          else notice("Acting Classes", "Acting classes are currently unavailable.", openActingExt, true);
+        } else if (k === "filmo") openFilmographyScreen();
+        else if (k === "co") openCoworkersScreen();
+        else if (k === "quit") doQuitActing();
+      };
+    });
+    screen.classList.add("open");
+  }
+
+  function openActorProfileCard() {
+    const a = actState();
+    const x = extOf();
+    const tier = actorTierInfo();
+    const lines = [
+      `Career Tier: <b>${tier.name}</b>.`,
+      x.wasChildStar
+        ? x.typecasted
+          ? "<br><br><b>Former Child Star (Typecasted):</b> Critics still see you as a kid actor. Land and release a Prestige/Drama movie to break out!"
+          : "<br><br><b>Former Child Star:</b> You successfully transitioned into a respected adult performer."
+        : "",
+      hasActingTalent() ? "<br><br>You possess a natural gift for acting." : "",
+    ].join("");
+    jCard({
+      tag: "Acting Profile",
+      iconSrc: "special/actor.png",
+      title: `${state.first || "Actor"} · ${tier.badge}`,
+      close: openActingExt,
+      lead: lines,
+      rows: [
+        ["Credits", a.films.length],
+        ["Awards Won", a.awards.length],
+        ["Razzies", x.razzies.length],
+        ["Agent", a.agent ? `${a.agent.first} ${a.agent.last} (T${a.agent.tier || 1})` : "Freelance"],
+        ["Career Box Office", fmtMoney(x.totalBoxOffice)],
+        ["Backend Royalties", fmtMoney(x.totalBackend)],
+      ],
+      bars: [
+        ["Acting Skill", a.skill],
+        ["Industry Rep", x.industryRep, "#38bdf8"],
+        ["Fame", getFame(), "#f5b82e"],
+      ],
+      ok: openActingExt,
+    });
+  }
+
+  function doPracticeLines() {
+    const a = actState();
+    a.did.practice = state.age;
+    const gain = hasActingTalent() ? rint(4, 8) : rint(2, 5);
+    a.skill = clamp((a.skill || 0) + gain);
+    safeSay("I practiced dramatic monologues and scene study.");
+    safeSave();
+    notice(
+      "Rehearsal Complete",
+      `You drilled cold reads and emotional range (+${gain} Acting Skill).`,
+      openActingExt,
+      true,
+      `<div class="ev-bars nb"><b>Acting Skill</b><i><u style="width:${Math.max(a.skill, 2)}%;background:${safeBarCol(a.skill)}"></u></i></div>`,
+    );
+  }
+
+  function doQuitActing() {
+    const go = () => {
+      if (state.job && state.job.acting) state.job = null;
+      safeSay("I stepped away from my acting career.");
+      safeRenderStats();
+      safeSave();
+      notice("Stepped Away", "You stepped away from Hollywood. You can return anytime from Special Careers.", openActingExt, true);
+    };
+    if (typeof iosConfirm === "function") iosConfirm("Quit Acting", "Walk away from your active acting career?", go);
+    else go();
+  }
+
+  // ------------------------------------------------------------------ SCREEN 2: Talent Agency Hub (Agent Extended)
+  function openAgencyHub() {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    const pitchesUsed = x.pitches.age === state.age ? x.pitches.n : 0;
+    const maxPitches = ag ? (ag.tier >= 3 ? 3 : 2) : 0;
+    const didMap = x.agentAct.age === state.age ? x.agentAct.map : (x.agentAct = { age: state.age, map: {} }).map;
+
+    sTitle.textContent = "TALENT AGENCY";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false) =>
+      `<div class="row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ag="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
+
+    let html = "";
+    if (ag) {
+      const tierLbl = ag.tier === 3 ? "Big 4 Powerhouse" : ag.tier === 2 ? "Mid-Tier Agency" : "Boutique / Indie";
+      html +=
+        row(
+          "info",
+          E("1f4bc"),
+          `${ag.first} ${ag.last} <span class="jk-act-pill">TIER ${ag.tier || 1}</span>`,
+          `<span>${ag.agency} · ${tierLbl} · Specialty: <b>${ag.specialty}</b> · ${ag.comm}% Comm</span>` +
+            barHtml("Reputation", ag.rep) +
+            barHtml("Loyalty", ag.loyalty || 50, "#ec4899"),
+          "",
+          false,
+          true,
+        ) +
+        '<div class="sec">Agent Actions</div>' +
+        row(
+          "pitch",
+          E("1f4e2"),
+          `Pitch Me a Role (${Math.max(0, maxPitches - pitchesUsed)} left)`,
+          `<span>Ask ${ag.first} to pull strings for a targeted role (+20% extra odds!)</span>`,
+          chevHtml(),
+          pitchesUsed >= maxPitches,
+        ) +
+        row(
+          "bond",
+          E("1f91d"),
+          "Build Agent Loyalty",
+          `<span>${didMap.bond ? "Already bonded this year" : "Take to dinner / premiere (+Loyalty -> more Direct Offers & Rep growth)"}</span>`,
+          dotsHtml(),
+          !!didMap.bond,
+        ) +
+        row(
+          "renegComm",
+          E("1f4b5"),
+          `Renegotiate Commission (Now ${ag.comm}%)`,
+          `<span>${didMap.comm ? "Already renegotiated this year" : ag.comm <= 5 ? "Already at minimum 5% commission" : "Use your Fame/Awards leverage to cut agent fees"}</span>`,
+          dotsHtml(),
+          !!didMap.comm || ag.comm <= 5,
+        ) +
+        row(
+          "pr",
+          E("1f6e1-fe0f"),
+          "PR & Damage Control",
+          `<span>${x.scandal ? `Fix scandal: '${x.scandal.title}'` : didMap.pr ? "PR tour already ran this year" : "Plant positive press (+Industry Rep & +Fame)"}</span>`,
+          dotsHtml(),
+          !x.scandal && !!didMap.pr,
+        ) +
+        row(
+          "browse",
+          E("1f4c8"),
+          "Browse Rival Agencies (Switch)",
+          "<span>Shop for a Big 4 Powerhouse or different specialty</span>",
+          chevHtml(),
+        ) +
+        row(
+          "fire",
+          "mafia/leave.png",
+          `Fire ${ag.first} ${ag.last}`,
+          "<span>Go Freelance (warning: major studio acceptance odds drop sharply)</span>",
+          dotsHtml(),
+        );
+    } else {
+      html +=
+        row(
+          "freelance",
+          E("26a0-fe0f"),
+          "Currently Freelance",
+          "<span>Without an agent, major studio & Lead audition odds are heavily penalized. Hire an agent below!</span>",
+          "",
+          false,
+          true,
+        ) +
+        '<div class="sec">Agency Roster (Pick Your Representation)</div>';
+      const roster = getAgencyRoster();
+      html += roster
+        .map((c, idx) => {
+          const tierTag = c.tier === 3 ? "BIG 4" : c.tier === 2 ? "MID-TIER" : "BOUTIQUE";
+          const locked = getFame() < c.reqFame && (a.skill || 0) < c.reqSkill && (a.awards || []).length === 0;
+          return row(
+            `cand_${idx}`,
+            E("1f4bc"),
+            `${c.first} ${c.last} <span class="jk-act-pill">${tierTag}</span>`,
+            `<span>${c.agency} · ${c.specialty} · ${c.comm}% comm${locked ? ` · Needs Fame ${c.reqFame} or Skill ${c.reqSkill}` : ""}</span>` +
+              barHtml(`Rep ${c.rep}`, c.rep),
+            dotsHtml(),
+            false,
+          );
+        })
+        .join("");
+    }
+
+    sList.innerHTML = html;
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-ag]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const k = el.dataset.ag;
+        if (k === "pitch") openAgentPitchMenu();
+        else if (k === "bond") doBondWithAgent();
+        else if (k === "renegComm") doRenegotiateCommission();
+        else if (k === "pr") doAgentPRControl();
+        else if (k === "browse") openAgencyRosterScreen();
+        else if (k === "fire") doFireAgent();
+        else if (k.startsWith("cand_")) openAgentCandidateCard(getAgencyRoster()[Number(k.slice(5))]);
+      };
+    });
+  }
+
+  function openAgencyRosterScreen() {
+    const a = actState();
+    const roster = getAgencyRoster();
+    sTitle.textContent = "AGENCY ROSTER";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openAgencyHub;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      '<div class="sec">Available Agents This Year</div>' +
+      roster
+        .map((c, idx) => {
+          const tierTag = c.tier === 3 ? "BIG 4" : c.tier === 2 ? "MID-TIER" : "BOUTIQUE";
+          const bonusEst = c.tier === 3 ? "+55–75%" : c.tier === 2 ? "+38–52%" : "+22–35%";
+          return `<div class="row" data-ar="${idx}"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <span class="jk-act-pill">${tierTag}</span></b><span>${c.agency} · ${c.specialty} · ${c.comm}% comm · Audition Boost ${bonusEst}</span>${barHtml(`Rep ${c.rep}`, c.rep)}</div>${dotsHtml()}</div>`;
+        })
+        .join("");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-ar]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        openAgentCandidateCard(roster[Number(el.dataset.ar)]);
+      };
+    });
+  }
+
+  function openAgentCandidateCard(c) {
+    if (!c) return;
+    const a = actState();
+    const x = extOf();
+    const fame = getFame();
+    const skill = a.skill || 0;
+    const meetsReq = fame >= c.reqFame || skill >= c.reqSkill || a.awards.length > 0 || x.industryRep >= c.reqFame;
+    const oldAg = a.agent;
+    const tierName = c.tier === 3 ? "Big 4 Powerhouse" : c.tier === 2 ? "Mid-Tier Agency" : "Boutique Agency";
+
+    jCard({
+      tag: tierName,
+      person: { name: `${c.first} ${c.last}`, look: c.look, g: c.g, age: c.age, mood: "happy" },
+      iconSrc: E("1f4bc"),
+      title: c.agency,
+      close: openAgencyHub,
+      lead: `${c.first} ${c.last} specializes in <b>${c.specialty}</b> deals.${oldAg ? `<br><br>Signing with ${c.first} will replace your current agent, ${oldAg.first} ${oldAg.last}.` : ""}`,
+      rows: [
+        ["Agency Tier", tierName],
+        ["Specialty", c.specialty],
+        ["Commission", `${c.comm}%`],
+        ["Experience", `${c.yrs} years`],
+        ["Famous Clients", c.clients],
+        ["Requirements", c.tier === 1 ? "Open to all actors" : `Fame ${c.reqFame}+ or Skill ${c.reqSkill}+`],
+      ],
+      bars: [
+        ["Reputation", c.rep],
+        ["Negotiation Power", c.negotiation],
+      ],
+      choices: [
+        [
+          oldAg ? `Switch to ${c.first}` : `Sign with ${c.first}`,
+          () => {
+            if (!meetsReq && !chance(0.18)) {
+              return notice(
+                "Agency Declined",
+                `${c.agency} feels you aren't established enough yet. Build Fame (${c.reqFame}+) or Acting Skill (${c.reqSkill}+), or start with a Boutique/Mid-Tier agent first.`,
+                openAgencyHub,
+                true,
+              );
+            }
+            if (oldAg && (oldAg.loyalty || 50) >= 75 && state.age - (oldAg.hiredAt || state.age) >= 3) {
+              safeSay(`I left my longtime agent ${oldAg.first} ${oldAg.last} to sign with ${c.agency}.`);
+            } else {
+              safeSay(`I signed with talent agent ${c.first} ${c.last} at ${c.agency} (${c.comm}% commission).`);
+            }
+            a.agent = { ...c, hiredAt: state.age };
+            syncActingJob();
+            safeSave();
+            notice(
+              "Representation Signed!",
+              `<b>${c.first} ${c.last}</b> (${c.agency}) now represents you!<br><br>Your audition acceptance odds, audition slots (${maxAuditionsPerYear()}/yr), and contract leverage just jumped dramatically.`,
+              openAgencyHub,
+              true,
+            );
+          },
+        ],
+        ["Not Now", openAgencyHub],
+      ],
+    });
+  }
+
+  function openAgentPitchMenu() {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    if (!ag) return openAgencyHub();
+    const old = isOldEraNow();
+
+    const targets = old
+      ? [
+          ["Headline Royal Theatre", () => runAgentPitch("tv", "Royal Stage")],
+          ["Grand Production Lead", () => runAgentPitch("movie", "Grand Production")],
+          ["Quick Touring Role", () => runAgentPitch("tv", "Touring")],
+        ]
+      : [
+          ["Netflix / HBO Streaming Lead", () => runAgentPitch("tv", "Netflix")],
+          ["Blockbuster Payday Movie", () => runAgentPitch("movie", "Blockbuster")],
+          ["Prestige / A24 Oscar-Bait", () => runAgentPitch("movie", "Prestige/A24")],
+          ["Voice Acting / AAA Game Mocap", () => runAgentPitch("movie", "Voice & Mocap")],
+        ];
+
+    jCard({
+      tag: ag.agency,
+      iconSrc: E("1f4e2"),
+      title: `Ask ${ag.first} to Pitch You`,
+      close: openAgencyHub,
+      lead: `Tell <b>${ag.first} ${ag.last}</b> what kind of project to hustle for. Pitched roles carry a <b>+20% extra acceptance bonus</b> on top of your agent bonus!`,
+      choices: [...targets, ["Cancel", openAgencyHub]],
+    });
+  }
+
+  function runAgentPitch(kind, focusKey) {
+    const x = extOf();
+    const ag = actState().agent;
+    if (!ag) return;
+    if (x.pitches.age !== state.age) x.pitches = { age: state.age, n: 0 };
+    x.pitches.n++;
+
+    const pool = kind === "tv" ? buildAdultTvCatalog() : buildAdultMovieCatalog();
+    let cand = pool.find((p) => !p.tried && (p.extPlatform === focusKey || p.extCategory === focusKey || p.grp === focusKey));
+    if (!cand) cand = pool.find((p) => !p.tried) || pool[0];
+    if (!cand) return openAgencyHub();
+
+    // Boost quality/hype slightly because agent hand-picked it
+    const pitched = { ...cand, quality: clamp(cand.quality + 6), hype: clamp(cand.hype + 8) };
+    const roleTier = ag.tier >= 2 || getFame() >= 30 ? "Lead" : "Supporting";
+    const odds = computeAcceptanceChance(pitched, roleTier, true);
+
+    jCard({
+      tag: "Agent Pitch",
+      iconSrc: kind === "tv" ? E("1f4fa") : genreIcon(pitched.genre),
+      title: pitched.title,
+      close: openAgencyHub,
+      lead: `${ag.first} called in favors at <b>${pitched.studio}</b> and got you a private reading for the <b>${roleTier}</b> role in '${pitched.title}'!`,
+      rows: [
+        ["Platform / Studio", pitched.studio],
+        ["Genre", pitched.genre],
+        ["Estimated Pay", kind === "tv" ? `${fmtMoney(rolePayFor(pitched, roleTier))}/ep` : fmtMoney(rolePayFor(pitched, roleTier))],
+        ["Acceptance Odds", `${odds.pct}% (${odds.label})`],
+      ],
+      bars: [
+        ["Script Quality", pitched.quality],
+        ["Expectations", pitched.hype],
+      ],
+      choices: [
+        [`Go to Private Audition (${odds.pct}%)`, () => runAudition(pitched, roleTier, true, openAgencyHub)],
+        ["Pass on This", openAgencyHub],
+      ],
+    });
+  }
+
+  function doBondWithAgent() {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    if (!ag) return;
+    const cost = price(ag.tier >= 3 ? 8000 : ag.tier === 2 ? 3000 : 800);
+    if ((state.money || 0) < cost) {
+      return notice("Not Enough Funds", `Hosting a VIP dinner & gift for ${ag.first} costs ${fmtMoney(cost)}.`, openAgencyHub, true);
+    }
+    state.money -= cost;
+    x.agentAct.map.bond = true;
+    const lGain = rint(8, 16);
+    ag.loyalty = clamp((ag.loyalty || 50) + lGain);
+    let repMsg = "";
+    if (ag.tier < 3 && ag.loyalty >= 80 && getFame() >= 40) {
+      ag.rep = clamp(ag.rep + rint(4, 9));
+      ag.negotiation = clamp((ag.negotiation || ag.rep) + 4);
+      if (ag.rep >= 82) {
+        ag.tier = 3;
+        repMsg = `<br><br><b>${ag.first} rose to Powerhouse Tier 3 alongside you!</b>`;
+      } else if (ag.rep >= 58 && ag.tier === 1) {
+        ag.tier = 2;
+        repMsg = `<br><br><b>${ag.first} grew into a Mid-Tier Agency with your star power!</b>`;
+      } else {
+        repMsg = `<br><br>${ag.first}'s industry reputation also grew to ${ag.rep}!`;
+      }
+    }
+    safeSay(`I took my agent ${ag.first} ${ag.last} to a private dinner (${fmtMoney(cost)}).`);
+    safeRenderStats();
+    safeSave();
+    notice("Stronger Partnership", `${ag.first}'s loyalty jumped by +${lGain} (now ${ag.loyalty}/100). Higher loyalty increases annual Direct Offers!${repMsg}`, openAgencyHub, true);
+  }
+
+  function doRenegotiateCommission() {
+    const a = actState();
+    const x = extOf();
+    const ag = a.agent;
+    if (!ag) return;
+    x.agentAct.map.comm = true;
+    const leverage = getFame() + a.awards.length * 15 + x.industryRep * 0.4;
+    if (leverage >= 65 && chance(0.75)) {
+      const drop = rint(2, 4);
+      ag.comm = Math.max(5, ag.comm - drop);
+      ag.loyalty = clamp((ag.loyalty || 50) - 4);
+      safeSay(`I renegotiated my agent ${ag.first} ${ag.last}'s commission down to ${ag.comm}%.`);
+      safeSave();
+      notice("Commission Lowered!", `${ag.first} agreed to lower their cut to <b>${ag.comm}%</b> to keep you on the roster.`, openAgencyHub, true);
+    } else {
+      ag.loyalty = clamp((ag.loyalty || 50) - 8);
+      safeSave();
+      notice("Refused", `${ag.first} pushed back: "Build more star power or win awards before asking for a discount."`, openAgencyHub, true);
+    }
+  }
+
+  function doAgentPRControl() {
+    const x = extOf();
+    const ag = actState().agent;
+    if (!ag) return;
+    const cost = price(x.scandal ? 45000 : 18000);
+    if ((state.money || 0) < cost) {
+      return notice("Insufficient Funds", `PR campaign costs ${fmtMoney(cost)}.`, openAgencyHub, true);
+    }
+    state.money -= cost;
+    x.agentAct.map.pr = true;
+    if (x.scandal) {
+      const oldTitle = x.scandal.title;
+      x.scandal = null;
+      x.industryRep = clamp(x.industryRep + 8);
+      safeSay(`My agent ${ag.first} ${ag.last} buried the '${oldTitle}' scandal with a PR blitz (${fmtMoney(cost)}).`);
+      safeRenderStats();
+      safeSave();
+      notice("Scandal Buried!", `${ag.first}'s crisis team spun the news cycle. '${oldTitle}' is completely behind you (+8 Industry Rep).`, openAgencyHub, true);
+    } else {
+      const fGain = rint(3, 7);
+      addFame(fGain);
+      x.industryRep = clamp(x.industryRep + 6);
+      safeSay(`My agent arranged a glossy magazine profile and PR tour (${fmtMoney(cost)}).`);
+      safeRenderStats();
+      safeSave();
+      notice("Buzz Building!", `The press tour landed cover stories (+${fGain} Fame, +6 Industry Rep).`, openAgencyHub, true);
+    }
+  }
+
+  function doFireAgent() {
+    const a = actState();
+    const ag = a.agent;
+    if (!ag) return;
+    const go = () => {
+      safeSay(`I fired my talent agent ${ag.first} ${ag.last} (${ag.agency}).`);
+      a.agent = null;
+      syncActingJob();
+      safeSave();
+      notice("Agent Fired", `You parted ways with ${ag.first}. You are now Freelance.`, openAgencyHub, true);
+    };
+    if (typeof iosConfirm === "function") iosConfirm("Fire Agent", `Fire ${ag.first} ${ag.last}? Your audition acceptance odds will drop until you sign a new agent.`, go);
+    else go();
+  }
+
+  // ------------------------------------------------------------------ SCREEN 3 & 4: Adult TV & Movies Casting
+  function openAdultTvCatalog(filterGrp) {
+    const list = buildAdultTvCatalog();
+    const old = isOldEraNow();
+    const groups = old ? ["All", "Theatre", "Opera", "Touring"] : ["All", "Netflix", "HBO/Max", "Prime/Apple", "Network TV"];
+    const activeGrp = groups.includes(filterGrp) ? filterGrp : "All";
+    const shown = activeGrp === "All" ? list : list.filter((p) => p.grp === activeGrp);
+    const topPay = [...list].sort((a, b) => b.leadPay - a.leadPay).slice(0, 3);
+
+    sTitle.textContent = old ? "STAGE & OPERA" : "STREAMING & TV";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    const tabsHtml =
+      `<div class="jk-act-tabs" data-prof="1">` +
+      groups
+        .map((g) => `<button data-tvg="${g}" class="${g === activeGrp ? "on" : ""}">${g}</button>`)
+        .join("") +
+      `</div>`;
+
+    const rowsHtml = shown.length
+      ? shown
+          .map((p) => {
+            const idx = list.indexOf(p);
+            const oddsLead = computeAcceptanceChance(p, "Lead");
+            const cls = oddsLead.pct >= 65 ? "hi" : oddsLead.pct >= 35 ? "mid" : "lo";
+            const payRank = topPay.indexOf(p) + 1;
+            const moneyTag = payRank > 0 ? "$".repeat(4 - payRank) + " · " : "";
+            return `<div class="row${p.tried ? " dis" : ""}" data-tvp="${idx}">
+              <img src="${E("1f4fa")}" style="object-fit:contain">
+              <div class="t">
+                <b>${p.title} <span class="jk-act-badge" style="color:${p.color}">${p.studio}</span></b>
+                <span>${p.tried ? "Already auditioned this year" : `${moneyTag}${p.genre} · S${p.seasons} (${p.eps} eps) · Up to ${fmtMoney(p.leadPay)}/ep`}</span>
+                ${barHtml("Expectations", p.hype)}
+                ${p.tried ? "" : `<div class="jk-act-odds ${cls}">Lead Odds: ${oddsLead.pct}% (${oddsLead.label})</div>`}
+              </div>
+              ${p.tried ? "" : dotsHtml()}
+            </div>`;
+          })
+          .join("")
+      : `<div class="row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} series casting right now.</span></div></div>`;
+
+    sList.innerHTML = tabsHtml + rowsHtml;
+    sList.scrollTop = 0;
+
+    sList.querySelectorAll("[data-tvg]").forEach((b) => {
+      b.onclick = () => {
+        safePlay("choice");
+        openAdultTvCatalog(b.dataset.tvg);
+      };
+    });
+    sList.querySelectorAll("[data-tvp]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        openProjectRolePicker(list[Number(el.dataset.tvp)], () => openAdultTvCatalog(activeGrp));
+      };
+    });
+  }
+
+  function openAdultMovieCatalog(filterGrp) {
+    const list = buildAdultMovieCatalog();
+    const old = isOldEraNow();
+    const groups = old ? ["All", "Grand Production", "Vaudeville"] : ["All", "Blockbuster", "Major Studio", "Prestige/A24", "Voice & Mocap"];
+    const activeGrp = groups.includes(filterGrp) ? filterGrp : "All";
+    const shown = activeGrp === "All" ? list : list.filter((p) => p.grp === activeGrp);
+    const topPay = [...list].sort((a, b) => b.leadPay - a.leadPay).slice(0, 3);
+
+    sTitle.textContent = old ? "GRAND PLAYS" : "MOVIES & VOICE";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    const tabsHtml =
+      `<div class="jk-act-tabs" data-prof="1">` +
+      groups
+        .map((g) => `<button data-mvg="${g}" class="${g === activeGrp ? "on" : ""}">${g}</button>`)
+        .join("") +
+      `</div>`;
+
+    const rowsHtml = shown.length
+      ? shown
+          .map((p) => {
+            const idx = list.indexOf(p);
+            const oddsLead = computeAcceptanceChance(p, "Lead");
+            const cls = oddsLead.pct >= 65 ? "hi" : oddsLead.pct >= 35 ? "mid" : "lo";
+            const payRank = topPay.indexOf(p) + 1;
+            const moneyTag = payRank > 0 ? "$".repeat(4 - payRank) + " · " : "";
+            const ic = p.extCategory === "Voice & Mocap" ? E("1f3a4") : genreIcon(p.genre);
+            return `<div class="row${p.tried ? " dis" : ""}" data-mvp="${idx}">
+              <img src="${ic}" style="object-fit:contain">
+              <div class="t">
+                <b>${p.title} <span class="jk-act-badge" style="color:${p.color}">${p.extPlatform}</span></b>
+                <span>${p.tried ? "Already auditioned this year" : `${moneyTag}${p.studio} · ${p.genre} · Budget ${fmtMoney(p.budget)}`}</span>
+                ${barHtml("Expectations", p.hype)}
+                ${p.tried ? "" : `<div class="jk-act-odds ${cls}">Lead Odds: ${oddsLead.pct}% (${oddsLead.label})</div>`}
+              </div>
+              ${p.tried ? "" : dotsHtml()}
+            </div>`;
+          })
+          .join("")
+      : `<div class="row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} projects casting right now.</span></div></div>`;
+
+    sList.innerHTML = tabsHtml + rowsHtml;
+    sList.scrollTop = 0;
+
+    sList.querySelectorAll("[data-mvg]").forEach((b) => {
+      b.onclick = () => {
+        safePlay("choice");
+        openAdultMovieCatalog(b.dataset.mvg);
+      };
+    });
+    sList.querySelectorAll("[data-mvp]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        openProjectRolePicker(list[Number(el.dataset.mvp)], () => openAdultMovieCatalog(activeGrp));
+      };
+    });
+  }
+
+  function openProjectRolePicker(proj, backFn) {
+    const isTv = proj.kind === "TV";
+    const roles = isTv ? ["Guest", "Recurring", "Lead"] : ["Bit", "Supporting", "Lead"];
+    const choices = roles.map((r) => {
+      const odds = computeAcceptanceChance(proj, r);
+      const pay = rolePayFor(proj, r);
+      return [
+        `Audition: ${r} (${isTv ? fmtMoney(pay) + "/ep" : fmtMoney(pay)} · ${odds.pct}%)`,
+        () => runAudition(proj, r, false, backFn),
+      ];
+    });
+    choices.push(["Back", backFn]);
+
+    jCard({
+      tag: proj.extPlatform || proj.studio,
+      iconSrc: isTv ? E("1f4fa") : genreIcon(proj.genre),
+      title: proj.title,
+      close: backFn,
+      lead: `${proj.studio} is casting for the ${proj.genre.toLowerCase()} ${isTv ? "series" : "production"} <b>'${proj.title}'</b>.${!actState().agent && proj.major ? "<br><br><i>Warning: Major studio — Freelance actors face steep rejection odds without a Talent Agent.</i>" : ""}`,
+      rows: [
+        ["Studio / Platform", proj.studio],
+        ["Director", proj.director],
+        ...(isTv ? [["Season", `Season ${proj.seasons} · ${proj.eps} episodes`]] : [["Budget", fmtMoney(proj.budget)]]),
+        ["Auditions Left", `${Math.max(0, maxAuditionsPerYear() - auditionsUsedThisYear())}/${maxAuditionsPerYear()}`],
+      ],
+      bars: [
+        ["Script Quality", proj.quality],
+        ["Expectations / Hype", proj.hype],
+      ],
+      choices,
+    });
+  }
+
+  // ------------------------------------------------------------------ SCREEN 5: Direct Offers & Sequels
+  function openOffersScreen() {
+    const x = extOf();
+    const all = [
+      ...x.sequelOffers.map((o) => ({ ...o, _kindTag: "SEQUEL" })),
+      ...x.directOffers.map((o) => ({ ...o, _kindTag: "DIRECT OFFER" })),
+    ];
+    if (!all.length) return openActingExt();
+
+    sTitle.textContent = "EXCLUSIVE OFFERS";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      '<div class="sec">No Audition Required</div>' +
+      all
+        .map((o, idx) => {
+          const payStr = o.kind === "TV" ? `${fmtMoney(o.pay)}/ep (${o.eps} eps)` : fmtMoney(o.pay);
+          return `<div class="row" data-of="${idx}"><img src="${o.kind === "TV" ? E("1f4fa") : genreIcon(o.genre)}" style="object-fit:contain"><div class="t"><b>${o.title} <span class="jk-act-pill ok">${o._kindTag}</span></b><span>${o.studio} · ${o.roleLabel || o.tier} · ${payStr}</span>${barHtml("Script Quality", o.quality)}</div>${chevHtml()}</div>`;
+        })
+        .join("");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-of]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        openContractNegotiation(all[Number(el.dataset.of)], true, openOffersScreen);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ SCREEN 6: Interactive Adult ON SET Hub
+  function openOnSetHub() {
+    const a = actState();
+    const x = extOf();
+    const filming = a.films.filter((f) => !f.released && !f.left);
+    if (!filming.length) return openActingExt();
+    if (x.setDays.age !== state.age) x.setDays = { age: state.age, map: {} };
+
+    sTitle.textContent = "ON SET";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      '<div class="sec">Active Productions</div>' +
+      filming
+        .map((f, idx) => {
+          const used = x.setDays.map[f.id] || 0;
+          const perfBar = clamp(50 + 2 * (f.bonus || 0));
+          return `<div class="row" data-os="${idx}">
+            <img src="${f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre)}" style="object-fit:contain">
+            <div class="t">
+              <b>${f.title} <em>(${f.role || f.tier})</em></b>
+              <span>${f.studio} · Set Days Left: <b>${Math.max(0, 4 - used)}/4</b> · Chemistry ${clamp(f.chemistry || 50)} · Press +${f.pressBoost || 0}</span>
+              ${barHtml("On-Set Performance", perfBar)}
+            </div>
+            ${chevHtml()}
+          </div>`;
+        })
+        .join("");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-os]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        openOnSetActions(filming[Number(el.dataset.os)]);
+      };
+    });
+  }
+
+  function openOnSetActions(film) {
+    if (!film) return openOnSetHub();
+    const a = actState();
+    const x = extOf();
+    if (x.setDays.age !== state.age) x.setDays = { age: state.age, map: {} };
+    const used = x.setDays.map[film.id] || 0;
+    const left = Math.max(0, 4 - used);
+
+    const spendDay = (fn) => {
+      if (left <= 0) {
+        return notice("Wrap for This Year", `You've used all 4 Set Days on '${film.title}' this year. Age up to see it premiere!`, openOnSetHub, true);
+      }
+      x.setDays.map[film.id] = used + 1;
+      fn();
+      safeRenderStats();
+      safeSave();
+    };
+
+    const choices = [
+      [
+        "Rehearse Scenes (+Perf & +Skill)",
+        () =>
+          spendDay(() => {
+            const g = rint(4, 8);
+            film.bonus = (film.bonus || 0) + g;
+            a.skill = clamp((a.skill || 0) + rint(1, 3));
+            safeSay(`I stayed late rehearsing scenes for '${film.title}'.`);
+            notice("Sharp Performance", `The director loved your preparation! (+${g} Performance bonus, Acting Skill now ${a.skill})`, () => openOnSetActions(film), true);
+          }),
+      ],
+      [
+        "Go Full Method Acting (++Perf & ++Critics, -Health)",
+        () =>
+          spendDay(() => {
+            const g = rint(10, 16);
+            film.bonus = (film.bonus || 0) + g;
+            film.quality = clamp((film.quality || 60) + rint(3, 7));
+            if (state.stats) {
+              state.stats.Health = clamp((state.stats.Health || 80) - rint(4, 9));
+              state.stats.Happiness = clamp((state.stats.Happiness || 80) - rint(3, 7));
+            }
+            safeSay(`I went full method acting for my role as ${film.char} in '${film.title}'.`);
+            notice("Chilling Dedication", `You never broke character on set. Critics are already buzzing! (+${g} Performance, Script/Film Quality ${film.quality})`, () => openOnSetActions(film), true);
+          }),
+      ],
+      [
+        "Do Your Own Stunts (+Hype & +Rep, Injury Risk)",
+        () =>
+          spendDay(() => {
+            if (chance(0.22)) {
+              if (state.stats) state.stats.Health = clamp((state.stats.Health || 80) - rint(10, 18));
+              film.hype = clamp((film.hype || 60) + 6);
+              safeSay(`I bruised myself doing my own stunt on '${film.title}', which made headlines.`);
+              notice("Stunt Mishap!", `You took a rough landing (-Health), though fans admired your grit (+6 Hype).`, () => openOnSetActions(film), true);
+            } else {
+              film.bonus = (film.bonus || 0) + rint(7, 12);
+              film.hype = clamp((film.hype || 60) + 10);
+              x.industryRep = clamp(x.industryRep + 4);
+              safeSay(`I nailed a dangerous stunt sequence myself on '${film.title}'.`);
+              notice("Stunt Legend!", `Behind-the-scenes clips went viral! (+10 Hype, +4 Industry Rep)`, () => openOnSetActions(film), true);
+            }
+          }),
+      ],
+      [
+        "Build Co-Star Chemistry (+Chemistry & Showmance)",
+        () =>
+          spendDay(() => {
+            const gain = rint(10, 18);
+            film.chemistry = clamp((film.chemistry || 50) + gain);
+            film.bonus = (film.bonus || 0) + 5;
+            const co = a.coworkers.find((c) => c.film === film.title && c.job === "Co-star");
+            if (co) co.rel = clamp((co.rel || 50) + rint(10, 20));
+            let extra = "";
+            if (film.chemistry >= 80 && chance(0.45)) {
+              film.pressBoost = (film.pressBoost || 0) + 8;
+              addFame(3);
+              extra = `<br><br>Tabloids are obsessed with your electric on-screen chemistry${co ? ` with ${co.first} ${co.last}` : ""} (+8 Press Buzz, +3 Fame)!`;
+            }
+            safeSay(`I worked on on-screen chemistry with my co-stars on '${film.title}'.`);
+            notice("Electric Chemistry", `Your scenes sparkle on camera (Chemistry now ${film.chemistry}/100).${extra}`, () => openOnSetActions(film), true);
+          }),
+      ],
+      [
+        "Press Tour & Talk Shows (++Box Office / Views)",
+        () =>
+          spendDay(() => {
+            const pGain = rint(8, 15);
+            film.pressBoost = (film.pressBoost || 0) + pGain;
+            film.hype = clamp((film.hype || 60) + 8);
+            addFame(rint(2, 4));
+            safeSay(`I went on a global press tour promoting '${film.title}'.`);
+            notice("Global Buzz!", `Late-night appearances and red-carpet interviews drove huge hype (+${pGain} Box Office/Ratings boost)!`, () => openOnSetActions(film), true);
+          }),
+      ],
+      ...(film.kind === "TV" && !film.renegDone
+        ? [
+            [
+              "Renegotiate TV Salary (Raise / Episode)",
+              () => {
+                film.renegDone = true;
+                const ag = a.agent;
+                const winProb = ag ? clamp(50 + (ag.negotiation || ag.rep || 50) * 0.45, 50, 92) : 30;
+                if (chance(winProb / 100)) {
+                  const bump = ag ? (ag.tier >= 3 ? rint(30, 60) : rint(18, 38)) : rint(10, 20);
+                  const oldPay = film.pay || price(20000);
+                  const newPay = roundMoney(Math.round(oldPay * (1 + bump / 100)));
+                  const diffGross = (newPay - oldPay) * (film.eps || 10);
+                  const agCut = ag ? Math.round((diffGross * (ag.comm || 10)) / 100) : 0;
+                  const netDiff = Math.max(0, diffGross - agCut);
+                  film.pay = newPay;
+                  film.paid = (film.paid || 0) + netDiff;
+                  state.money = (Number(state.money) || 0) + netDiff;
+                  safeSay(`I renegotiated my '${film.title}' TV salary up by +${bump}% to ${fmtMoney(newPay)}/episode (+${fmtMoney(netDiff)} bonus).`);
+                  safeRenderStats();
+                  safeSave();
+                  notice("Salary Raised!", `${film.studio} caved! Your rate jumped <b>+${bump}%</b> to <b>${fmtMoney(newPay)}/ep</b> (+${fmtMoney(netDiff)} deposited).`, () => openOnSetActions(film), true);
+                } else {
+                  x.industryRep = clamp(x.industryRep - 3);
+                  safeSave();
+                  notice("Network Held Firm", `${film.studio} refused your raise demand for '${film.title}'.${!ag ? " A high-tier Talent Agent gives you much stronger leverage." : ""}`, () => openOnSetActions(film), true);
+                }
+              },
+            ],
+          ]
+        : []),
+      [
+        "Drop Out of Production",
+        () => {
+          const go = () => {
+            film.left = true;
+            film.cancelled = true;
+            x.industryRep = clamp(x.industryRep - 12);
+            safeSay(`I walked off the set of '${film.title}'.`);
+            safeSave();
+            notice("Dropped Out", `You quit '${film.title}'. Studios aren't happy (-12 Industry Rep).`, openOnSetHub, true);
+          };
+          if (typeof iosConfirm === "function") iosConfirm("Drop Out", `Leave '${film.title}'? You'll take an Industry Rep hit.`, go);
+          else go();
+        },
+      ],
+    ];
+
+    jCard({
+      tag: film.kind === "TV" ? film.studio : "Movie Set",
+      iconSrc: film.kind === "TV" ? E("1f4fa") : genreIcon(film.genre),
+      title: film.title,
+      close: openOnSetHub,
+      lead: `Filming as <b>${film.char}</b> (${film.role || film.tier}) for ${film.studio}. Actions here directly improve your review scores, box office, and Oscar/Emmy odds!`,
+      rows: [
+        ["Director", film.director],
+        ["Set Days Left", `${left}/4 this year`],
+        ["Upfront Paid", fmtMoney(film.paid)],
+        ...(film.backendPct ? [["Backend Deal", `${film.backendPct}% Box Office Gross`]] : []),
+        ["Press Tour Boost", `+${film.pressBoost || 0}`],
+      ],
+      bars: [
+        ["On-Set Performance", clamp(50 + 2 * (film.bonus || 0))],
+        ["Co-Star Chemistry", clamp(film.chemistry || 50), "#ec4899"],
+        ["Hype", clamp(film.hype || film.quality), "#f59e0b"],
+      ],
+      choices,
+    });
+  }
+
+  // ------------------------------------------------------------------ SCREEN 7: Awards & FYC Campaign Hub
+  function openAwardsHub() {
+    const a = actState();
+    const x = extOf();
+    const hasFyc = x.fyc && x.fyc.age === state.age;
+
+    sTitle.textContent = "AWARDS & FYC";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    let html =
+      `<div class="row" data-prof="1" data-aw="fyc"><img src="acting/award3.png" style="object-fit:contain"><div class="t"><b>${hasFyc ? `FYC Campaign Active (${x.fyc.tier})` : "Launch FYC Awards Campaign"}</b><span>${hasFyc ? `+${x.fyc.bonus}% bonus to Oscar, Emmy, Golden Globe & BAFTA odds this Age Up` : "Lobby academy voters before Age Up to sweep major awards"}</span></div>${dotsHtml()}</div>` +
+      '<div class="sec">Trophy Shelf (' + a.awards.length + ")</div>";
+
+    if (a.awards.length) {
+      html += a.awards
+        .slice()
+        .reverse()
+        .map(
+          (w) =>
+            `<div class="row"><img src="${w.img || "acting/award3.png"}" style="object-fit:contain"><div class="t"><b>${w.name} — ${w.cat}</b><span>'${w.film}' · Age ${w.age}</span></div></div>`,
+        )
+        .join("");
+    } else {
+      html += `<div class="row dis"><div class="t"><b>No Major Awards Yet</b><span>Deliver high-performance Prestige or Lead roles and run an FYC campaign.</span></div></div>`;
+    }
+
+    if (x.razzies.length) {
+      html +=
+        `<div class="sec">Golden Raspberry / Razzie Shelf (${x.razzies.length})</div>` +
+        x.razzies
+          .slice()
+          .reverse()
+          .map(
+            (r) =>
+              `<div class="row"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>${r.cat}</b><span>'${r.film}' · Age ${r.age}</span></div></div>`,
+          )
+          .join("");
+    }
+
+    sList.innerHTML = html;
+    sList.scrollTop = 0;
+    const fycBtn = sList.querySelector('[data-aw="fyc"]');
+    if (fycBtn) {
+      fycBtn.onclick = () => {
+        safePlay("choice");
+        if (hasFyc) {
+          return notice("FYC Active", `Your ${x.fyc.tier} campaign (+${x.fyc.bonus}% award odds) is already running for this awards season.`, openAwardsHub, true);
+        }
+        const c1 = price(75000);
+        const c2 = price(350000);
+        const c3 = price(1200000);
+        jCard({
+          tag: "For Your Consideration",
+          iconSrc: "acting/award3.png",
+          title: "Awards Season Campaign",
+          close: openAwardsHub,
+          lead: "Fund private screenings, critics dinners, and trade ads to sway Academy, Golden Globe, Emmy & BAFTA voters on your next Age Up.",
+          choices: [
+            [`Indie Blitz (${fmtMoney(c1)} · +18% odds)`, () => buyFyc("Indie Blitz", c1, 18)],
+            [`Studio Push (${fmtMoney(c2)} · +35% odds)`, () => buyFyc("Studio Push", c2, 35)],
+            [`Full Oscar/Emmy Sweep (${fmtMoney(c3)} · +55% odds)`, () => buyFyc("All-Out Sweep", c3, 55)],
+            ["Cancel", openAwardsHub],
+          ],
+        });
+      };
+    }
+  }
+
+  function buyFyc(tier, cost, bonus) {
+    if ((state.money || 0) < cost) {
+      return notice("Insufficient Funds", `That FYC campaign costs ${fmtMoney(cost)}.`, openAwardsHub, true);
+    }
+    const x = extOf();
+    state.money -= cost;
+    x.fyc = { age: state.age, tier, bonus, spent: cost };
+    safeSay(`I funded a ${tier} 'For Your Consideration' awards campaign (${fmtMoney(cost)}).`);
+    safeRenderStats();
+    safeSave();
+    notice("FYC Campaign Live!", `Critics and academy voters are watching your films closely (+${bonus}% awards boost on next release).`, openAwardsHub, true);
+  }
+
+  // ------------------------------------------------------------------ SCREEN 8: Brand Endorsements & PR Hub
+  function openEndorsementsHub() {
+    const x = extOf();
+    const ag = actState().agent;
+    const fame = getFame();
+    const old = isOldEraNow();
+    const catalog = old ? BRAND_CATALOG_1800 : BRAND_CATALOG_MODERN;
+
+    sTitle.textContent = "BRANDS & PR";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    let html = "";
+    if (x.scandal) {
+      html += `<div class="row" data-prof="1" data-br="scandal"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>ACTIVE SCANDAL: ${x.scandal.title}</b><span>Severity ${x.scandal.severity} · Tap to hire crisis PR & protect brand deals</span></div>${dotsHtml()}</div>`;
+    }
+
+    html += `<div class="sec">Active Endorsements (${x.endorsements.length}/3)</div>`;
+    if (x.endorsements.length) {
+      html += x.endorsements
+        .map(
+          (d) =>
+            `<div class="row"><img src="${E(d.icon || "1f48e")}" style="object-fit:contain"><div class="t"><b>${d.brand} · ${d.category}</b><span>${fmtMoney(d.annualPay)}/year · ${d.yearsLeft} yr(s) remaining</span></div></div>`,
+        )
+        .join("");
+    } else {
+      html += `<div class="row dis"><div class="t"><b>No Active Endorsements</b><span>Build Fame (30+) and pitch brands below for passive annual income.</span></div></div>`;
+    }
+
+    html += `<div class="sec">Available Brand Sponsors</div>`;
+    html += catalog
+      .map((b, idx) => {
+        const owned = x.endorsements.some((d) => d.brand === b.brand);
+        const payEst = price(Math.round(b.basePay * (1 + fame / 65) * (ag && ag.specialty === "Brand & Commercial" ? 1.35 : ag ? 1.15 : 0.75)));
+        return `<div class="row${owned ? " dis" : ""}" data-bc="${idx}"><img src="${E(b.icon)}" style="object-fit:contain"><div class="t"><b>${b.brand} <em>(${b.category})</em></b><span>${owned ? "Already signed" : `Est. ${fmtMoney(payEst)}/yr · Requires Fame ${b.fameMin}+`}</span></div>${owned ? "" : dotsHtml()}</div>`;
+      })
+      .join("");
+
+    sList.innerHTML = html;
+    sList.scrollTop = 0;
+
+    const scEl = sList.querySelector('[data-br="scandal"]');
+    if (scEl) {
+      scEl.onclick = () => {
+        safePlay("choice");
+        const cost = price(ag ? 45000 : 90000);
+        jCard({
+          tag: "Crisis PR",
+          iconSrc: E("1f6e1-fe0f"),
+          title: x.scandal.title,
+          close: openEndorsementsHub,
+          lead: `Hire a crisis PR firm to scrub '${x.scandal.title}' from the news cycle.${ag ? " (50% discount through your Talent Agent!)" : ""}`,
+          choices: [
+            [
+              `Run Crisis PR (${fmtMoney(cost)})`,
+              () => {
+                if ((state.money || 0) < cost) return notice("Insufficient Funds", `Crisis PR costs ${fmtMoney(cost)}.`, openEndorsementsHub, true);
+                state.money -= cost;
+                x.scandal = null;
+                x.industryRep = clamp(x.industryRep + 6);
+                safeSay(`I hired crisis PR to clean up my public image (${fmtMoney(cost)}).`);
+                safeRenderStats();
+                safeSave();
+                notice("Image Restored", "The scandal faded from headlines and sponsors are happy again.", openEndorsementsHub, true);
+              },
+            ],
+            ["Ride It Out", openEndorsementsHub],
+          ],
+        });
+      };
+    }
+
+    sList.querySelectorAll("[data-bc]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const b = catalog[Number(el.dataset.bc)];
+        if (x.endorsements.length >= 3) {
+          return notice("Max Deals", "You can hold up to 3 active brand endorsements at once.", openEndorsementsHub, true);
+        }
+        if (x.endorseActAge === state.age) {
+          return notice("Cooldown", "You already pitched a brand sponsorship this year. Try again next year.", openEndorsementsHub, true);
+        }
+        if (x.scandal) {
+          return notice("Brand Hesitation", `Resolve your active scandal ('${x.scandal.title}') before pitching luxury brands.`, openEndorsementsHub, true);
+        }
+        x.endorseActAge = state.age;
+        const passProb =
+          fame < b.fameMin
+            ? 0.08
+            : Math.min(0.95, 0.45 + (fame - b.fameMin) / 80 + (ag ? 0.22 + (ag.specialty === "Brand & Commercial" ? 0.15 : 0) : -0.15));
+        if (!chance(passProb)) {
+          safeSave();
+          return notice("Brand Passed", `${b.brand} went with another celebrity this year. Higher Fame or a Commercial-specialty Agent boosts brand deal odds.`, openEndorsementsHub, true);
+        }
+        const annualPay = price(Math.round(b.basePay * (1 + fame / 65) * (ag && ag.specialty === "Brand & Commercial" ? 1.35 : ag ? 1.15 : 0.75)));
+        const yrs = rint(2, 4);
+        x.endorsements.push({ id: `br_${Date.now()}`, brand: b.brand, category: b.category, annualPay, yearsLeft: yrs, icon: b.icon });
+        state.money = (Number(state.money) || 0) + annualPay;
+        safeSay(`I signed a ${yrs}-year global endorsement deal with ${b.brand} paying ${fmtMoney(annualPay)}/year.`);
+        safeRenderStats();
+        safeSave();
+        notice("Endorsement Signed!", `You are the new face of <b>${b.brand}</b>! First annual payout of <b>${fmtMoney(annualPay)}</b> deposited (${yrs}-year deal).`, openEndorsementsHub, true);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ SCREEN 9: Director & Production Studio (Endgame)
+  function openStudioHub() {
+    const a = actState();
+    const x = extOf();
+    const old = isOldEraNow();
+
+    sTitle.textContent = "PRODUCTION STUDIO";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    if (!x.studio) {
+      const cost = price(old ? 50000 : 2500000);
+      sList.innerHTML =
+        `<div class="row" data-prof="1" data-st="found"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>Found Your Own Production Studio</b><span>Cost: ${fmtMoney(cost)} · Direct, produce & greenlight your own films and streaming series!</span></div>${dotsHtml()}</div>` +
+        `<div class="row dis"><div class="t"><b>Why Found a Studio?</b><span>Keep 100% of box office/streaming profits, cast your own co-stars, and compete for Best Director & Best Picture!</span></div></div>`;
+      sList.querySelector('[data-st="found"]').onclick = () => {
+        safePlay("choice");
+        if ((state.money || 0) < cost) {
+          return notice("Insufficient Capital", `Founding a production studio costs ${fmtMoney(cost)}.`, openStudioHub, true);
+        }
+        const defaultName = `${state.last || state.first || "Apex"} ${old ? "Playhouse" : "Pictures"}`;
+        state.money -= cost;
+        x.studio = { name: defaultName, foundedAge: state.age, projects: [], totalProfit: 0, prestige: clamp(40 + getFame() / 2) };
+        x.industryRep = clamp(x.industryRep + 12);
+        safeSay(`I founded my own production company, ${defaultName}, for ${fmtMoney(cost)}.`);
+        safeRenderStats();
+        safeSave();
+        notice("Studio Founded!", `<b>${defaultName}</b> is open for business! Greenlight your first film or series now.`, openStudioHub, true);
+      };
+      return;
+    }
+
+    const st = x.studio;
+    const activeOwn = st.projects.filter((p) => !p.released);
+    const releasedOwn = st.projects.filter((p) => p.released);
+
+    let html =
+      `<div class="row" data-prof="1"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>${st.name}</b><span>Founded Age ${st.foundedAge} · ${st.projects.length} project(s) · Net Profit ${fmtMoney(st.totalProfit)}</span>${barHtml("Studio Prestige", st.prestige, "#a855f7")}</div></div>` +
+      `<div class="sec">Greenlight New Project</div>` +
+      `<div class="row${activeOwn.length >= 2 ? " dis" : ""}" data-st="new"><img src="${E("1f3ac")}" style="object-fit:contain"><div class="t"><b>Produce & Direct Original Project</b><span>${activeOwn.length >= 2 ? "Max 2 studio projects in production at once" : "Choose Movie or Series, Genre, Budget Tier & whether to Star in it"}</span></div>${activeOwn.length >= 2 ? "" : chevHtml()}</div>`;
+
+    if (activeOwn.length) {
+      html += `<div class="sec">In Production (${activeOwn.length})</div>`;
+      html += activeOwn
+        .map(
+          (p) =>
+            `<div class="row"><img src="${p.kind === "TV" ? E("1f4fa") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title} (${p.kind})</b><span>${p.genre} · Budget ${fmtMoney(p.budget)} · ${p.starring ? "You Direct & Star" : "You Direct & Produce"} · Premieres next Age Up</span></div></div>`,
+        )
+        .join("");
+    }
+
+    if (releasedOwn.length) {
+      html += `<div class="sec">Released Slate (${releasedOwn.length})</div>`;
+      html += releasedOwn
+        .slice()
+        .reverse()
+        .slice(0, 15)
+        .map(
+          (p) =>
+            `<div class="row"><img src="${p.kind === "TV" ? E("1f4fa") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title}</b><span>Gross ${fmtMoney(p.gross)} · Profit ${p.profit >= 0 ? "+" : ""}${fmtMoney(p.profit)} · Critics ${p.critic}/100</span></div></div>`,
+        )
+        .join("");
+    }
+
+    sList.innerHTML = html;
+    sList.scrollTop = 0;
+    const newBtn = sList.querySelector('[data-st="new"]');
+    if (newBtn && !newBtn.classList.contains("dis")) {
+      newBtn.onclick = () => {
+        safePlay("choice");
+        openStudioGreenlightFlow();
+      };
+    }
+  }
+
+  function openStudioGreenlightFlow() {
+    const old = isOldEraNow();
+    const bIndie = price(old ? 15000 : 3e6);
+    const bMid = price(old ? 60000 : 35e6);
+    const bBlock = price(old ? 180000 : 140e6);
+
+    const pickBudget = (kind) => {
+      jCard({
+        tag: extOf().studio.name,
+        iconSrc: "special/producer.png",
+        title: `Greenlight ${kind === "TV" ? "Streaming Series" : "Feature Film"}`,
+        close: openStudioHub,
+        lead: "Choose your production budget tier. Higher budgets carry bigger box office upside — and bigger risk!",
+        choices: [
+          [`Indie / Prestige (${fmtMoney(bIndie)})`, () => pickStarRole(kind, "Indie", bIndie)],
+          [`Mid-Budget Studio (${fmtMoney(bMid)})`, () => pickStarRole(kind, "Mid-Budget", bMid)],
+          [`Tentpole Blockbuster (${fmtMoney(bBlock)})`, () => pickStarRole(kind, "Blockbuster", bBlock)],
+          ["Cancel", openStudioHub],
+        ],
+      });
+    };
+
+    const pickStarRole = (kind, tierLbl, budget) => {
+      if ((state.money || 0) < budget) {
+        return notice("Insufficient Funds", `You need ${fmtMoney(budget)} to finance this ${tierLbl} project.`, openStudioHub, true);
+      }
+      jCard({
+        tag: extOf().studio.name,
+        iconSrc: E("1f3ac"),
+        title: "Your Creative Role",
+        close: openStudioHub,
+        lead: `Financing <b>${fmtMoney(budget)}</b> for a ${tierLbl} ${kind === "TV" ? "Series" : "Movie"}. Will you also star as the Lead?`,
+        choices: [
+          ["Direct, Produce & Star as Lead", () => commitStudioProject(kind, tierLbl, budget, true)],
+          ["Direct & Executive Produce Only", () => commitStudioProject(kind, tierLbl, budget, false)],
+          ["Cancel", openStudioHub],
+        ],
+      });
+    };
+
+    jCard({
+      tag: extOf().studio.name,
+      iconSrc: "special/producer.png",
+      title: "Choose Format",
+      close: openStudioHub,
+      lead: "What kind of original project are you producing?",
+      choices: [
+        [old ? "Feature Stage Production" : "Theatrical Feature Film", () => pickBudget("Movie")],
+        [old ? "Multi-Act Opera Series" : "Original Streaming Series", () => pickBudget("TV")],
+        ["Cancel", openStudioHub],
+      ],
+    });
+  }
+
+  function commitStudioProject(kind, tierLbl, budget, starring) {
+    const a = actState();
+    const x = extOf();
+    const pair = pick(kind === "TV" ? TV_TITLES : MOVIE_TITLES);
+    const title = `${pair[0]}: Original`;
+    const genre = pair[1];
+    state.money -= budget;
+    x.studio.projects.push({
+      id: `stp_${Date.now()}_${rint(100, 999)}`,
+      title,
+      kind,
+      genre,
+      tierLbl,
+      budget,
+      starring,
+      signedAge: state.age,
+      released: false,
+      gross: 0,
+      profit: 0,
+      critic: 0,
+    });
+    safeSay(`My studio ${x.studio.name} greenlit the ${tierLbl.toLowerCase()} ${kind === "TV" ? "series" : "film"} '${title}' (${fmtMoney(budget)} budget).`);
+    safeRenderStats();
+    safeSave();
+    notice("Greenlit!", `<b>'${title}'</b> (${genre}) is now in production under <b>${x.studio.name}</b>! It will premiere on your next Age Up.`, openStudioHub, true);
+  }
+
+  // ------------------------------------------------------------------ Filmography & Co-workers (clean native-style views)
+  function openFilmographyScreen() {
+    const a = actState();
+    sTitle.textContent = "FILMOGRAPHY";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      `<div class="sec">Credits (${a.films.length})</div>` +
+      a.films
+        .slice()
+        .reverse()
+        .map((f, i) => {
+          const st = !f.released
+            ? "Filming now"
+            : f.kind === "TV"
+              ? `S${f.seasons || 1} · Ratings ${f.boxS || 0}/100 · Critics ${f.critic || 0}/100`
+              : `Box Office ${fmtMoney(f.boxOffice || 0)} · Critics ${f.critic || 0}/100`;
+          return `<div class="row" data-fm="${i}"><img src="${f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre)}" style="object-fit:contain"><div class="t"><b>${f.title} <em>(${f.role || f.tier})</em></b><span>${f.studio} · ${st}${f.award ? ` · 🏆 ${f.award}` : ""}</span></div>${chevHtml()}</div>`;
+        })
+        .join("");
+
+    const rev = a.films.slice().reverse();
+    sList.querySelectorAll("[data-fm]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const f = rev[Number(el.dataset.fm)];
+        jCard({
+          tag: f.kind === "TV" ? "Television" : "Movie",
+          iconSrc: f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre),
+          title: f.title,
+          close: openFilmographyScreen,
+          lead: `You played <b>${f.char}</b> (${f.role || f.tier}) in '${f.title}'.`,
+          rows: [
+            ["Studio / Platform", f.studio],
+            ["Director", f.director || "Unknown"],
+            ...(f.kind === "Movie" && f.released ? [["Box Office", fmtMoney(f.boxOffice || 0)]] : []),
+            ["Your Total Earnings", fmtMoney(f.paid || 0)],
+            ...(f.backendEarned ? [["Backend Royalties", fmtMoney(f.backendEarned)]] : []),
+            ...(f.award ? [["Award", f.award]] : []),
+          ],
+          bars: f.released
+            ? [
+                [f.kind === "TV" ? "Viewer Ratings" : "Box Office Score", f.boxS || 50],
+                ["Critical Reception", f.critic || 50],
+                ["Your Performance", f.perf || 50],
+              ]
+            : [["On-Set Performance", clamp(50 + 2 * (f.bonus || 0))]],
+          ok: openFilmographyScreen,
+        });
+      };
+    });
+  }
+
+  function openCoworkersScreen() {
+    const a = actState();
+    sTitle.textContent = "CO-WORKERS";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openActingExt;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      `<div class="sec">Cast & Crew (${a.coworkers.length})</div>` +
+      a.coworkers
+        .map(
+          (c, idx) =>
+            `<div class="row" data-cw="${idx}"><img src="${E("1f465")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <em>(${c.job})</em></b><span>'${c.film}'</span>${barHtml("Relationship", c.rel || 50)}</div>${dotsHtml()}</div>`,
+        )
+        .join("");
+
+    sList.querySelectorAll("[data-cw]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const c = a.coworkers[Number(el.dataset.cw)];
+        jCard({
+          tag: c.job,
+          person: { name: `${c.first} ${c.last}`, look: c.look, g: c.g, age: Math.max(18, (state.birthYear || 2000) + state.age - (c.born || 1990)), mood: "happy" },
+          iconSrc: E("1f465"),
+          title: `${c.first} ${c.last}`,
+          close: openCoworkersScreen,
+          lead: `You worked with ${c.first} on '${c.film}'.`,
+          bars: [["Relationship", c.rel || 50]],
+          choices: [
+            [
+              "Network & Hang Out (+Rel & +Industry Rep)",
+              () => {
+                c.rel = clamp((c.rel || 50) + rint(8, 16));
+                extOf().industryRep = clamp(extOf().industryRep + 1);
+                safeSave();
+                notice("Good Connection", `You caught up with ${c.first} ${c.last} (Relationship ${c.rel}/100).`, openCoworkersScreen, true);
+              },
+            ],
+            ["Close", openCoworkersScreen],
+          ],
+        });
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ AGE-UP EXTENDED PROCESSING
+  function onAgeUpTick() {
+    if (!hasState() || state.dead) return;
+    const a = state.acting;
+    if (!a) return;
+    const x = extOf();
+    if (x.lastProcessedAge === state.age) return;
+    x.lastProcessedAge = state.age;
+
+    // 1. Child Star -> Adult Transition at Age 18
+    if (state.age === 18 && x.wasChildStar && !x.typecasted && !x.typecastBreakAge) {
+      x.typecasted = true;
+      safeSay("Turning 18 as a former child star brought intense typecasting scrutiny in Hollywood.");
+      if (typeof queuePopup === "function") {
+        queuePopup(() =>
+          notice(
+            "Former Child Star",
+            "You've entered adult Hollywood! Critics still remember you as a kid actor (<b>Typecasted</b>). Release a critically acclaimed adult Drama/Prestige project to prove your range!",
+            null,
+            true,
+          ),
+        );
+      }
+    }
+
+    // 2. Process freshly released films (just released by acting.js K() at state.age)
+    const justReleased = (a.films || []).filter((f) => f.released && f.releasedAge === state.age && !f.extSettled);
+    const fycBonus = x.fyc && x.fyc.age === state.age - 1 ? x.fyc.bonus : x.fyc && x.fyc.age === state.age ? x.fyc.bonus : 0;
+
+    justReleased.forEach((f) => {
+      f.extSettled = true;
+
+      // Apply Press Tour & Chemistry boosts to Box Office / Ratings
+      if ((f.pressBoost || 0) > 0 || (f.chemistry || 50) > 60) {
+        const extraScore = Math.round((f.pressBoost || 0) * 0.45 + Math.max(0, (f.chemistry || 50) - 50) * 0.2);
+        f.boxS = clamp((f.boxS || 50) + extraScore);
+        if (f.kind === "Movie" && f.boxOffice > 0) {
+          const boostMoney = roundMoney(Math.round(f.boxOffice * (extraScore / 100)));
+          f.boxOffice += boostMoney;
+        }
+      }
+
+      if (f.kind === "Movie" && f.boxOffice > 0) {
+        x.totalBoxOffice += f.boxOffice;
+      }
+
+      // Break typecasting if Prestige/Drama adult movie scores >= 68 critic
+      if (x.typecasted && state.age >= 18 && f.kind === "Movie" && (f.extCategory === "Prestige/A24" || f.genre === "Drama") && (f.critic || 0) >= 68) {
+        x.typecasted = false;
+        x.typecastBreakAge = state.age;
+        x.industryRep = clamp(x.industryRep + 15);
+        addFame(8);
+        safeSay(`My acclaimed performance in '${f.title}' officially broke my child-star typecasting!`);
+        if (typeof queuePopup === "function") {
+          queuePopup(() =>
+            notice("Typecasting Broken!", `Critics praised your mature turn in '${f.title}'. Hollywood now sees you as a powerhouse adult actor (+15 Industry Rep, +8 Fame)!`, null, true),
+          );
+        }
+      }
+
+      // Backend Box Office Points payout
+      if (f.backendPct > 0 && f.kind === "Movie" && f.boxOffice > 0) {
+        const cut = roundMoney(Math.round((f.boxOffice * f.backendPct) / 100));
+        const agCut = a.agent ? Math.round((cut * (a.agent.comm || 10)) / 100) : 0;
+        const netBack = Math.max(0, cut - agCut);
+        if (netBack > 0) {
+          state.money = (Number(state.money) || 0) + netBack;
+          f.paid = (f.paid || 0) + netBack;
+          f.backendEarned = netBack;
+          x.totalBackend += netBack;
+          safeSay(`I earned ${fmtMoney(netBack)} in ${f.backendPct}% box office backend royalties from '${f.title}'!`);
+          if (typeof queuePopup === "function") {
+            queuePopup(() =>
+              notice("Backend Royalties!", `'${f.title}' grossed <b>${fmtMoney(f.boxOffice)}</b>! Your <b>${f.backendPct}%</b> backend points paid out <b>${fmtMoney(netBack)}</b>!`, null, true),
+            );
+          }
+        }
+      }
+
+      // Sequel Offer if smash hit movie!
+      if (f.kind === "Movie" && !f.isSequelOf && (f.boxS >= 72 || f.critic >= 80) && chance(0.62)) {
+        const seqPay = roundMoney(Math.round((f.pay || price(500000)) * (1.45 + Math.random() * 0.7)));
+        const seqTitle = `${f.title} II`;
+        x.sequelOffers.unshift({
+          offerId: `seq_${Date.now()}_${rint(100, 999)}`,
+          kind: "Movie",
+          title: seqTitle,
+          genre: f.genre,
+          studio: f.studio,
+          extPlatform: f.extPlatform || "Blockbuster",
+          extCategory: f.extCategory || "Blockbuster",
+          major: true,
+          tier: "Lead",
+          roleLabel: "Lead",
+          char: f.char,
+          director: f.director,
+          budget: roundMoney(Math.round((f.budget || price(50e6)) * 1.35)),
+          pay: seqPay,
+          quality: clamp((f.quality || 70) + rint(-8, 10)),
+          hype: clamp((f.hype || 75) + 12),
+          eps: 0,
+          seasons: 1,
+          isSequelOf: f.title,
+        });
+        x.sequelOffers = x.sequelOffers.slice(0, 5);
+        safeSay(`${f.studio} offered me a massive sequel deal for '${seqTitle}'!`);
+      }
+
+      // Extended Awards (Golden Globe / BAFTA / FYC Oscar-Emmy boost) & Razzie!
+      if (f.tier !== "Bit" && (f.critic >= 72 || fycBonus > 0)) {
+        const awardProb = Math.min(0.85, (f.critic - 62) / 90 + (f.perf - 60) / 110 + fycBonus / 100);
+        if (chance(awardProb)) {
+          const isTv = f.kind === "TV";
+          const pickAw = isTv
+            ? pick([
+                { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} in a Series` },
+                { k: "crystal", name: "Crystal Star Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()}` },
+              ])
+            : pick([
+                { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} — Motion Picture` },
+                { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best Leading ${actorNoun()}` },
+                { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: `Best ${actorNoun()}` },
+              ]);
+          const dup = a.awards.some((aw) => aw.film === f.title && aw.name === pickAw.name);
+          if (!dup) {
+            const rec = { ...pickAw, film: f.title, age: state.age, char: f.char, kind: f.kind };
+            a.awards.push(rec);
+            if (!f.award) f.award = `${rec.cat} (${rec.name})`;
+            addFame(pickAw.k === "statue" ? 12 : 7);
+            x.industryRep = clamp(x.industryRep + 8);
+            safeSay(`I won the ${rec.name} for ${rec.cat} for '${f.title}'!`);
+            if (typeof queuePopup === "function") {
+              queuePopup(() => {
+                safeSfx("a16_sndBugleSuccess.wav");
+                notice(rec.name, `You won the <b>${rec.name}</b> (${rec.cat}) for '${f.title}'!`, null, true);
+              });
+            }
+          }
+        }
+      } else if (f.kind === "Movie" && f.major && (f.critic || 50) <= 28 && (f.boxS || 50) <= 30 && chance(0.65)) {
+        const raz = { cat: `Worst ${actorNoun()} (Razzie)`, film: f.title, age: state.age };
+        x.razzies.push(raz);
+        x.industryRep = clamp(x.industryRep - 5);
+        safeSay(`I was awarded a Golden Raspberry (Razzie) for Worst ${actorNoun()} in '${f.title}'.`);
+      }
+    });
+
+    // 3. Process Own Production Studio Releases
+    if (x.studio && Array.isArray(x.studio.projects)) {
+      x.studio.projects
+        .filter((p) => !p.released && p.signedAge < state.age)
+        .forEach((p) => {
+          p.released = true;
+          const critic = clamp(42 + (a.skill || 50) * 0.35 + (x.studio.prestige || 50) * 0.2 + rint(-15, 18));
+          const mult = (0.35 + critic / 32) * (1 + getFame() / 130) * (0.7 + Math.random() * 0.75);
+          const gross = roundMoney(Math.round(p.budget * mult));
+          const profit = gross - p.budget;
+          p.critic = critic;
+          p.gross = gross;
+          p.profit = profit;
+          state.money = (Number(state.money) || 0) + gross;
+          x.studio.totalProfit += profit;
+          x.totalBoxOffice += gross;
+          x.studio.prestige = clamp(x.studio.prestige + (critic >= 72 ? 6 : critic < 40 ? -4 : 1));
+          addFame(profit > 0 ? 6 : 2);
+          safeSay(`My studio ${x.studio.name} released '${p.title}' — grossed ${fmtMoney(gross)} (${profit >= 0 ? "+" : ""}${fmtMoney(profit)} net profit, Critics ${critic}/100).`);
+          if (critic >= 82 && chance(0.55)) {
+            const dirAw = { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: "Best Director & Producer", film: p.title, age: state.age, kind: p.kind };
+            a.awards.push(dirAw);
+            safeSay(`I won the Golden Statuette for Best Director & Producer for '${p.title}'!`);
+          }
+          if (typeof queuePopup === "function") {
+            queuePopup(() =>
+              notice(
+                `${x.studio.name} Premiere!`,
+                `<b>'${p.title}'</b> grossed <b>${fmtMoney(gross)}</b> (${profit >= 0 ? `Net Profit: +${fmtMoney(profit)}` : `Net Loss: ${fmtMoney(profit)}`}) with a ${critic}/100 critic score!`,
+                null,
+                true,
+              ),
+            );
+          }
+        });
+    }
+
+    // 4. Annual Brand Endorsements Payout
+    if (x.endorsements.length) {
+      let totalBrand = 0;
+      const kept = [];
+      x.endorsements.forEach((d) => {
+        d.yearsLeft -= 1;
+        if (d.yearsLeft > 0) {
+          totalBrand += d.annualPay;
+          kept.push(d);
+        } else {
+          safeSay(`My endorsement deal with ${d.brand} concluded.`);
+        }
+      });
+      x.endorsements = kept;
+      if (totalBrand > 0) {
+        state.money = (Number(state.money) || 0) + totalBrand;
+        safeSay(`I collected ${fmtMoney(totalBrand)} from my annual brand endorsement deals.`);
+      }
+    }
+
+    // 5. Annual Direct Offers from Talent Agent (Rewards Loyalty & High-Tier Agents!)
+    if (state.age >= 18 && a.agent && x.directOfferAge !== state.age) {
+      x.directOfferAge = state.age;
+      const ag = a.agent;
+      const directProb = Math.min(0.85, (ag.tier === 3 ? 0.42 : ag.tier === 2 ? 0.24 : 0.1) + (ag.loyalty || 50) / 250 + getFame() / 220);
+      if (chance(directProb) && x.directOffers.length < 4) {
+        const isTv = chance(0.45);
+        const pool = isTv ? buildAdultTvCatalog() : buildAdultMovieCatalog();
+        const pickP = pick(pool.filter((p) => p.major) || pool);
+        if (pickP) {
+          const directPay = roundMoney(Math.round(pickP.leadPay * (1.1 + (ag.tier || 1) * 0.12)));
+          x.directOffers.unshift({
+            ...pickP,
+            offerId: `dir_${Date.now()}_${rint(100, 999)}`,
+            tier: "Lead",
+            roleLabel: "Lead",
+            char: `${randFirst(getGender())} ${randLast()}`,
+            pay: directPay,
+          });
+          safeSay(`My agent ${ag.first} ${ag.last} secured a Direct Offer for '${pickP.title}' (no audition needed!).`);
+        }
+      }
+    }
+
+    // 6. Occasional Hollywood Tabloid Scandal (for Famous Adult Actors)
+    if (state.age >= 18 && getFame() >= 45 && !x.scandal && chance(0.14)) {
+      const sc = pick(SCANDAL_EVENTS);
+      x.scandal = { title: sc.title, severity: sc.sev, age: state.age };
+      x.industryRep = clamp(x.industryRep - 6);
+      safeSay(`Tabloid scandal hit the press: ${sc.title}.`);
+      if (typeof queuePopup === "function") {
+        queuePopup(() =>
+          notice("Hollywood Scandal!", `${sc.desc}<br><br>Visit <b>Talent Agency</b> or <b>Brands & PR</b> to run Crisis PR before it hurts casting odds.`, null, true),
+        );
+      }
+    }
+
+    // Clear expired FYC
+    if (x.fyc && x.fyc.age < state.age) x.fyc = null;
+
+    safeRenderStats();
+    safeSave();
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle (on / off)
+  let active = false;
+  let bootTimer = null;
+  let origActingOpen = null;
+  let origOpenSpecial = null;
+  let origOpenJob = null;
+  let ageBtnEl = null;
+  let ageHandler = null;
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origActingOpen || !origOpenSpecial || !ageBtnEl) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
+  function installHooks() {
+    injectStyles();
+
+    if (window.ACTING && typeof window.ACTING.open === "function" && !origActingOpen) {
+      origActingOpen = window.ACTING.open;
+      window.ACTING.open = function () {
+        if (hasState() && state.age >= 18) return openActingExt();
+        return origActingOpen.apply(this, arguments);
+      };
+    }
+
+    if (typeof window.openSpecialCareers === "function" && !origOpenSpecial) {
+      origOpenSpecial = window.openSpecialCareers;
+      window.openSpecialCareers = function () {
+        const res = origOpenSpecial.apply(this, arguments);
+        try {
+          const row = typeof sList !== "undefined" && sList ? sList.querySelector('[data-pack="actor"]') : null;
+          if (row && hasState() && state.age >= 18) {
+            row.classList.remove("dis");
+            row.onclick = () => {
+              safePlay("choice");
+              openActingExt();
+            };
+          } else if (row && hasState() && state.age >= 5 && state.age < 18) {
+            const prevClick = row.onclick;
+            row.onclick = function () {
+              if (typeof prevClick === "function") prevClick.apply(this, arguments);
+              appendYouthAgencyRow();
+            };
+          }
+        } catch {}
+        return res;
+      };
+    }
+
+    if (typeof window.openJobScreen === "function" && !origOpenJob) {
+      origOpenJob = window.openJobScreen;
+      window.openJobScreen = function () {
+        if (hasState() && isActiveActorJob() && state.age >= 18) {
+          return openActingExt();
+        }
+        return origOpenJob.apply(this, arguments);
+      };
+    }
+
+    ageBtnEl = document.getElementById("ageBtn");
+    if (ageBtnEl && !ageHandler) {
+      ageHandler = () => setTimeout(() => onAgeUpTick(), 30);
+      ageBtnEl.addEventListener("click", ageHandler);
+    }
+  }
+
+  function removeHooks() {
+    if (origActingOpen && window.ACTING) {
+      window.ACTING.open = origActingOpen;
+      origActingOpen = null;
+    }
+    if (origOpenSpecial) {
+      window.openSpecialCareers = origOpenSpecial;
+      origOpenSpecial = null;
+    }
+    if (origOpenJob) {
+      window.openJobScreen = origOpenJob;
+      origOpenJob = null;
+    }
+    if (ageBtnEl && ageHandler) {
+      ageBtnEl.removeEventListener("click", ageHandler);
+      ageHandler = null;
+      ageBtnEl = null;
+    }
+    const st = document.getElementById(STYLE_ID);
+    if (st) st.remove();
+    clearNoSort();
+  }
+
+  // ------------------------------------------------------------------ Public API for Mod Menu & Debug
+  function grantGodAgent() {
+    const a = actState();
+    if (!a) return null;
+    const cand = generateAgentCandidate(3);
+    cand.rep = 100;
+    cand.loyalty = 100;
+    cand.negotiation = 100;
+    cand.comm = 5;
+    cand.agency = "Apex Creative (CAA)";
+    a.agent = cand;
+    syncActingJob();
+    safeSave();
+    return cand;
+  }
+
+  function spawnDirectOfferNow(isSequel = false) {
+    const x = extOf();
+    if (!x) return null;
+    const pool = buildAdultMovieCatalog();
+    const base = pool[0] || {
+      kind: "Movie",
+      title: "Apex Horizon",
+      genre: "Sci-Fi",
+      studio: "Titan Studios",
+      extPlatform: "Blockbuster",
+      extCategory: "Blockbuster",
+      major: true,
+      director: "Christopher Nolan-esque",
+      budget: price(220e6),
+      leadPay: price(18e6),
+      quality: 94,
+      hype: 96,
+      eps: 0,
+      seasons: 1,
+    };
+    const offer = {
+      ...base,
+      offerId: `man_${Date.now()}_${rint(100, 999)}`,
+      title: isSequel ? `${base.title} II` : base.title,
+      tier: "Lead",
+      roleLabel: "Lead",
+      char: `${randFirst(getGender())} ${randLast()}`,
+      pay: roundMoney(Math.max(base.leadPay, price(12e6))),
+      quality: clamp(Math.max(base.quality, 88)),
+      hype: clamp(Math.max(base.hype, 90)),
+      isSequelOf: isSequel ? base.title : null,
+    };
+    if (isSequel) x.sequelOffers.unshift(offer);
+    else x.directOffers.unshift(offer);
+    safeSave();
+    return offer;
+  }
+
+  function grantHollywoodAwardsSweep() {
+    const a = actState();
+    const x = extOf();
+    if (!a || !x) return 0;
+    const list = [
+      { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: `Best ${actorNoun()}`, film: "Masterpiece", kind: "Movie" },
+      { k: "crystal", name: "Crystal Star Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()}`, film: "Crown of Ash", kind: "TV" },
+      { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} — Drama`, film: "Masterpiece", kind: "Movie" },
+      { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best Leading ${actorNoun()}`, film: "Masterpiece", kind: "Movie" },
+      { k: "laurel", name: "Lifetime Laurel", img: "acting/award5.png", cat: "Lifetime Achievement", film: "Career", kind: "Movie" },
+    ];
+    let added = 0;
+    list.forEach((aw) => {
+      if (!a.awards.some((e) => e.k === aw.k && e.name === aw.name)) {
+        a.awards.push({ ...aw, age: state.age, char: "Lead" });
+        added++;
+      }
+    });
+    addFame(25);
+    x.industryRep = 100;
+    safeRenderStats();
+    safeSave();
+    return added;
+  }
+
+  const mod = {
+    id: "acting-ext",
+    name: "Acting Career Extended",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[acting-ext] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[acting-ext] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_ACTING_EXT = {
+    version: VERSION,
+    open: openActingExt,
+    state: actState,
+    extOf,
+    computeAcceptanceChance,
+    openAgencyHub,
+    openAdultTvCatalog,
+    openAdultMovieCatalog,
+    openOnSetHub,
+    openAwardsHub,
+    openEndorsementsHub,
+    openStudioHub,
+    grantGodAgent,
+    spawnDirectOfferNow,
+    grantHollywoodAwardsSweep,
+    onAgeUpTick,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: mod-menu-unified.js (v3.2.0 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* NaBlooLife Unified Mod Menu v3.1 — Zero-Radius Architectural Utility UI
- * Consolidates Mod Menu Expanded + Sports (Football & NBA) + Investment + Business Empire + Casino (Always Win).
+/* NaBlooLife Unified Mod Menu v3.2 — Zero-Radius Architectural Utility UI
+ * Consolidates Mod Menu Expanded + Sports (Football & NBA) + Investment + Business Empire + Casino (Always Win) + Acting Career Extended.
  * Clean {on, off} lifecycle for JuanKebab Modpack or standalone Custom Mod Sources.
  */
 (() => {
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.1.3";
+  const VERSION = "3.2.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -19289,6 +22234,141 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       );
       sec(body, "Shortcuts");
       nativeButtons(body, ["Relationships", "Family tree", "Love", "Exes", "Pets"]);
+    } else if (sub === "ACTING") {
+      const ae = window.FL_ACTING_EXT;
+      const a = ae && typeof ae.state === "function" ? ae.state() : s.acting;
+      const x = ae && typeof ae.extOf === "function" ? ae.extOf() : a && a.ext;
+
+      sec(body, "Acting Career Extended", ae ? `v${ae.version}` : "NATIVE");
+      if (ae) {
+        const gl = el("div", "um-grid");
+        mkBtn(gl, "OPEN ACTING HUB", () => { closePanel(); ae.open(); }, "primary");
+        mkBtn(gl, "OPEN AGENCY HUB", () => { closePanel(); ae.openAgencyHub(); });
+        mkBtn(gl, "OPEN ON SET", () => { closePanel(); ae.openOnSetHub(); });
+        mkBtn(gl, "OPEN PROD. STUDIO", () => { closePanel(); ae.openStudioHub(); });
+        body.appendChild(gl);
+      }
+
+      if (a) {
+        const ag = a.agent;
+        const summary = [
+          `Skill: ${a.skill ?? 0}`,
+          `Fame: ${s.art && s.art.fameOn ? s.art.fame : 0}`,
+          x ? `Ind. Rep: ${x.industryRep}` : null,
+          `Credits: ${(a.films || []).length}`,
+          `Awards: ${(a.awards || []).length}`,
+          ag ? `Agent: ${ag.first} ${ag.last} (T${ag.tier || 1}, ${ag.comm}%)` : "Agent: Freelance",
+        ].filter(Boolean).join(" · ");
+        note(body, summary);
+
+        sec(body, "Actor God Mode & Boosts");
+        const gb = el("div", "um-grid");
+        mkBtn(
+          gb,
+          "HOLLYWOOD GOD MODE",
+          () => {
+            const ch = [[a, "skill", 100], [s, "talent", "acting"]];
+            if (!isObj(s.art)) s.art = { fameOn: true, fame: 100 };
+            else {
+              ch.push([s.art, "fameOn", true], [s.art, "fame", 100]);
+            }
+            if (x) {
+              ch.push([x, "industryRep", 100], [x, "typecasted", false], [x, "scandal", null]);
+              x.pitches = { age: s.age, n: 0 };
+              x.setDays = { age: s.age, map: {} };
+            }
+            a.aud = { age: s.age, n: 0 };
+            if (a.did) delete a.did.practice;
+            apply(ch, "HOLLYWOOD GOD MODE ACTIVATED");
+            render();
+          },
+          "primary",
+        );
+        mkBtn(gb, "REFILL AUDITIONS & SET DAYS", () => {
+          a.aud = { age: s.age, n: 0 };
+          if (a.did) delete a.did.practice;
+          if (x) {
+            x.pitches = { age: s.age, n: 0 };
+            x.setDays = { age: s.age, map: {} };
+            x.agentAct = { age: s.age, map: {} };
+            x.endorseActAge = -1;
+            if (x.tvCatalog) x.tvCatalog.list.forEach((p) => { p.tried = false; });
+            if (x.movieCatalog) x.movieCatalog.list.forEach((p) => { p.tried = false; });
+          }
+          if (typeof saveLife === "function") try { saveLife(); } catch {}
+          toast("AUDITIONS, PITCHES & SET DAYS REFILLED");
+          render();
+        });
+        mkBtn(gb, "CLEAR TYPECAST & SCANDAL", () => {
+          if (!x) return toast("EXTENDED STATE NOT READY");
+          apply([[x, "typecasted", false], [x, "scandal", null]], "TYPECASTING & SCANDAL CLEARED");
+          render();
+        });
+        mkBtn(gb, "SET ACTING TALENT", () => {
+          apply([[s, "talent", "acting"]], "SPECIAL TALENT = ACTING");
+          render();
+        });
+        body.appendChild(gb);
+
+        sec(body, "Talent Agent & Exclusive Offers");
+        const ga = el("div", "um-grid");
+        if (ae) {
+          mkBtn(
+            ga,
+            "HIRE BIG-4 GOD AGENT (5%)",
+            () => {
+              const cand = ae.grantGodAgent();
+              toast(cand ? `HIRED ${cand.first} ${cand.last} (T3 REP 100)` : "FAILED");
+              render();
+            },
+            "on",
+          );
+          mkBtn(ga, "MAX AGENT LOYALTY & REP", () => {
+            if (!a.agent) return toast("NO AGENT HIRED YET");
+            apply([[a.agent, "rep", 100], [a.agent, "loyalty", 100], [a.agent, "negotiation", 100], [a.agent, "tier", 3], [a.agent, "comm", 5]], "AGENT MAXED (T3 / 5% COMM)");
+            render();
+          });
+          mkBtn(ga, "SPAWN DIRECT OFFER", () => {
+            const o = ae.spawnDirectOfferNow(false);
+            toast(o ? `DIRECT OFFER: ${o.title}` : "FAILED");
+            render();
+          });
+          mkBtn(ga, "SPAWN SEQUEL OFFER", () => {
+            const o = ae.spawnDirectOfferNow(true);
+            toast(o ? `SEQUEL OFFER: ${o.title}` : "FAILED");
+            render();
+          });
+        }
+        body.appendChild(ga);
+
+        sec(body, "Awards & FYC Campaign");
+        const gaw = el("div", "um-grid");
+        if (ae) {
+          mkBtn(
+            gaw,
+            "HOLLYWOOD AWARDS SWEEP",
+            () => {
+              const n = ae.grantHollywoodAwardsSweep();
+              toast(n ? `GRANTED ${n} MAJOR AWARDS` : "ALL 5 MAJOR AWARDS ALREADY HELD");
+              render();
+            },
+            "primary",
+          );
+        }
+        mkBtn(gaw, "FREE ALL-OUT FYC (+55%)", () => {
+          if (!x) return toast("EXTENDED STATE NOT READY");
+          x.fyc = { age: s.age, tier: "All-Out Sweep", bonus: 55, spent: 0 };
+          if (typeof saveLife === "function") try { saveLife(); } catch {}
+          toast("FYC CAMPAIGN ACTIVE (+55% AWARD ODDS)");
+          render();
+        });
+        body.appendChild(gaw);
+
+        sec(body, "Raw Acting State");
+        objectSections(body, ["acting"]);
+      } else {
+        note(body, "Acting career data will initialize automatically once you open Acting.");
+      }
     } else if (sub === "MONEY") {
       sec(body, "Quick Deposit");
       const g = el("div", "um-grid");
@@ -19715,7 +22795,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     NBA: ["STATS", "TEAM & DEAL", "TROPHIES"],
     INVEST: ["INSIDER", "MARKET", "SHIELD"],
     BIZ: ["EMPIRE", "MARKET"],
-    LIFE: ["CHAR", "PEOPLE", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
+    LIFE: ["CHAR", "PEOPLE", "ACTING", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
     RULES: ["ODDS", "HIRING"],
     DATA: ["SEARCH", "SAVES"],
   };
@@ -20462,7 +23542,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     mod.on();
   }
 })();
-
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
 function on(){if(active)return;active=true;for(const entry of modules){try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}}
@@ -20858,5 +23937,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Zero-Radius Mod Menu v3.1 UI/UX (Sports Football/NBA, Business Empire, Casino Always Win).
+ *   Football & Investment suite integration, and Acting Career Extended v1.0, and Zero-Radius Mod Menu v3.2 UI/UX (Sports Football/NBA, Business Empire, Casino Always Win, Acting).
  * ============================================================================ */
