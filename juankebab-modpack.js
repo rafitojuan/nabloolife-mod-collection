@@ -15368,18 +15368,19 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
-// SOURCE: acting-ext.js (v1.0.0 - Acting Career Extended)
+// SOURCE: acting-ext.js (v1.1.0 - Acting Career Extended Real-World Edition)
 currentModule='acting-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* Acting Career Extended v1.0.0 — JuanKebab Modpack Edition
- * Deep Hollywood Adult Acting Expansion for NaBlooLife:
- *  - Adult Streaming & Studio Catalog (Netflix, HBO/Max, Prime, Apple TV+, Network TV, Blockbuster, Major Studio, Prestige A24, Voice & Mocap)
- *  - Talent Agent Extended (3 Agency Tiers, Specialties, huge Freelance vs Agent acceptance gap, Pitch-a-Role, Contract/Backend % Negotiation, Commission Renegotiation, Loyalty Growth, Direct Offers)
- *  - Interactive Adult "On Set" Production Hub (Method Acting, Stunts, Co-Star Chemistry / Showmance, Improvise, Press Tour)
- *  - Sequel & Franchise Engine + TV Series Multi-Season Renegotiation
- *  - Child Star -> Adult Transition (Typecasting Arc), FYC Awards Campaign (Oscar/Emmy/Golden Globe/BAFTA/Razzie), Brand Endorsements & PR Control
- *  - Director & Production Studio Endgame (produce/direct your own movies & streaming series)
+/* Acting Career Extended v1.1.0 — JuanKebab Modpack Edition
+ * Real-World Hollywood Adult Acting Expansion for NaBlooLife:
+ *  - Real-world Streaming & TV Catalog with dedicated platform icons (Netflix, HBO/Max, Prime Video, Apple TV+, Disney+, Hulu/FX, ABC, CBS, NBC, AMC, FOX)
+ *  - Real-world Movies, Blockbusters, Major Studio, Prestige/A24 & Voice/Game Mocap with matching Directors, Producers, Cast & Roles
+ *  - Real-world Talent Agencies (CAA, WME, UTA, Gersh, Paradigm, Verve, Anonymous Content, etc.) with massive Freelance vs Agent acceptance odds gap
+ *  - Fixed flexible row layout (.jk-act-row) so Reputation/Loyalty bars never overlap section headers
+ *  - Interactive Adult "On Set" Hub, Contract & Backend % Negotiation, Sequel Engine, TV Salary Renegotiation
+ *  - Real-world Awards (Academy Award / Oscar, Primetime Emmy, Golden Globe, BAFTA, SAG Award, AFI Life Achievement, Golden Raspberry / Razzie)
+ *  - Real-world Brand Endorsements (Chanel, Rolex, Dior, Ferrari, Apple, Louis Vuitton, Nike, Omega) & Director/Production Studio Endgame
  *  - 1800s Era support, sort-menus.js safe (data-prof / data-nosort), saveLife() autosave, clean MOD_SOURCES on/off lifecycle.
  */
 (() => {
@@ -15387,10 +15388,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkActingExtInit) return;
   window.__jkActingExtInit = true;
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
   const STYLE_ID = "jkActingExtCss";
 
-  // ------------------------------------------------------------------ Verified Assets (0 missing)
+  // ------------------------------------------------------------------ Verified Assets & Streaming Platform Logos
   const E = (code) => `emoji/${code}.png`;
   const GENRE_ICONS = {
     Action: "1f4a5",
@@ -15407,6 +15408,68 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     Mystery: "1f575-fe0f",
   };
   const genreIcon = (g) => E(GENRE_ICONS[g] || "1f3ac");
+
+  const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.trim());
+  const PLATFORM_LOGOS = {
+    // Native PNG logos bundled in NaBlooLife networks/ folder
+    Netflix: "networks/netflix.png",
+    "Disney+": "networks/disneyplus.png",
+    ABC: "networks/abc.png",
+    CBS: "networks/cbs.png",
+    FOX: "networks/fox.png",
+    "The CW": "networks/cw.png",
+    // Crisp inline SVG logos for platforms not in networks/
+    "HBO / Max": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b1026"/><stop offset="100%" stop-color="#2e1fd9"/></linearGradient></defs><rect width="64" height="64" rx="10" fill="url(#g)"/><text x="32" y="29" text-anchor="middle" fill="#fff" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-size="16" letter-spacing="1">HBO</text><text x="32" y="49" text-anchor="middle" fill="#60a5fa" font-family="Arial,sans-serif" font-weight="800" font-size="15" letter-spacing="0.5">max</text></svg>`,
+    ),
+    "Prime Video": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#0f172a"/><text x="32" y="33" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="800" font-size="16">prime</text><path d="M14 42 Q32 54 50 41" fill="none" stroke="#00a8e1" stroke-width="4" stroke-linecap="round"/><path d="M46 38 L52 41 L47 46" fill="none" stroke="#00a8e1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    ),
+    "Apple TV+": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#111111"/><text x="32" y="40" text-anchor="middle" fill="#ffffff" font-family="Helvetica,Arial,sans-serif" font-weight="800" font-size="22" letter-spacing="-0.5">tv+</text></svg>`,
+    ),
+    Hulu: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#0b0c0f"/><text x="32" y="40" text-anchor="middle" fill="#1ce783" font-family="Arial Black,sans-serif" font-weight="900" font-size="20">hulu</text></svg>`,
+    ),
+    FX: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#000000"/><text x="32" y="43" text-anchor="middle" fill="#ffffff" font-family="Impact,Arial Black,sans-serif" font-weight="900" font-size="30" letter-spacing="1">FX</text></svg>`,
+    ),
+    AMC: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#09090b"/><rect x="8" y="16" width="48" height="32" rx="4" fill="#d4af37"/><text x="32" y="39" text-anchor="middle" fill="#09090b" font-family="Arial Black,sans-serif" font-weight="900" font-size="18">amc</text></svg>`,
+    ),
+    NBC: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#111827"/><circle cx="17" cy="27" r="5" fill="#facc15"/><circle cx="23" cy="21" r="5" fill="#f97316"/><circle cx="29" cy="18" r="5" fill="#ef4444"/><circle cx="35" cy="18" r="5" fill="#a855f7"/><circle cx="41" cy="21" r="5" fill="#3b82f6"/><circle cx="47" cy="27" r="5" fill="#22c55e"/><text x="32" y="51" text-anchor="middle" fill="#ffffff" font-family="Arial Black,sans-serif" font-weight="900" font-size="17" letter-spacing="1">NBC</text></svg>`,
+    ),
+    // 1800s Era Stage Badges
+    "Royal Opera House": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#7f1d1d"/><text x="32" y="30" text-anchor="middle" fill="#fde68a" font-family="Georgia,serif" font-weight="700" font-size="13">ROYAL</text><text x="32" y="46" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-weight="700" font-size="12">OPERA</text></svg>`,
+    ),
+    "Lyceum Theatre": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#451a03"/><text x="32" y="30" text-anchor="middle" fill="#fcd34d" font-family="Georgia,serif" font-weight="700" font-size="12">LYCEUM</text><text x="32" y="46" text-anchor="middle" fill="#fef3c7" font-family="Georgia,serif" font-weight="700" font-size="11">STAGE</text></svg>`,
+    ),
+    "Broadway Theatre": svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#1e3a8a"/><text x="32" y="31" text-anchor="middle" fill="#fde047" font-family="Georgia,serif" font-weight="700" font-size="11">BROAD</text><text x="32" y="46" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-weight="700" font-size="12">WAY</text></svg>`,
+    ),
+  };
+
+  function platformIcon(name) {
+    if (!name) return E("1f3ac");
+    if (PLATFORM_LOGOS[name]) return PLATFORM_LOGOS[name];
+    if (/netflix/i.test(name)) return PLATFORM_LOGOS.Netflix;
+    if (/hbo|max/i.test(name)) return PLATFORM_LOGOS["HBO / Max"];
+    if (/prime|amazon/i.test(name)) return PLATFORM_LOGOS["Prime Video"];
+    if (/apple/i.test(name)) return PLATFORM_LOGOS["Apple TV+"];
+    if (/disney/i.test(name)) return PLATFORM_LOGOS["Disney+"];
+    if (/hulu/i.test(name)) return PLATFORM_LOGOS.Hulu;
+    if (/\bfx\b/i.test(name)) return PLATFORM_LOGOS.FX;
+    if (/amc/i.test(name)) return PLATFORM_LOGOS.AMC;
+    if (/nbc/i.test(name)) return PLATFORM_LOGOS.NBC;
+    if (/abc/i.test(name)) return PLATFORM_LOGOS.ABC;
+    if (/cbs/i.test(name)) return PLATFORM_LOGOS.CBS;
+    if (/fox/i.test(name)) return PLATFORM_LOGOS.FOX;
+    if (/cw/i.test(name)) return PLATFORM_LOGOS["The CW"];
+    return E("1f3ac");
+  }
 
   // ------------------------------------------------------------------ Safe Game Helpers
   const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
@@ -15531,21 +15594,25 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     try {
       if (typeof uname === "function") return uname(g);
     } catch {}
-    const m = ["Liam", "Noah", "Lucas", "Julian", "Marcus", "Ethan", "Devon", "Cole", "Adrian", "Roman", "Mateo", "Caleb"];
-    const f = ["Elena", "Maya", "Chloe", "Sienna", "Claire", "Nadia", "Hannah", "Tessa", "Zoe", "Sofia", "Audrey", "Jade"];
+    const m = ["Daniel", "Michael", "David", "James", "Robert", "Christopher", "Matthew", "Andrew", "Ryan", "Nathan", "Samuel", "Julian"];
+    const f = ["Rachel", "Sarah", "Emily", "Hannah", "Claire", "Natalie", "Lauren", "Sophia", "Rebecca", "Olivia", "Jessica", "Catherine"];
     return pick(g === "f" ? f : m);
   };
   const randLast = () => {
     try {
       if (typeof any === "function" && typeof LAST !== "undefined" && Array.isArray(LAST) && LAST.length) return any(LAST);
     } catch {}
-    return pick(["Sterling", "Vance", "Mercer", "Kensington", "Moreau", "Castellano", "Hayes", "Thorne", "Delgado", "Sinclair", "Chen", "Kowalski", "Park", "Alvarez"]);
+    return pick(["Goldman", "Weinstein", "Berman", "Katz", "Rosenberg", "Silverman", "Bennett", "Carter", "Hayes", "Brooks", "Morris", "Collins", "Reed", "Parker"]);
   };
   const randLook = (g, age) => {
     try {
       if (typeof randomLook === "function") return randomLook(g, age);
     } catch {}
     return null;
+  };
+  const splitName = (fullName) => {
+    const parts = String(fullName || "Alex Smith").trim().split(/\s+/);
+    return { first: parts[0] || "Alex", last: parts.slice(1).join(" ") || "Smith" };
   };
   const chevHtml = () => (typeof CHEV !== "undefined" ? CHEV : '<span class="chev">›</span>');
   const dotsHtml = () => (typeof DOTS !== "undefined" ? DOTS : '<span class="dots">•••</span>');
@@ -15584,20 +15651,20 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!a) return null;
     if (!a.ext || typeof a.ext !== "object") {
       a.ext = {
-        v: 1,
+        v: 2,
         industryRep: 20,
         wasChildStar: false,
         typecasted: false,
         typecastBreakAge: null,
-        scandal: null, // { title, severity, age }
+        scandal: null,
         directOffers: [],
         sequelOffers: [],
-        endorsements: [], // { id, brand, category, annualPay, yearsLeft, fameMin }
-        studio: null, // { name, foundedAge, projects: [], totalProfit, prestige }
-        fyc: null, // { age, tier, bonus, spent }
-        agentRoster: null, // { age, list }
-        tvCatalog: null, // { age, list }
-        movieCatalog: null, // { age, list }
+        endorsements: [],
+        studio: null,
+        fyc: null,
+        agentRoster: null,
+        tvCatalog: null,
+        movieCatalog: null,
         pitches: { age: -1, n: 0 },
         setDays: { age: -1, map: {} },
         agentAct: { age: -1, map: {} },
@@ -15610,7 +15677,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       };
     }
     const x = a.ext;
-    // Safe field migration for older saves
+    // Migrate v1 parody catalogs to v2 real-world catalogs automatically
+    if ((x.v || 1) < 2) {
+      x.v = 2;
+      x.tvCatalog = null;
+      x.movieCatalog = null;
+      x.agentRoster = null;
+    }
     if (typeof x.industryRep !== "number") x.industryRep = 20;
     if (!Array.isArray(x.directOffers)) x.directOffers = [];
     if (!Array.isArray(x.sequelOffers)) x.sequelOffers = [];
@@ -15624,7 +15697,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (typeof x.totalBoxOffice !== "number") x.totalBoxOffice = 0;
     if (typeof x.totalBackend !== "number") x.totalBackend = 0;
 
-    // Migrate existing native agent to Extended fields seamlessly
     if (a.agent && !a.agent.extMigrated) {
       const rep = clamp(a.agent.rep || 45);
       a.agent.tier = rep >= 80 ? 3 : rep >= 55 ? 2 : 1;
@@ -15633,175 +15705,251 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           ? pick(BIG4_AGENCIES)
           : a.agent.tier === 2
             ? pick(MID_AGENCIES)
-            : `${a.agent.last} Boutique Talent`;
+            : pick(BOUTIQUE_AGENCIES);
       a.agent.specialty = pick(AGENT_SPECIALTIES);
       a.agent.loyalty = clamp(55 + rint(0, 20));
       a.agent.negotiation = clamp(rep + rint(-8, 10));
       a.agent.extMigrated = true;
     }
 
-    // Track former child star status automatically
     if (state.age < 18 && a.films.length > 0) {
       x.wasChildStar = true;
     }
     return x;
   }
 
-  // ------------------------------------------------------------------ Catalog Data
+  // ------------------------------------------------------------------ Real-World Agencies, Clients & Producers
   const BIG4_AGENCIES = [
-    "Apex Creative (CAA)",
-    "Titan Endeavor (WME)",
-    "Vanguard Talent (UTA)",
-    "Summit Partners (ICM)",
+    "CAA (Creative Artists Agency)",
+    "WME (William Morris Endeavor)",
+    "UTA (United Talent Agency)",
+    "Gersh Agency",
   ];
   const MID_AGENCIES = [
-    "Silverline Talent Group",
-    "Pacific Coast Management",
-    "Westside Artists Agency",
-    "Mirage Entertainment Reps",
-    "Harborview Representation",
-    "Crown & Star Agency",
+    "Paradigm Talent Agency",
+    "Verve Talent & Literary",
+    "Anonymous Content",
+    "Innovative Artists",
+    "Brillstein Entertainment Partners",
+    "Management 360",
+  ];
+  const BOUTIQUE_AGENCIES = [
+    "Stewart Talent",
+    "Buchwald",
+    "Abrams Artists Agency",
+    "Clear Talent Group",
+    "KMR Talent",
+    "Independent Artist Group",
   ];
   const AGENT_SPECIALTIES = ["Blockbuster", "Streaming TV", "Prestige / Oscar", "Brand & Commercial"];
   const FAMOUS_CLIENTS = [
-    "Meryl Strap",
-    "Keanu Breeves",
-    "Scarlett Johanssen",
-    "Denzel Washingtown",
-    "Tom Hankerchief",
-    "Emma Rockstone",
-    "Brad Pitts",
-    "Zendaya Cole",
-    "Timothee Chalamet-esque",
-    "Pedro Pasqual",
+    "Meryl Streep",
+    "Leonardo DiCaprio",
+    "Scarlett Johansson",
+    "Denzel Washington",
+    "Keanu Reeves",
+    "Tom Hanks",
+    "Emma Stone",
+    "Brad Pitt",
+    "Zendaya",
+    "Timothée Chalamet",
+    "Pedro Pascal",
+    "Margot Robbie",
+    "Cillian Murphy",
+    "Florence Pugh",
+    "Ryan Gosling",
+    "Robert Downey Jr.",
+    "Cate Blanchett",
+    "Viola Davis",
+  ];
+  const REAL_PRODUCERS = [
+    "Kevin Feige",
+    "Emma Thomas",
+    "Jerry Bruckheimer",
+    "Kathleen Kennedy",
+    "Jason Blum",
+    "David Heyman",
+    "Amy Pascal",
+    "Dede Gardner",
+    "Shonda Rhimes",
+    "Greg Berlanti",
+    "Shawn Levy",
+    "Frank Marshall",
+    "Scott Rudin",
+    "Adele Romanski",
   ];
 
-  const TV_PLATFORMS_MODERN = [
-    { key: "Netflix", label: "Netflix", grp: "Netflix", color: "#e50914", payMul: 1.35, hypeBase: 76, prestige: 68, major: true },
-    { key: "HBO Max", label: "HBO / Max", grp: "HBO/Max", color: "#7c3aed", payMul: 1.45, hypeBase: 82, prestige: 90, major: true },
-    { key: "Prime Video", label: "Prime Video", grp: "Prime/Apple", color: "#0284c7", payMul: 1.3, hypeBase: 72, prestige: 66, major: true },
-    { key: "Apple TV+", label: "Apple TV+", grp: "Prime/Apple", color: "#475569", payMul: 1.4, hypeBase: 70, prestige: 86, major: true },
-    { key: "Network TV", label: "Network TV", grp: "Network TV", color: "#0f766e", payMul: 1.0, hypeBase: 58, prestige: 52, major: false },
-    { key: "Hulu", label: "Hulu", grp: "Netflix", color: "#16a34a", payMul: 1.12, hypeBase: 64, prestige: 64, major: false },
+  // ------------------------------------------------------------------ Real-World Streaming & TV Catalog
+  const TV_PLATFORMS_META = {
+    Netflix: { grp: "Netflix", color: "#e50914", payMul: 1.38, hypeBase: 80, prestige: 72, major: true },
+    "HBO / Max": { grp: "HBO/Max", color: "#4f46e5", payMul: 1.48, hypeBase: 84, prestige: 92, major: true },
+    "Prime Video": { grp: "Prime/Apple", color: "#0284c7", payMul: 1.32, hypeBase: 76, prestige: 70, major: true },
+    "Apple TV+": { grp: "Prime/Apple", color: "#334155", payMul: 1.42, hypeBase: 74, prestige: 88, major: true },
+    "Disney+": { grp: "Disney+", color: "#1d4ed8", payMul: 1.35, hypeBase: 80, prestige: 72, major: true },
+    Hulu: { grp: "Hulu/FX", color: "#15803d", payMul: 1.18, hypeBase: 72, prestige: 78, major: true },
+    FX: { grp: "Hulu/FX", color: "#111827", payMul: 1.24, hypeBase: 76, prestige: 88, major: true },
+    AMC: { grp: "Network TV", color: "#b45309", payMul: 1.16, hypeBase: 75, prestige: 86, major: false },
+    ABC: { grp: "Network TV", color: "#0f766e", payMul: 1.05, hypeBase: 64, prestige: 60, major: false },
+    CBS: { grp: "Network TV", color: "#0369a1", payMul: 1.04, hypeBase: 62, prestige: 58, major: false },
+    NBC: { grp: "Network TV", color: "#7c3aed", payMul: 1.06, hypeBase: 65, prestige: 62, major: false },
+    FOX: { grp: "Network TV", color: "#1e40af", payMul: 1.02, hypeBase: 60, prestige: 56, major: false },
+    // 1800s Era
+    "Royal Opera House": { grp: "Opera", color: "#991b1b", payMul: 1.35, hypeBase: 82, prestige: 92, major: true },
+    "Lyceum Theatre": { grp: "Theatre", color: "#92400e", payMul: 1.25, hypeBase: 78, prestige: 88, major: true },
+    "Broadway Theatre": { grp: "Broadway", color: "#1d4ed8", payMul: 1.1, hypeBase: 70, prestige: 76, major: false },
+  };
+
+  const REAL_TV_SHOWS = [
+    // Netflix
+    { title: "Stranger Things", platform: "Netflix", genre: "Sci-Fi", director: "Matt & Ross Duffer", producer: "Shawn Levy", cast: ["Millie Bobby Brown", "Finn Wolfhard", "Winona Ryder"], eps: 9, seasons: 5, roles: { Lead: "Hawkins Investigator", Recurring: "Lab Researcher", Guest: "Hawkins Local" } },
+    { title: "Squid Game", platform: "Netflix", genre: "Thriller", director: "Hwang Dong-hyuk", producer: "Kim Ji-yeon", cast: ["Lee Jung-jae", "Wi Ha-joon", "Lee Byung-hun"], eps: 8, seasons: 3, roles: { Lead: "Player 118", Recurring: "VIP Observer", Guest: "Front Man Guard" } },
+    { title: "The Crown", platform: "Netflix", genre: "Drama", director: "Peter Morgan", producer: "Suzanne Mackie", cast: ["Olivia Colman", "Imelda Staunton", "Jonathan Pryce"], eps: 10, seasons: 6, roles: { Lead: "Cabinet Minister", Recurring: "Palace Secretary", Guest: "Royal Correspondent" } },
+    { title: "Wednesday", platform: "Netflix", genre: "Mystery", director: "Tim Burton", producer: "Alfred Gough", cast: ["Jenna Ortega", "Catherine Zeta-Jones", "Luis Guzmán"], eps: 8, seasons: 2, roles: { Lead: "Nevermore Prefect", Recurring: "Occult Professor", Guest: "Jericho Deputy" } },
+    { title: "Bridgerton", platform: "Netflix", genre: "Romance", director: "Tom Verica", producer: "Shonda Rhimes", cast: ["Nicola Coughlan", "Jonathan Bailey", "Luke Newton"], eps: 8, seasons: 4, roles: { Lead: "Viscountess / Viscount", Recurring: "Mayfair Debutante", Guest: "Ballroom Envoy" } },
+    { title: "Black Mirror", platform: "Netflix", genre: "Sci-Fi", director: "Charlie Brooker", producer: "Annabel Jones", cast: ["Aaron Paul", "Salma Hayek", "Cristin Milioti"], eps: 6, seasons: 7, roles: { Lead: "AI Architect", Recurring: "Neural Tester", Guest: "Tech Analyst" } },
+    // HBO / Max
+    { title: "The Last of Us", platform: "HBO / Max", genre: "Drama", director: "Craig Mazin", producer: "Neil Druckmann", cast: ["Pedro Pascal", "Bella Ramsey", "Gabriel Luna"], eps: 9, seasons: 2, roles: { Lead: "Firefly Commander", Recurring: "Jackson Scout", Guest: "FEDRA Officer" } },
+    { title: "Succession", platform: "HBO / Max", genre: "Drama", director: "Mark Mylod", producer: "Jesse Armstrong", cast: ["Brian Cox", "Jeremy Strong", "Sarah Snook"], eps: 10, seasons: 4, roles: { Lead: "Waystar Board Rival", Recurring: "M&A Counsel", Guest: "Financial Anchor" } },
+    { title: "House of the Dragon", platform: "HBO / Max", genre: "Fantasy", director: "Ryan Condal", producer: "George R.R. Martin", cast: ["Matt Smith", "Emma D'Arcy", "Olivia Cooke"], eps: 10, seasons: 3, roles: { Lead: "House Velaryon Heir", Recurring: "Small Council Lord", Guest: "Kingsguard Knight" } },
+    { title: "The White Lotus", platform: "HBO / Max", genre: "Comedy", director: "Mike White", producer: "David Bernad", cast: ["Jennifer Coolidge", "Aubrey Plaza", "Walton Goggins"], eps: 8, seasons: 3, roles: { Lead: "Resort VIP Guest", Recurring: "Hotel Concierge", Guest: "Yacht Captain" } },
+    { title: "Euphoria", platform: "HBO / Max", genre: "Drama", director: "Sam Levinson", producer: "Kevin Turen", cast: ["Zendaya", "Sydney Sweeney", "Jacob Elordi"], eps: 8, seasons: 3, roles: { Lead: "East Highland Senior", Recurring: "Music Producer", Guest: "Club Promoter" } },
+    // Prime Video
+    { title: "The Boys", platform: "Prime Video", genre: "Action", director: "Eric Kripke", producer: "Seth Rogen", cast: ["Karl Urban", "Antony Starr", "Erin Moriarty"], eps: 8, seasons: 5, roles: { Lead: "New Member of The Seven", Recurring: "Vought Executive", Guest: "CIA Operative" } },
+    { title: "Fallout", platform: "Prime Video", genre: "Sci-Fi", director: "Jonathan Nolan", producer: "Lisa Joy", cast: ["Ella Purnell", "Walton Goggins", "Aaron Moten"], eps: 8, seasons: 2, roles: { Lead: "Vault 33 Wanderer", Recurring: "Brotherhood Paladin", Guest: "Wasteland Trader" } },
+    { title: "Reacher", platform: "Prime Video", genre: "Action", director: "Nick Santora", producer: "Don Granger", cast: ["Alan Ritchson", "Maria Sten", "Serinda Swan"], eps: 8, seasons: 3, roles: { Lead: "Special Investigator", Recurring: "Federal Agent", Guest: "Small-Town Sheriff" } },
+    // Apple TV+
+    { title: "Severance", platform: "Apple TV+", genre: "Thriller", director: "Ben Stiller", producer: "Dan Erickson", cast: ["Adam Scott", "Britt Lower", "John Turturro"], eps: 10, seasons: 2, roles: { Lead: "Lumon MDR Lead", Recurring: "Wellness Director", Guest: "Board Liaison" } },
+    { title: "Ted Lasso", platform: "Apple TV+", genre: "Comedy", director: "Declan Lowney", producer: "Bill Lawrence", cast: ["Jason Sudeikis", "Hannah Waddingham", "Brett Goldstein"], eps: 12, seasons: 4, roles: { Lead: "AFC Richmond Star", Recurring: "Sports Journalist", Guest: "Rival Club Manager" } },
+    { title: "Slow Horses", platform: "Apple TV+", genre: "Mystery", director: "James Hawes", producer: "Graham Yost", cast: ["Gary Oldman", "Jack Lowden", "Kristin Scott Thomas"], eps: 6, seasons: 5, roles: { Lead: "Slough House Agent", Recurring: "MI5 Handler", Guest: "Home Office Aide" } },
+    // Disney+
+    { title: "The Mandalorian", platform: "Disney+", genre: "Sci-Fi", director: "Jon Favreau", producer: "Kathleen Kennedy", cast: ["Pedro Pascal", "Katee Sackhoff", "Giancarlo Esposito"], eps: 8, seasons: 4, roles: { Lead: "Mandalorian Bounty Hunter", Recurring: "New Republic Pilot", Guest: "Cantina Informant" } },
+    { title: "Andor", platform: "Disney+", genre: "Sci-Fi", director: "Tony Gilroy", producer: "Sanne Wohlenberg", cast: ["Diego Luna", "Stellan Skarsgård", "Genevieve O'Reilly"], eps: 12, seasons: 2, roles: { Lead: "Rebel Cell Leader", Recurring: "ISB Supervisor", Guest: "Coruscant Senator" } },
+    { title: "Loki", platform: "Disney+", genre: "Fantasy", director: "Justin Benson", producer: "Kevin Feige", cast: ["Tom Hiddleston", "Owen Wilson", "Sophia Di Martino"], eps: 6, seasons: 2, roles: { Lead: "Timeline Variant", Recurring: "TVA Analyst", Guest: "Chrono Hunter" } },
+    // Hulu / FX
+    { title: "The Bear", platform: "Hulu", genre: "Drama", director: "Christopher Storer", producer: "Joanna Calo", cast: ["Jeremy Allen White", "Ayo Edebiri", "Ebon Moss-Bachrach"], eps: 10, seasons: 4, roles: { Lead: "Michelin Sous Chef", Recurring: "Food Critic", Guest: "Chicago Investor" } },
+    { title: "Shōgun", platform: "FX", genre: "Drama", director: "Jonathan van Tulleken", producer: "Rachel Kondo", cast: ["Hiroyuki Sanada", "Anna Sawai", "Cosmo Jarvis"], eps: 10, seasons: 2, roles: { Lead: "Samurai Strategist", Recurring: "Portuguese Envoy", Guest: "Imperial Messenger" } },
+    { title: "Only Murders in the Building", platform: "Hulu", genre: "Comedy", director: "John Hoffman", producer: "Dan Fogelman", cast: ["Steve Martin", "Martin Short", "Selena Gomez"], eps: 10, seasons: 5, roles: { Lead: "Arconia Suspect", Recurring: "Broadway Producer", Guest: "NYPD Detective" } },
+    // Network TV
+    { title: "Breaking Bad: El Camino Chronicles", platform: "AMC", genre: "Drama", director: "Vince Gilligan", producer: "Mark Johnson", cast: ["Bryan Cranston", "Aaron Paul", "Bob Odenkirk"], eps: 13, seasons: 1, roles: { Lead: "DEA Task Force Lead", Recurring: "Defense Attorney", Guest: "Albuquerque Chemist" } },
+    { title: "Grey's Anatomy", platform: "ABC", genre: "Drama", director: "Debbie Allen", producer: "Shonda Rhimes", cast: ["Ellen Pompeo", "Chandra Wilson", "James Pickens Jr."], eps: 20, seasons: 22, roles: { Lead: "Attending Neurosurgeon", Recurring: "Surgical Resident", Guest: "ER Paramedic" } },
+    { title: "NCIS", platform: "CBS", genre: "Mystery", director: "Terrence O'Hara", producer: "Steven D. Binder", cast: ["Sean Murray", "Wilmer Valderrama", "Gary Cole"], eps: 22, seasons: 23, roles: { Lead: "NCIS Special Agent", Recurring: "Forensic Specialist", Guest: "Naval Commander" } },
+    { title: "Law & Order", platform: "NBC", genre: "Thriller", director: "Alex Hall", producer: "Dick Wolf", cast: ["Hugh Dancy", "Reid Scott", "Tony Goldwyn"], eps: 22, seasons: 25, roles: { Lead: "Assistant District Attorney", Recurring: "NYPD Homicide Detective", Guest: "Key Witness" } },
+    { title: "Abbott Elementary", platform: "ABC", genre: "Comedy", director: "Randall Einhorn", producer: "Quinta Brunson", cast: ["Quinta Brunson", "Tyler James Williams", "Sheryl Lee Ralph"], eps: 22, seasons: 5, roles: { Lead: "Visiting Superintendent", Recurring: "History Teacher", Guest: "PTA Parent" } },
   ];
 
-  const TV_PLATFORMS_1800 = [
-    { key: "Royal Stage", label: "Royal Theatre", grp: "Theatre", color: "#b45309", payMul: 1.3, hypeBase: 78, prestige: 88, major: true },
-    { key: "Grand Opera", label: "Opera House", grp: "Opera", color: "#7c3aed", payMul: 1.25, hypeBase: 72, prestige: 85, major: true },
-    { key: "Touring", label: "Touring Troupe", grp: "Touring", color: "#0f766e", payMul: 0.9, hypeBase: 54, prestige: 55, major: false },
+  const REAL_TV_1800 = [
+    { title: "Hamlet at the Lyceum", platform: "Lyceum Theatre", genre: "Drama", director: "Henry Irving", producer: "Bram Stoker", cast: ["Ellen Terry", "Edwin Booth"], eps: 24, seasons: 1, roles: { Lead: "Prince Hamlet / Ophelia", Recurring: "Horatio", Guest: "Royal Herald" } },
+    { title: "La Traviata", platform: "Royal Opera House", genre: "Musical", director: "Giuseppe Verdi", producer: "Augustus Harris", cast: ["Adelina Patti", "Enrico Caruso"], eps: 18, seasons: 1, roles: { Lead: "Principal Soloist", Recurring: "Baron Douphol", Guest: "Chorus Ensemble" } },
+    { title: "The Importance of Being Earnest", platform: "Broadway Theatre", genre: "Comedy", director: "Oscar Wilde", producer: "George Alexander", cast: ["Allan Aynesworth", "Irene Vanbrugh"], eps: 20, seasons: 1, roles: { Lead: "Jack Worthing / Gwendolen", Recurring: "Lady Bracknell", Guest: "Butler Lane" } },
+    { title: "A Doll's House", platform: "Lyceum Theatre", genre: "Drama", director: "Henrik Ibsen", producer: "Charles Charrington", cast: ["Janet Achurch", "Herbert Waring"], eps: 16, seasons: 1, roles: { Lead: "Nora / Torvald Helmer", Recurring: "Dr. Rank", Guest: "Bank Clerk" } },
+    { title: "Macbeth: Royal Revival", platform: "Royal Opera House", genre: "Thriller", director: "Henry Irving", producer: "Bram Stoker", cast: ["Ellen Terry", "Johnston Forbes-Robertson"], eps: 22, seasons: 1, roles: { Lead: "Macbeth / Lady Macbeth", Recurring: "Macduff", Guest: "Scottish Messenger" } },
+    { title: "The Mikado", platform: "Broadway Theatre", genre: "Musical", director: "W. S. Gilbert", producer: "Richard D'Oyly Carte", cast: ["George Grossmith", "Leonora Braham"], eps: 25, seasons: 1, roles: { Lead: "Nanki-Poo / Yum-Yum", Recurring: "Ko-Ko", Guest: "Court Attendant" } },
   ];
 
-  const MOVIE_TIERS_MODERN = [
-    { key: "Blockbuster", label: "Blockbuster", color: "#dc2626", budget: [120e6, 280e6], payMul: 1.85, hypeBase: 84, prestige: 58, major: true, studios: ["Titan Studios", "Marvelous Pictures", "Apex Universal", "Paramount Peak", "Warner Horizon"] },
-    { key: "Major Studio", label: "Major Studio", color: "#2563eb", budget: [35e6, 110e6], payMul: 1.25, hypeBase: 70, prestige: 70, major: true, studios: ["Atlas Pictures", "Silver Lake Studios", "Crescent Films", "Northstar Entertainment", "Columbia Gate"] },
-    { key: "Prestige/A24", label: "Prestige / A24", color: "#7c3aed", budget: [4e6, 24e6], payMul: 0.65, hypeBase: 64, prestige: 92, major: false, studios: ["A242 Indie", "Neon Lantern", "Searchlight Circle", "Sundance Collective", "Cannes Atelier"] },
-    { key: "Voice & Mocap", label: "Voice & Mocap", color: "#059669", budget: [20e6, 140e6], payMul: 0.85, hypeBase: 68, prestige: 60, major: false, studios: ["Pixarion Animation", "Dreamcraft Studio", "Rockstar Interactive", "Naughty Fox Games", "Illumina Voice"] },
+  // ------------------------------------------------------------------ Real-World Movies, Blockbusters, Prestige & Voice/Game Mocap
+  const MOVIE_TIERS_META = {
+    Blockbuster: { label: "Blockbuster", color: "#dc2626", budget: [140e6, 300e6], payMul: 1.9, hypeBase: 86, prestige: 62, major: true },
+    "Major Studio": { label: "Major Studio", color: "#2563eb", budget: [40e6, 125e6], payMul: 1.3, hypeBase: 74, prestige: 76, major: true },
+    "Prestige/A24": { label: "Prestige / A24", color: "#7c3aed", budget: [5e6, 28e6], payMul: 0.7, hypeBase: 68, prestige: 93, major: false },
+    "Voice & Mocap": { label: "Voice & Mocap", color: "#059669", budget: [50e6, 220e6], payMul: 0.9, hypeBase: 78, prestige: 68, major: false },
+    // 1800s Era
+    "Grand Production": { label: "Grand Production", color: "#b45309", budget: [4e4, 2e5], payMul: 1.5, hypeBase: 82, prestige: 90, major: true },
+    Vaudeville: { label: "Vaudeville", color: "#059669", budget: [5e3, 3e4], payMul: 0.85, hypeBase: 58, prestige: 52, major: false },
+  };
+
+  const REAL_MOVIES = [
+    // Blockbusters
+    { title: "Avengers: Secret Wars", tierKey: "Blockbuster", studio: "Marvel Studios", genre: "Action", director: "Anthony & Joe Russo", producer: "Kevin Feige", cast: ["Robert Downey Jr.", "Pedro Pascal", "Florence Pugh"], roles: { Lead: "Multiverse Avenger", Supporting: "S.H.I.E.L.D. Commander", Bit: "New York Bystander" } },
+    { title: "Dune: Messiah", tierKey: "Blockbuster", studio: "Warner Bros. Pictures", genre: "Sci-Fi", director: "Denis Villeneuve", producer: "Mary Parent", cast: ["Timothée Chalamet", "Zendaya", "Florence Pugh"], roles: { Lead: "Fremen Strategist", Supporting: "Bene Gesserit Envoy", Bit: "Imperial Guard" } },
+    { title: "The Batman Part II", tierKey: "Blockbuster", studio: "DC Studios / Warner Bros.", genre: "Action", director: "Matt Reeves", producer: "Dylan Clark", cast: ["Robert Pattinson", "Zoë Kravitz", "Colin Farrell"], roles: { Lead: "Gotham Vigilante / Villain", Supporting: "GCPD Detective", Bit: "Iceberg Lounge Patron" } },
+    { title: "Avatar: Fire and Ash", tierKey: "Blockbuster", studio: "20th Century Studios", genre: "Sci-Fi", director: "James Cameron", producer: "Jon Landau", cast: ["Sam Worthington", "Zoe Saldaña", "Sigourney Weaver"], roles: { Lead: "Ash Clan Warrior", Supporting: "RDA Exo-Pilot", Bit: "Pandora Scientist" } },
+    { title: "Spider-Man: Brand New Day", tierKey: "Blockbuster", studio: "Sony Pictures / Marvel", genre: "Action", director: "Destin Daniel Cretton", producer: "Amy Pascal", cast: ["Tom Holland", "Zendaya", "Sadie Sink"], roles: { Lead: "New York Supervillain / Ally", Supporting: "Daily Bugle Editor", Bit: "Midtown Commuter" } },
+    { title: "Mission: Impossible – The Final Reckoning", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Christopher McQuarrie", producer: "Tom Cruise", cast: ["Tom Cruise", "Hayley Atwell", "Simon Pegg"], roles: { Lead: "IMF Field Operative", Supporting: "Intelligence Director", Bit: "Embassy Attaché" } },
+    { title: "Gladiator II", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Ridley Scott", producer: "Douglas Wick", cast: ["Paul Mescal", "Denzel Washington", "Pedro Pascal"], roles: { Lead: "Roman General", Supporting: "Imperial Senator", Bit: "Colosseum Herald" } },
+    { title: "Jurassic World Rebirth", tierKey: "Blockbuster", studio: "Universal Pictures", genre: "Sci-Fi", director: "Gareth Edwards", producer: "Frank Marshall", cast: ["Scarlett Johansson", "Mahershala Ali", "Jonathan Bailey"], roles: { Lead: "Extraction Team Leader", Supporting: "Paleogeneticist", Bit: "Helicopter Pilot" } },
+    // Major Studio
+    { title: "Oppenheimer", tierKey: "Major Studio", studio: "Universal Pictures", genre: "Drama", director: "Christopher Nolan", producer: "Emma Thomas", cast: ["Cillian Murphy", "Emily Blunt", "Matt Damon"], roles: { Lead: "Manhattan Project Physicist", Supporting: "Senate Committee Counsel", Bit: "Los Alamos Technician" } },
+    { title: "Barbie", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Comedy", director: "Greta Gerwig", producer: "Margot Robbie", cast: ["Margot Robbie", "Ryan Gosling", "America Ferrera"], roles: { Lead: "Iconic Barbieland Lead", Supporting: "Mattel Board Executive", Bit: "Venice Beach Skater" } },
+    { title: "Killers of the Flower Moon", tierKey: "Major Studio", studio: "Paramount / Apple Original Films", genre: "Drama", director: "Martin Scorsese", producer: "Dan Friedkin", cast: ["Leonardo DiCaprio", "Lily Gladstone", "Robert De Niro"], roles: { Lead: "Federal Bureau Investigator", Supporting: "Osage County Attorney", Bit: "Railroad Clerk" } },
+    { title: "John Wick: Chapter 4", tierKey: "Major Studio", studio: "Lionsgate", genre: "Action", director: "Chad Stahelski", producer: "Basil Iwanyk", cast: ["Keanu Reeves", "Donnie Yen", "Bill Skarsgård"], roles: { Lead: "High Table Assassin", Supporting: "Continental Concierge", Bit: "Osaka Lounge Guard" } },
+    { title: "F1", tierKey: "Major Studio", studio: "Warner Bros. / Apple Original Films", genre: "Action", director: "Joseph Kosinski", producer: "Jerry Bruckheimer", cast: ["Brad Pitt", "Damson Idris", "Javier Bardem"], roles: { Lead: "Formula 1 Driver", Supporting: "Race Strategist", Bit: "Pit Lane Engineer" } },
+    { title: "Sinners", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Horror", director: "Ryan Coogler", producer: "Zinzi Coogler", cast: ["Michael B. Jordan", "Hailee Steinfeld", "Delroy Lindo"], roles: { Lead: "Delta Blues Musician", Supporting: "Juke Joint Owner", Bit: "Town Sheriff" } },
+    { title: "Wake Up Dead Man: A Knives Out Mystery", tierKey: "Major Studio", studio: "Netflix / T-Street", genre: "Mystery", director: "Rian Johnson", producer: "Ram Bergman", cast: ["Daniel Craig", "Josh O'Connor", "Glenn Close"], roles: { Lead: "Prime Murder Suspect", Supporting: "Estate Executor", Bit: "Local Constable" } },
+    // Prestige / A24
+    { title: "Everything Everywhere All at Once", tierKey: "Prestige/A24", studio: "A24", genre: "Sci-Fi", director: "Daniel Kwan & Daniel Scheinert", producer: "Jonathan Wang", cast: ["Michelle Yeoh", "Ke Huy Quan", "Stephanie Hsu"], roles: { Lead: "Multiverse Jumper", Supporting: "IRS Auditor", Bit: "Laundromat Customer" } },
+    { title: "Past Lives", tierKey: "Prestige/A24", studio: "A24", genre: "Romance", director: "Celine Song", producer: "David Hinojosa", cast: ["Greta Lee", "Teo Yoo", "John Magaro"], roles: { Lead: "Playwright / Childhood Love", Supporting: "Literary Editor", Bit: "East Village Bartender" } },
+    { title: "The Brutalist", tierKey: "Prestige/A24", studio: "A24", genre: "Drama", director: "Brady Corbet", producer: "Nick Gordon", cast: ["Adrien Brody", "Felicity Jones", "Guy Pearce"], roles: { Lead: "Visionary Architect", Supporting: "Industrialist Patron", Bit: "Gallery Curator" } },
+    { title: "Parasite", tierKey: "Prestige/A24", studio: "Neon / CJ Entertainment", genre: "Thriller", director: "Bong Joon-ho", producer: "Kwak Sin-ae", cast: ["Song Kang-ho", "Cho Yeo-jeong", "Choi Woo-shik"], roles: { Lead: "Mastermind Tutor", Supporting: "Tech CEO", Bit: "Garden Party Guest" } },
+    { title: "Anora", tierKey: "Prestige/A24", studio: "Neon", genre: "Comedy", director: "Sean Baker", producer: "Alex Coco", cast: ["Mikey Madison", "Yura Borisov", "Mark Eydelshteyn"], roles: { Lead: "Brooklyn Lead", Supporting: "Oligarch Fixer", Bit: "Vegas Chapel Clerk" } },
+    { title: "Poor Things", tierKey: "Prestige/A24", studio: "Searchlight Pictures", genre: "Fantasy", director: "Yorgos Lanthimos", producer: "Ed Guiney", cast: ["Emma Stone", "Mark Ruffalo", "Willem Dafoe"], roles: { Lead: "Eccentric Explorer", Supporting: "Victorian Surgeon", Bit: "Lisbon Café Host" } },
+    { title: "Whiplash", tierKey: "Prestige/A24", studio: "Sony Pictures Classics", genre: "Drama", director: "Damien Chazelle", producer: "Jason Blum", cast: ["Miles Teller", "J.K. Simmons", "Paul Reiser"], roles: { Lead: "Conservatory Jazz Prodigy", Supporting: "Rival Percussionist", Bit: "Carnegie Stagehand" } },
+    // Voice & Game Mocap
+    { title: "Grand Theft Auto VI", tierKey: "Voice & Mocap", studio: "Rockstar Games", genre: "Action", director: "Sam Houser", producer: "Aaron Garbut", cast: ["Manni L. Perez", "Dylan Rourke", "Roger Clark"], roles: { Lead: "Vice City Protagonist (Mocap)", Supporting: "Leonida Cartel Fixer (Voice)", Bit: "Vice City Radio Host" } },
+    { title: "The Last of Us Part III", tierKey: "Voice & Mocap", studio: "Naughty Dog", genre: "Thriller", director: "Neil Druckmann", producer: "Evan Wells", cast: ["Ashley Johnson", "Troy Baker", "Laura Bailey"], roles: { Lead: "Survivor Lead (Full Mocap)", Supporting: "Faction Leader (Voice)", Bit: "Radio Scout (Voice)" } },
+    { title: "Cyberpunk: Orion", tierKey: "Voice & Mocap", studio: "CD Projekt Red", genre: "Sci-Fi", director: "Gabe Amatangelo", producer: "Paweł Sasko", cast: ["Keanu Reeves", "Idris Elba", "Cherami Leigh"], roles: { Lead: "Night City Netrunner (Mocap)", Supporting: "Arasaka Executive (Voice)", Bit: "Ripperdoc (Voice)" } },
+    { title: "God of War: Ragnarok", tierKey: "Voice & Mocap", studio: "Santa Monica Studio", genre: "Fantasy", director: "Eric Williams", producer: "Cory Barlog", cast: ["Christopher Judge", "Sunny Suljic", "Danielle Bisutti"], roles: { Lead: "Mythic Deity (Full Mocap)", Supporting: "Realm Guide (Voice)", Bit: "Midgard Warrior (Voice)" } },
+    { title: "Marvel's Spider-Man 3", tierKey: "Voice & Mocap", studio: "Insomniac Games", genre: "Action", director: "Bryan Intihar", producer: "Ryan Schneider", cast: ["Yuri Lowenthal", "Nadji Jeter", "Laura Bailey"], roles: { Lead: "Green Goblin / Hero (Mocap)", Supporting: "Oscorp Scientist (Voice)", Bit: "NYPD Dispatcher (Voice)" } },
+    { title: "Spider-Man: Beyond the Spider-Verse", tierKey: "Voice & Mocap", studio: "Sony Pictures Animation", genre: "Animated", director: "Bob Persichetti", producer: "Phil Lord & Chris Miller", cast: ["Shameik Moore", "Hailee Steinfeld", "Oscar Isaac"], roles: { Lead: "Spider-Society Lead (Voice)", Supporting: "Alternate Dimension Hero (Voice)", Bit: "Multiverse Cameo (Voice)" } },
+    { title: "Toy Story 5", tierKey: "Voice & Mocap", studio: "Pixar Animation Studios", genre: "Animated", director: "Andrew Stanton", producer: "Pete Docter", cast: ["Tom Hanks", "Tim Allen", "Joan Cusack"], roles: { Lead: "New Hero Toy (Voice)", Supporting: "Smart Tablet Rival (Voice)", Bit: "Playroom Toy (Voice)" } },
+    { title: "Shrek 5", tierKey: "Voice & Mocap", studio: "DreamWorks Animation", genre: "Animated", director: "Walt Dohrn", producer: "Gina Shay", cast: ["Mike Myers", "Eddie Murphy", "Cameron Diaz"], roles: { Lead: "Far Far Away Heir (Voice)", Supporting: "Fairy Tale Villain (Voice)", Bit: "Swamp Villager (Voice)" } },
   ];
 
-  const MOVIE_TIERS_1800 = [
-    { key: "Grand Production", label: "Grand Play", color: "#b45309", budget: [4e4, 2e5], payMul: 1.5, hypeBase: 80, prestige: 90, major: true, studios: ["Globe Pavilion", "Imperial Playhouse", "Lyceum Company"] },
-    { key: "Vaudeville", label: "Vaudeville", color: "#059669", budget: [5e3, 3e4], payMul: 0.8, hypeBase: 55, prestige: 50, major: false, studios: ["Union Music Hall", "Broadway Variety", "Metropolitan Stage"] },
-  ];
-
-  const TV_TITLES = [
-    ["Crown of Ash", "Drama"],
-    ["Neon Precinct", "Thriller"],
-    ["The Last Meridian", "Sci-Fi"],
-    ["House of Velvet", "Drama"],
-    ["Midnight Cartel", "Thriller"],
-    ["Starlight Colony", "Sci-Fi"],
-    ["Paper Dynasties", "Drama"],
-    ["Dead Reckoning", "Mystery"],
-    ["High Society", "Comedy"],
-    ["Shadow Protocol", "Action"],
-    ["The Alchemist's Ward", "Fantasy"],
-    ["Cold Harbor", "Mystery"],
-    ["Silicon Sharks", "Comedy"],
-    ["Blood & Ivory", "Horror"],
-    ["Empire of Dust", "Western"],
-    ["Velvet Underground", "Musical"],
-    ["Heartbreak Clinic", "Romance"],
-    ["Zero Hour: Seoul", "Action"],
-    ["The White Lotus Club", "Drama"],
-    ["Stranger Frequencies", "Sci-Fi"],
-    ["Severed Minds", "Thriller"],
-    ["Black Swan Protocol", "Mystery"],
-  ];
-
-  const MOVIE_TITLES = [
-    ["Vanguard: Endgame", "Action"],
-    ["Chronos Protocol", "Sci-Fi"],
-    ["The Glass Conservatory", "Drama"],
-    ["Nocturne in Paris", "Romance"],
-    ["Crimson Frontier", "Western"],
-    ["Ashes of the Sovereign", "Fantasy"],
-    ["The Silent Witness", "Thriller"],
-    ["Hollow Manor", "Horror"],
-    ["Starfall: Genesis", "Sci-Fi"],
-    ["Symphony of Broken Glass", "Musical"],
-    ["Velvet Alibi", "Mystery"],
-    ["Overdrive: Tokyo Driftwood", "Action"],
-    ["The Last Portrait", "Drama"],
-    ["Suburban Chaos", "Comedy"],
-    ["Titanfall: Dawn", "Action"],
-    ["Whispers in the Orchard", "Drama"],
-    ["Neon Odyssey", "Animated"],
-    ["Cyberheart 2099", "Sci-Fi"],
-    ["Phantom of the Metro", "Horror"],
-    ["Golden Hour", "Romance"],
-    ["Kingdom of Glass", "Fantasy"],
-    ["Apex Predator", "Thriller"],
-  ];
-
-  const VOICE_TITLES = [
-    ["Cyberpunk Legends: Shadow", "Sci-Fi"],
-    ["Grand Theft Metropolis VII", "Action"],
-    ["Kingdom Hearts of Steel", "Fantasy"],
-    ["Galaxy Paws", "Animated"],
-    ["Dragonborn Chronicles", "Fantasy"],
-    ["Super Nova Squad", "Animated"],
-    ["Last of the Fallen", "Horror"],
-    ["Star Voyager VR", "Sci-Fi"],
+  const REAL_MOVIES_1800 = [
+    { title: "King Lear: Grand Revival", tierKey: "Grand Production", studio: "Lyceum Theatre Company", genre: "Drama", director: "Henry Irving", producer: "Bram Stoker", cast: ["Henry Irving", "Ellen Terry"], roles: { Lead: "King Lear / Cordelia", Supporting: "Earl of Kent", Bit: "Court Herald" } },
+    { title: "Cyrano de Bergerac", tierKey: "Grand Production", studio: "Théâtre de la Porte Saint-Martin", genre: "Romance", director: "Edmond Rostand", producer: "Constant Coquelin", cast: ["Constant Coquelin", "Sarah Bernhardt"], roles: { Lead: "Cyrano / Roxane", Supporting: "Christian de Neuvillette", Bit: "Cadet of Gascony" } },
+    { title: "The Count of Monte Cristo", tierKey: "Grand Production", studio: "Broadway Dramatic Company", genre: "Thriller", director: "James O'Neill", producer: "Charles Frohman", cast: ["James O'Neill", "Minnie Maddern Fiske"], roles: { Lead: "Edmond Dantès / Mercédès", Supporting: "Abbé Faria", Bit: "Marseille Sailor" } },
+    { title: "The Pirates of Penzance", tierKey: "Vaudeville", studio: "D'Oyly Carte Opera Company", genre: "Musical", director: "Arthur Sullivan", producer: "Richard D'Oyly Carte", cast: ["George Grossmith", "Rutland Barrington"], roles: { Lead: "Frederic / Mabel", Supporting: "Major-General Stanley", Bit: "Pirate Chorus" } },
+    { title: "P.T. Barnum's Grand Showcase", tierKey: "Vaudeville", studio: "American Museum Stage", genre: "Comedy", director: "P. T. Barnum", producer: "James Anthony Bailey", cast: ["Jenny Lind", "Lillian Russell"], roles: { Lead: "Headlining Performer", Supporting: "Master of Ceremonies", Bit: "Stage Accompanist" } },
   ];
 
   const BRAND_CATALOG_MODERN = [
-    { brand: "Maison Aurelia", category: "Luxury Fragrance", basePay: 650000, fameMin: 35, icon: "1f48e" },
-    { brand: "Chronos Geneve", category: "Swiss Watches", basePay: 1400000, fameMin: 55, icon: "231a" },
-    { brand: "Valenti Couture", category: "High Fashion", basePay: 1100000, fameMin: 48, icon: "1f451" },
-    { brand: "Veloce Motors", category: "Supercar Ambassador", basePay: 2200000, fameMin: 70, icon: "1f3ce-fe0f" },
-    { brand: "NovaTech Mobile", category: "Flagship Tech", basePay: 1750000, fameMin: 60, icon: "1f680" },
-    { brand: "SparkCola Global", category: "Global Beverage", basePay: 900000, fameMin: 30, icon: "1f37e" },
+    { brand: "Chanel", category: "Luxury Fragrance", basePay: 900000, fameMin: 35, icon: "1f48e" },
+    { brand: "Rolex", category: "Swiss Timepieces", basePay: 1800000, fameMin: 55, icon: "231a" },
+    { brand: "Dior", category: "Haute Couture", basePay: 1400000, fameMin: 48, icon: "1f451" },
+    { brand: "Ferrari", category: "Supercar Ambassador", basePay: 2600000, fameMin: 72, icon: "1f3ce-fe0f" },
+    { brand: "Apple", category: "Global Tech Campaign", basePay: 2200000, fameMin: 62, icon: "1f680" },
+    { brand: "Louis Vuitton", category: "Luxury Fashion", basePay: 1650000, fameMin: 52, icon: "1f48e" },
+    { brand: "Nike", category: "Global Sportswear", basePay: 1200000, fameMin: 40, icon: "1f31f" },
+    { brand: "Omega", category: "Luxury Watches", basePay: 1500000, fameMin: 50, icon: "231a" },
   ];
 
   const BRAND_CATALOG_1800 = [
-    { brand: "Savile & Sons", category: "Bespoke Tailoring", basePay: 4500, fameMin: 30, icon: "1f451" },
-    { brand: "Geneve Horology", category: "Pocket Watches", basePay: 7500, fameMin: 50, icon: "231a" },
-    { brand: "Grand Carriage Co.", category: "Luxury Coaches", basePay: 9500, fameMin: 65, icon: "1f48e" },
+    { brand: "Tiffany & Co.", category: "Fine Jewelry", basePay: 5500, fameMin: 30, icon: "1f48e" },
+    { brand: "Patek Philippe", category: "Pocket Watches", basePay: 8500, fameMin: 50, icon: "231a" },
+    { brand: "Louis Vuitton", category: "Bespoke Trunks", basePay: 7000, fameMin: 45, icon: "1f451" },
+    { brand: "Savile Row", category: "Bespoke Tailoring", basePay: 4500, fameMin: 25, icon: "1f451" },
   ];
 
   const SCANDAL_EVENTS = [
-    { title: "Leaked On-Set Tantrum", desc: "A crew member leaked audio of you snapping on set. Tabloids are calling you a nightmare to work with.", sev: 18 },
-    { title: "Paparazzi Nightclub Clash", desc: "Photos of you shoving a photographer outside an exclusive club went viral overnight.", sev: 15 },
-    { title: "Award Show Hot-Mic Slip", desc: "Your mic stayed live during a commercial break while you roasted a rival actor's film.", sev: 14 },
-    { title: "Box Office Feud", desc: "A famous director accused you in an interview of sabotaging reshoots.", sev: 20 },
+    { title: "Leaked On-Set Tantrum (TMZ)", desc: "TMZ leaked audio of you snapping at a crew member on set. Industry trades are calling you difficult to work with.", sev: 18 },
+    { title: "Paparazzi Clash in Beverly Hills", desc: "Photos of you shoving a photographer outside Chateau Marmont went viral overnight.", sev: 15 },
+    { title: "Golden Globes Hot-Mic Slip", desc: "Your mic stayed live during a commercial break while you roasted a rival actor's latest film.", sev: 14 },
+    { title: "Variety Creative Differences Feud", desc: "A prominent director accused you in Variety of hijacking reshoots and demanding script rewrites.", sev: 20 },
   ];
 
-  // ------------------------------------------------------------------ CSS Injection
+  // ------------------------------------------------------------------ CSS Injection (Fixes .row 76px fixed height overflow!)
   function injectStyles() {
     if (document.getElementById(STYLE_ID)) return;
     const st = document.createElement("style");
     st.id = STYLE_ID;
     st.textContent = `
+      .row.jk-act-row{height:auto !important;min-height:74px;padding-top:10px;padding-bottom:10px;align-items:center;box-sizing:border-box}
+      .row.jk-act-row .t{min-width:0;display:flex;flex-direction:column;gap:2px}
+      .row.jk-act-row .t b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+      .row.jk-act-row .t span{display:block;line-height:1.3;font-size:13.5px}
+      .row.jk-act-row .rel{margin-top:4px;line-height:1.25}
+      .row.jk-act-row img.jk-plat-ico{width:42px;height:42px;object-fit:contain;border-radius:6px;flex:none;margin-right:13px;background:transparent}
       .jk-act-tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:rgba(15,23,42,.06);border-bottom:1px solid rgba(148,163,184,.25);scrollbar-width:none}
       .jk-act-tabs::-webkit-scrollbar{display:none}
-      .jk-act-tabs button{flex:0 0 auto;padding:6px 10px;border:1.5px solid #334155;background:#fff;color:#1e293b;font:700 11px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:.03em;text-transform:uppercase;border-radius:0;cursor:pointer}
+      .jk-act-tabs button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1.5px solid #334155;background:#fff;color:#1e293b;font:700 11px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:.03em;text-transform:uppercase;border-radius:0;cursor:pointer}
+      .jk-act-tabs button img{width:16px;height:16px;object-fit:contain;margin:0;border-radius:2px}
       .jk-act-tabs button.on{background:#111827;color:#fff;border-color:#111827}
       .jk-act-badge{display:inline-block;padding:1px 5px;font:700 10px/1.3 ui-monospace,monospace;text-transform:uppercase;border:1px solid currentColor;margin-left:5px;vertical-align:middle}
-      .jk-act-odds{font:700 11px/1.2 ui-monospace,monospace;margin-top:2px}
+      .jk-act-odds{font:700 11px/1.2 ui-monospace,monospace;margin-top:3px}
       .jk-act-odds.hi{color:#15803d}
       .jk-act-odds.mid{color:#b45309}
       .jk-act-odds.lo{color:#b91c1c}
-      .jk-act-pill{display:inline-block;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.04em;margin-right:4px}
+      .jk-act-pill{display:inline-block;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.04em;margin-right:4px;vertical-align:middle}
       .jk-act-pill.warn{background:#991b1b;color:#fff}
       .jk-act-pill.ok{background:#166534;color:#fff}
     `;
@@ -15822,10 +15970,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     return { name: "Aspiring " + actorNoun(), badge: "NEWCOMER", col: "#64748b" };
   }
 
-  /**
-   * Core Freelance vs Agent Acceptance Formula
-   * Makes having a Talent Agent massively impactful, especially for Major Studios, Streaming & Lead roles.
-   */
   function computeAcceptanceChance(proj, roleTier, isPitched = false) {
     const a = actState();
     const x = extOf();
@@ -15835,7 +15979,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const looks = (state.stats && Number(state.stats.Looks)) || 50;
     const major = !!proj.major;
 
-    // Base difficulty by role tier
     let base =
       roleTier === "Lead"
         ? 0.18
@@ -15843,34 +15986,29 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           ? 0.36
           : 0.62;
 
-    // Talent & skill contribution
     let skillMod = 0.45 + (skill / 100) * 0.85 + (hasActingTalent() ? 0.14 : 0) + (looks - 50) / 350;
     let fameMod = 1 + (fame / 100) * (major ? 0.55 : 0.35);
     let repMod = 1 + (x.industryRep - 30) / 250;
 
     let raw = base * skillMod * fameMod * repMod;
 
-    // Typecasting penalty for former child stars trying Prestige/Drama Lead
     let typecastPenalty = 0;
     if (x.typecasted && roleTier === "Lead" && proj.extCategory === "Prestige/A24") {
       typecastPenalty = 0.14;
       raw -= typecastPenalty;
     }
 
-    // Scandal penalty
     let scandalPenalty = 0;
     if (x.scandal && x.scandal.severity > 0) {
       scandalPenalty = x.scandal.severity / 120;
       raw -= scandalPenalty;
     }
 
-    // THE BIG DIFFERENCE: Freelance vs Talent Agent!
     let agentBonus = 0;
     let specialtyBonus = 0;
     let label = "";
 
     if (!ag) {
-      // Freelance penalty on Major Studios / Lead roles
       if (major && roleTier === "Lead") {
         raw = Math.min(0.16, raw * 0.28);
         label = "Freelance penalty (need Agent!)";
@@ -15891,7 +16029,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       const loyalFlat = (clamp(ag.loyalty || 50) / 100) * 0.06;
       agentBonus = tierFlat + repFlat + loyalFlat;
 
-      // Specialty match
       const spec = ag.specialty || "";
       if (
         (spec === "Blockbuster" && (proj.extCategory === "Blockbuster" || proj.extCategory === "Major Studio")) ||
@@ -15931,7 +16068,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         ? pick(BIG4_AGENCIES)
         : tier === 2
           ? pick(MID_AGENCIES)
-          : `${last} Boutique Talent`;
+          : pick(BOUTIQUE_AGENCIES);
     const specialty = pick(AGENT_SPECIALTIES);
     const reqFame = tier === 3 ? 50 : tier === 2 ? 15 : 0;
     const reqSkill = tier === 3 ? 65 : tier === 2 ? 35 : 0;
@@ -15950,7 +16087,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       rep,
       loyalty: rint(55, 75),
       negotiation: clamp(rep + rint(-5, 10)),
-      clients: tier >= 2 ? pick(FAMOUS_CLIENTS) : chance(0.35) ? pick(FAMOUS_CLIENTS) : "Indie Rising Stars",
+      clients: tier >= 2 ? pick(FAMOUS_CLIENTS) : chance(0.4) ? pick(FAMOUS_CLIENTS) : "Indie Rising Stars",
       reqFame,
       reqSkill,
       hiredAt: state.age,
@@ -15976,55 +16113,73 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     return x.agentRoster.list;
   }
 
-  // ------------------------------------------------------------------ Catalog Generators (Adult TV & Movies)
+  // ------------------------------------------------------------------ Catalog Generators (Real-World TV & Movies)
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
   function buildAdultTvCatalog() {
     const x = extOf();
     if (x.tvCatalog && x.tvCatalog.age === state.age && Array.isArray(x.tvCatalog.list)) {
       return x.tvCatalog.list;
     }
     const old = isOldEraNow();
-    const plats = old ? TV_PLATFORMS_1800 : TV_PLATFORMS_MODERN;
+    const source = old ? REAL_TV_1800 : REAL_TV_SHOWS;
     const a = actState();
     const fame = getFame();
-    const used = new Set();
-    const list = [];
-    const count = old ? 6 : 10;
 
-    for (let i = 0; i < count; i++) {
-      const plat = plats[i % plats.length];
-      let pair = pick(TV_TITLES);
-      let tries = 0;
-      while (used.has(pair[0]) && tries++ < 15) pair = pick(TV_TITLES);
-      used.add(pair[0]);
-      const [title, genre] = pair;
-      const hype = clamp(plat.hypeBase + rint(-16, 18));
-      const quality = clamp(plat.prestige + rint(-18, 16));
-      const eps = old ? rint(12, 30) : plat.key === "Network TV" ? rint(18, 24) : rint(8, 12);
-      const scale = (0.75 + (a.skill || 0) / 110) * (1 + fame / 42) * plat.payMul;
-      const leadPayEp = price(Math.min(1.6e6, rint(35000, 190000) * scale));
-      const dirG = chance(0.6) ? "m" : "f";
-      list.push({
+    // Ensure balanced platform representation across tabs
+    let chosen;
+    if (old) {
+      chosen = shuffle(source);
+    } else {
+      const byGrp = {};
+      shuffle(source).forEach((item) => {
+        const meta = TV_PLATFORMS_META[item.platform] || TV_PLATFORMS_META.Netflix;
+        (byGrp[meta.grp] ||= []).push(item);
+      });
+      chosen = [];
+      Object.values(byGrp).forEach((arr) => chosen.push(...arr.slice(0, 2)));
+      chosen = chosen.slice(0, 12);
+    }
+
+    const list = chosen.map((item, i) => {
+      const meta = TV_PLATFORMS_META[item.platform] || TV_PLATFORMS_META.Netflix;
+      const hype = clamp(meta.hypeBase + rint(-12, 14));
+      const quality = clamp(meta.prestige + rint(-12, 10));
+      const scale = (0.75 + (a.skill || 0) / 110) * (1 + fame / 42) * meta.payMul;
+      const leadPayEp = price(Math.min(1.8e6, rint(45000, 220000) * scale));
+      const dn = splitName(item.director);
+      return {
         cid: `tv_${state.age}_${i}`,
         kind: "TV",
-        title,
-        genre,
-        studio: plat.label,
-        extPlatform: plat.key,
-        grp: plat.grp,
-        color: plat.color,
-        major: plat.major,
+        title: item.title,
+        genre: item.genre,
+        studio: item.platform,
+        extPlatform: item.platform,
+        grp: meta.grp,
+        color: meta.color,
+        major: meta.major,
         extCategory: "Streaming TV",
         hype,
         quality,
-        eps,
-        seasons: rint(1, 4),
+        eps: item.eps,
+        seasons: item.seasons,
         leadPay: leadPayEp,
-        budget: price(rint(3e6, 25e6) * plat.payMul),
-        director: `${randFirst(dirG)} ${randLast()}`,
-        dir: { first: randFirst(dirG), last: randLast(), g: dirG, age: rint(34, 65) },
+        budget: price(rint(4e6, 28e6) * meta.payMul),
+        director: item.director,
+        producer: item.producer || pick(REAL_PRODUCERS),
+        cast: item.cast || [],
+        roles: item.roles || null,
+        dir: { first: dn.first, last: dn.last, g: "m", age: rint(36, 62) },
         tried: false,
-      });
-    }
+      };
+    });
     x.tvCatalog = { age: state.age, list };
     return list;
   }
@@ -16035,51 +16190,54 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       return x.movieCatalog.list;
     }
     const old = isOldEraNow();
-    const tiers = old ? MOVIE_TIERS_1800 : MOVIE_TIERS_MODERN;
+    const source = old ? REAL_MOVIES_1800 : REAL_MOVIES;
     const a = actState();
     const fame = getFame();
-    const used = new Set();
-    const list = [];
-    const count = old ? 6 : 10;
 
-    for (let i = 0; i < count; i++) {
-      const tier = tiers[i % tiers.length];
-      const pool = tier.key === "Voice & Mocap" ? VOICE_TITLES : MOVIE_TITLES;
-      let pair = pick(pool);
-      let tries = 0;
-      while (used.has(pair[0]) && tries++ < 15) pair = pick(pool);
-      used.add(pair[0]);
-      const [title, genre] = pair;
-      const hype = clamp(tier.hypeBase + rint(-15, 16));
-      const quality = clamp(tier.prestige + rint(-18, 16));
-      const budget = price(rint(tier.budget[0], tier.budget[1]));
-      const scale = (0.75 + (a.skill || 0) / 100) * (1 + fame / 35) * tier.payMul;
-      const leadPay = price(Math.min(28e6, rint(250000, 2600000) * scale));
-      const dirG = chance(0.65) ? "m" : "f";
-      const df = randFirst(dirG);
-      const dl = randLast();
-      list.push({
+    let chosen;
+    if (old) {
+      chosen = shuffle(source);
+    } else {
+      const byTier = {};
+      shuffle(source).forEach((item) => (byTier[item.tierKey] ||= []).push(item));
+      chosen = [];
+      Object.values(byTier).forEach((arr) => chosen.push(...arr.slice(0, 3)));
+      chosen = chosen.slice(0, 12);
+    }
+
+    const list = chosen.map((item, i) => {
+      const meta = MOVIE_TIERS_META[item.tierKey] || MOVIE_TIERS_META["Major Studio"];
+      const hype = clamp(meta.hypeBase + rint(-12, 12));
+      const quality = clamp(meta.prestige + rint(-12, 10));
+      const budget = price(rint(meta.budget[0], meta.budget[1]));
+      const scale = (0.75 + (a.skill || 0) / 100) * (1 + fame / 35) * meta.payMul;
+      const leadPay = price(Math.min(30e6, rint(300000, 2800000) * scale));
+      const dn = splitName(item.director);
+      return {
         cid: `mv_${state.age}_${i}`,
         kind: "Movie",
-        title,
-        genre,
-        studio: pick(tier.studios),
-        extPlatform: tier.label,
-        grp: tier.key,
-        color: tier.color,
-        major: tier.major,
-        extCategory: tier.key,
+        title: item.title,
+        genre: item.genre,
+        studio: item.studio,
+        extPlatform: meta.label,
+        grp: item.tierKey,
+        color: meta.color,
+        major: meta.major,
+        extCategory: item.tierKey,
         hype,
         quality,
         budget,
         eps: 0,
         seasons: 1,
         leadPay,
-        director: `${df} ${dl}`,
-        dir: { first: df, last: dl, g: dirG, age: rint(32, 68) },
+        director: item.director,
+        producer: item.producer || pick(REAL_PRODUCERS),
+        cast: item.cast || [],
+        roles: item.roles || null,
+        dir: { first: dn.first, last: dn.last, g: "m", age: rint(34, 68) },
         tried: false,
-      });
-    }
+      };
+    });
     x.movieCatalog = { age: state.age, list };
     return list;
   }
@@ -16088,6 +16246,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const mult =
       roleTier === "Lead" ? 1 : roleTier === "Supporting" || roleTier === "Recurring" ? 0.34 : 0.08;
     return roundMoney(Math.max(price(1200), Math.round(proj.leadPay * mult)));
+  }
+
+  function roleNameFor(proj, roleTier) {
+    if (proj.roles && proj.roles[roleTier]) return proj.roles[roleTier];
+    return roleTier === "Bit" || roleTier === "Guest"
+      ? pick(["NYPD Officer", "News Anchor", "Barista", "Tech Analyst", "Security Guard", "Doctor"])
+      : `${randFirst(getGender())} ${randLast()}`;
   }
 
   // ------------------------------------------------------------------ Audition, Contract Negotiation & Signing
@@ -16103,7 +16268,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   function runAudition(proj, roleTier, isPitched, backFn) {
     const a = actState();
-    const x = extOf();
     const used = auditionsUsedThisYear();
     const maxA = maxAuditionsPerYear();
     if (!isPitched && used >= maxA) {
@@ -16118,10 +16282,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     proj.tried = true;
 
     const odds = computeAcceptanceChance(proj, roleTier, isPitched);
-    const charName =
-      roleTier === "Bit" || roleTier === "Guest"
-        ? pick(["Detective #2", "Barista", "Tech Analyst", "Bodyguard", "News Anchor", "Waiter", "Doctor"])
-        : `${randFirst(getGender())} ${randLast()}`;
+    const charName = roleNameFor(proj, roleTier);
     const basePay = rolePayFor(proj, roleTier);
 
     safeSay(`I auditioned for the ${roleTier.toLowerCase()} role of ${charName} in '${proj.title}' (${proj.studio}).`);
@@ -16139,7 +16300,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       );
     }
 
-    // Passed audition -> Contract Negotiation!
     openContractNegotiation(
       {
         ...proj,
@@ -16212,14 +16372,15 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     jCard({
       tag: isDirect ? "Direct Offer" : "Contract Offer",
-      iconSrc: isTv ? E("1f4fa") : genreIcon(offer.genre),
+      iconSrc: isTv ? platformIcon(offer.extPlatform || offer.studio) : genreIcon(offer.genre),
       title: offer.title,
       close: backFn || (() => openActingExt()),
-      lead: `${offer.studio} wants you as <b>${offer.char}</b> (${offer.roleLabel || offer.tier}) in '${offer.title}'!${isDirect ? "<br><br><b>No audition required</b> — they offered the role straight to you." : ""}`,
+      lead: `${offer.studio} wants you as <b>${offer.char}</b> (${offer.roleLabel || offer.tier}) in '${offer.title}'!${offer.cast && offer.cast.length ? `<br><br><b>Starring alongside:</b> ${offer.cast.join(", ")}` : ""}${isDirect ? "<br><br><b>No audition required</b> — they offered the role straight to you." : ""}`,
       rows: [
         ["Platform / Studio", offer.studio],
         ["Genre", offer.genre],
         ["Director", offer.director],
+        ...(offer.producer ? [["Producer", offer.producer]] : []),
         ...(isTv ? [["Episodes", `${offer.eps} eps (Season ${offer.seasons || 1})`]] : [["Budget", fmtMoney(offer.budget)]]),
         ["Base Offer", isTv ? `${fmtMoney(offer.pay)}/ep (${fmtMoney(totalUpfront)})` : fmtMoney(totalUpfront)],
         ["Agent Commission", ag ? `${commPct}% (${ag.first} ${ag.last})` : "0% (Freelance)"],
@@ -16241,32 +16402,38 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const commCut = ag ? Math.round((gross * (ag.comm || 10)) / 100) : 0;
     const net = Math.max(0, gross - commCut);
 
-    // Create co-workers compatible with acting.js
+    // Populate real-world Director, Producer, and Co-stars into state.acting.coworkers
     const coIds = [];
-    const makeCrew = (jobName, forced) => {
-      const cg = forced ? forced.g : chance(0.5) ? "f" : "m";
-      const cage = forced ? forced.age : rint(22, 60);
-      const id = `co_${Date.now()}_${rint(1000, 99999)}`;
+    const makeCrewNamed = (jobName, fullName, age) => {
+      const nm = splitName(fullName);
+      const cg = /^(Millie|Winona|Olivia|Imelda|Jenna|Catherine|Nicola|Salma|Cristin|Bella|Sarah|Emma|Jennifer|Aubrey|Zendaya|Sydney|Erin|Ella|Maria|Serinda|Britt|Hannah|Kristin|Katee|Genevieve|Sophia|Ayo|Anna|Selena|Ellen|Chandra|Quinta|Sheryl|Florence|Zoë|Zoe|Sigourney|Sadie|Hayley|Scarlett|Emily|Margot|America|Lily|Hailee|Glenn|Michelle|Stephanie|Greta|Felicity|Cho|Mikey|Ashley|Laura|Cherami|Danielle|Cameron|Joan|Shonda|Kathleen|Amy|Dede|Zinzi|Gina|Rachel|Annabel|Lisa|Sanne|Joanna|Mary|Adele|Betsy|Suzanne)/i.test(nm.first)
+        ? "f"
+        : "m";
+      const cage = age || rint(25, 58);
       return {
-        id,
-        first: forced ? forced.first : randFirst(cg),
-        last: forced ? forced.last : randLast(),
+        id: `co_${Date.now()}_${rint(1000, 99999)}`,
+        first: nm.first,
+        last: nm.last,
         g: cg,
         age: cage,
         born: (state.birthYear || 2000) + state.age - cage,
         look: randLook(cg, cage),
         job: jobName,
         film: offer.title,
-        rel: rint(30, 65),
-        fame: rint(20, 88),
+        rel: rint(35, 70),
+        fame: rint(55, 96),
       };
     };
+
     const crew = [
-      makeCrew("Director", offer.dir),
-      makeCrew("Co-star"),
-      makeCrew("Co-star"),
-      makeCrew("Producer"),
+      makeCrewNamed("Director", offer.director || "Christopher Nolan", rint(38, 66)),
+      makeCrewNamed("Producer", offer.producer || pick(REAL_PRODUCERS), rint(40, 65)),
     ];
+    const realCast = Array.isArray(offer.cast) && offer.cast.length ? offer.cast : [pick(FAMOUS_CLIENTS), pick(FAMOUS_CLIENTS)];
+    realCast.slice(0, 3).forEach((starName) => {
+      crew.push(makeCrewNamed("Co-star", starName, rint(24, 56)));
+    });
+
     crew.forEach((c) => {
       coIds.push(c.id);
       a.coworkers.unshift(c);
@@ -16288,12 +16455,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       eps: isTv ? offer.eps || 10 : 0,
       seasons: offer.seasons || 1,
       director: offer.director,
+      producer: offer.producer || pick(REAL_PRODUCERS),
+      cast: realCast,
       signedAge: state.age,
       released: false,
       paid: net,
       bonus: 0,
       co: coIds,
-      // Extended metadata
       extPlatform: offer.extPlatform || offer.studio,
       extCategory: offer.extCategory || (isTv ? "Streaming TV" : "Major Studio"),
       hype: offer.hype || offer.quality,
@@ -16309,7 +16477,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     x.industryRep = clamp(x.industryRep + (offer.major ? 3 : 1));
     if (ag) ag.loyalty = clamp((ag.loyalty || 50) + 3);
 
-    // Remove from direct/sequel offers if accepted from there
     if (offer.offerId) {
       x.directOffers = x.directOffers.filter((o) => o.offerId !== offer.offerId);
       x.sequelOffers = x.sequelOffers.filter((o) => o.offerId !== offer.offerId);
@@ -16352,7 +16519,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           : "Hire a Talent Agent early & carry loyalty into adulthood";
         sList.insertAdjacentHTML(
           "beforeend",
-          `<div class="row" data-ae="youth-ag"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>Talent Agency (Extended)</b><span>${sub}</span></div>${chevHtml()}</div>`,
+          `<div class="row jk-act-row" data-ae="youth-ag"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>Talent Agency (Extended)</b><span>${sub}</span></div>${chevHtml()}</div>`,
         );
         const rowEl = sList.querySelector('[data-ae="youth-ag"]');
         if (rowEl) {
@@ -16402,8 +16569,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     };
 
     sList.dataset.nosort = "1";
-    const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false) =>
-      `<div class="row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ae="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
+    const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false, imgClass = "") =>
+      `<div class="row jk-act-row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ae="${id}"><img src="${img}"${imgClass ? ` class="${imgClass}"` : ' style="object-fit:contain"'}><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
 
     const badges = [
       `<span class="jk-act-pill">${tier.badge}</span>`,
@@ -16455,10 +16622,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       ) +
       row(
         "tv",
-        E("1f4fa"),
+        old ? platformIcon("Royal Opera House") : platformIcon("Netflix"),
         old ? "Theatre & Opera Casting" : "Streaming & TV Casting",
-        `<span>${old ? "Royal Stage, Opera & Touring" : "Netflix, HBO/Max, Prime, Apple TV+, Network"} · ${auditionsLeft}/${maxAuditionsPerYear()} auditions left</span>`,
+        `<span>${old ? "Royal Opera House, Lyceum & Broadway" : "Netflix, HBO/Max, Prime, Apple TV+, Disney+, Hulu/FX, Network"} · ${auditionsLeft}/${maxAuditionsPerYear()} auditions left</span>`,
         chevHtml(),
+        false,
+        false,
+        "jk-plat-ico",
       ) +
       row(
         "movies",
@@ -16480,14 +16650,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         "awards",
         "acting/award3.png",
         `Awards & FYC Campaign (${a.awards.length} Won)`,
-        `<span>${x.fyc && x.fyc.age === state.age ? `FYC Campaign active (+${x.fyc.bonus}% award odds)` : "View trophies, Razzie shelf & launch Oscar/Emmy campaigns"}</span>`,
+        `<span>${x.fyc && x.fyc.age === state.age ? `FYC Campaign active (+${x.fyc.bonus}% award odds)` : "Oscar, Emmy, Golden Globe, BAFTA, SAG & Razzie shelf"}</span>`,
         chevHtml(),
       ) +
       row(
         "brands",
         E("1f48e"),
         `Brand Endorsements & PR (${x.endorsements.length})`,
-        `<span>${x.scandal ? `ACTIVE SCANDAL: ${x.scandal.title} — run PR control!` : x.endorsements.length ? `${fmtMoney(x.endorsements.reduce((s, d) => s + d.annualPay, 0))}/yr passive deals` : "Sign luxury fashion, watch & supercar sponsorships"}</span>`,
+        `<span>${x.scandal ? `ACTIVE SCANDAL: ${x.scandal.title} — run PR control!` : x.endorsements.length ? `${fmtMoney(x.endorsements.reduce((s, d) => s + d.annualPay, 0))}/yr passive deals` : "Sign Chanel, Rolex, Dior, Ferrari, Apple & Nike deals"}</span>`,
         chevHtml(),
       ) +
       row(
@@ -16619,8 +16789,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     else go();
   }
 
-  // ------------------------------------------------------------------ SCREEN 2: Talent Agency Hub (Agent Extended)
+  // ------------------------------------------------------------------ SCREEN 2: Talent Agency Hub (Fixed .jk-act-row layout!)
   function openAgencyHub() {
+    injectStyles();
     const a = actState();
     const x = extOf();
     const ag = a.agent;
@@ -16634,7 +16805,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     sList.dataset.nosort = "1";
 
     const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false) =>
-      `<div class="row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ag="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
+      `<div class="row jk-act-row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-ag="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
 
     let html = "";
     if (ag) {
@@ -16688,7 +16859,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           "browse",
           E("1f4c8"),
           "Browse Rival Agencies (Switch)",
-          "<span>Shop for a Big 4 Powerhouse or different specialty</span>",
+          "<span>Shop for CAA, WME, UTA, Gersh or a different specialty</span>",
           chevHtml(),
         ) +
         row(
@@ -16747,7 +16918,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function openAgencyRosterScreen() {
-    const a = actState();
     const roster = getAgencyRoster();
     sTitle.textContent = "AGENCY ROSTER";
     sBack.innerHTML = backIconHtml();
@@ -16760,7 +16930,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         .map((c, idx) => {
           const tierTag = c.tier === 3 ? "BIG 4" : c.tier === 2 ? "MID-TIER" : "BOUTIQUE";
           const bonusEst = c.tier === 3 ? "+55–75%" : c.tier === 2 ? "+38–52%" : "+22–35%";
-          return `<div class="row" data-ar="${idx}"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <span class="jk-act-pill">${tierTag}</span></b><span>${c.agency} · ${c.specialty} · ${c.comm}% comm · Audition Boost ${bonusEst}</span>${barHtml(`Rep ${c.rep}`, c.rep)}</div>${dotsHtml()}</div>`;
+          return `<div class="row jk-act-row" data-ar="${idx}"><img src="${E("1f4bc")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <span class="jk-act-pill">${tierTag}</span></b><span>${c.agency} · ${c.specialty} · ${c.comm}% comm · Audition Boost ${bonusEst}</span>${barHtml(`Rep ${c.rep}`, c.rep)}</div>${dotsHtml()}</div>`;
         })
         .join("");
 
@@ -16837,16 +17007,15 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   function openAgentPitchMenu() {
     const a = actState();
-    const x = extOf();
     const ag = a.agent;
     if (!ag) return openAgencyHub();
     const old = isOldEraNow();
 
     const targets = old
       ? [
-          ["Headline Royal Theatre", () => runAgentPitch("tv", "Royal Stage")],
+          ["Headline Royal Opera House", () => runAgentPitch("tv", "Royal Opera House")],
           ["Grand Production Lead", () => runAgentPitch("movie", "Grand Production")],
-          ["Quick Touring Role", () => runAgentPitch("tv", "Touring")],
+          ["Broadway Theatre Role", () => runAgentPitch("tv", "Broadway Theatre")],
         ]
       : [
           ["Netflix / HBO Streaming Lead", () => runAgentPitch("tv", "Netflix")],
@@ -16877,20 +17046,21 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!cand) cand = pool.find((p) => !p.tried) || pool[0];
     if (!cand) return openAgencyHub();
 
-    // Boost quality/hype slightly because agent hand-picked it
     const pitched = { ...cand, quality: clamp(cand.quality + 6), hype: clamp(cand.hype + 8) };
     const roleTier = ag.tier >= 2 || getFame() >= 30 ? "Lead" : "Supporting";
     const odds = computeAcceptanceChance(pitched, roleTier, true);
 
     jCard({
       tag: "Agent Pitch",
-      iconSrc: kind === "tv" ? E("1f4fa") : genreIcon(pitched.genre),
+      iconSrc: kind === "tv" ? platformIcon(pitched.extPlatform || pitched.studio) : genreIcon(pitched.genre),
       title: pitched.title,
       close: openAgencyHub,
-      lead: `${ag.first} called in favors at <b>${pitched.studio}</b> and got you a private reading for the <b>${roleTier}</b> role in '${pitched.title}'!`,
+      lead: `${ag.first} called in favors at <b>${pitched.studio}</b> and got you a private reading for the <b>${roleTier}</b> role of <b>${roleNameFor(pitched, roleTier)}</b> in '${pitched.title}'!`,
       rows: [
         ["Platform / Studio", pitched.studio],
         ["Genre", pitched.genre],
+        ["Director", pitched.director],
+        ["Producer", pitched.producer],
         ["Estimated Pay", kind === "tv" ? `${fmtMoney(rolePayFor(pitched, roleTier))}/ep` : fmtMoney(rolePayFor(pitched, roleTier))],
         ["Acceptance Odds", `${odds.pct}% (${odds.label})`],
       ],
@@ -16932,7 +17102,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         repMsg = `<br><br>${ag.first}'s industry reputation also grew to ${ag.rep}!`;
       }
     }
-    safeSay(`I took my agent ${ag.first} ${ag.last} to a private dinner (${fmtMoney(cost)}).`);
+    safeSay(`I took my agent ${ag.first} ${ag.last} to dinner in Beverly Hills (${fmtMoney(cost)}).`);
     safeRenderStats();
     safeSave();
     notice("Stronger Partnership", `${ag.first}'s loyalty jumped by +${lGain} (now ${ag.loyalty}/100). Higher loyalty increases annual Direct Offers!${repMsg}`, openAgencyHub, true);
@@ -16981,10 +17151,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       const fGain = rint(3, 7);
       addFame(fGain);
       x.industryRep = clamp(x.industryRep + 6);
-      safeSay(`My agent arranged a glossy magazine profile and PR tour (${fmtMoney(cost)}).`);
+      safeSay(`My agent arranged a Vanity Fair & Variety profile tour (${fmtMoney(cost)}).`);
       safeRenderStats();
       safeSave();
-      notice("Buzz Building!", `The press tour landed cover stories (+${fGain} Fame, +6 Industry Rep).`, openAgencyHub, true);
+      notice("Buzz Building!", `The press tour landed Vanity Fair & Variety cover stories (+${fGain} Fame, +6 Industry Rep).`, openAgencyHub, true);
     }
   }
 
@@ -17003,12 +17173,28 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     else go();
   }
 
-  // ------------------------------------------------------------------ SCREEN 3 & 4: Adult TV & Movies Casting
+  // ------------------------------------------------------------------ SCREEN 3 & 4: Adult Streaming/TV & Movies Casting
   function openAdultTvCatalog(filterGrp) {
+    injectStyles();
     const list = buildAdultTvCatalog();
     const old = isOldEraNow();
-    const groups = old ? ["All", "Theatre", "Opera", "Touring"] : ["All", "Netflix", "HBO/Max", "Prime/Apple", "Network TV"];
-    const activeGrp = groups.includes(filterGrp) ? filterGrp : "All";
+    const groups = old
+      ? [
+          { key: "All", label: "All", ico: null },
+          { key: "Theatre", label: "Lyceum", ico: platformIcon("Lyceum Theatre") },
+          { key: "Opera", label: "Royal Opera", ico: platformIcon("Royal Opera House") },
+          { key: "Broadway", label: "Broadway", ico: platformIcon("Broadway Theatre") },
+        ]
+      : [
+          { key: "All", label: "All", ico: null },
+          { key: "Netflix", label: "Netflix", ico: platformIcon("Netflix") },
+          { key: "HBO/Max", label: "HBO/Max", ico: platformIcon("HBO / Max") },
+          { key: "Prime/Apple", label: "Prime/Apple", ico: platformIcon("Prime Video") },
+          { key: "Disney+", label: "Disney+", ico: platformIcon("Disney+") },
+          { key: "Hulu/FX", label: "Hulu/FX", ico: platformIcon("Hulu") },
+          { key: "Network TV", label: "Network TV", ico: platformIcon("ABC") },
+        ];
+    const activeGrp = groups.some((g) => g.key === filterGrp) ? filterGrp : "All";
     const shown = activeGrp === "All" ? list : list.filter((p) => p.grp === activeGrp);
     const topPay = [...list].sort((a, b) => b.leadPay - a.leadPay).slice(0, 3);
 
@@ -17020,7 +17206,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const tabsHtml =
       `<div class="jk-act-tabs" data-prof="1">` +
       groups
-        .map((g) => `<button data-tvg="${g}" class="${g === activeGrp ? "on" : ""}">${g}</button>`)
+        .map(
+          (g) =>
+            `<button data-tvg="${g.key}" class="${g.key === activeGrp ? "on" : ""}">${g.ico ? `<img src="${g.ico}" alt="">` : ""}${g.label}</button>`,
+        )
         .join("") +
       `</div>`;
 
@@ -17032,8 +17221,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             const cls = oddsLead.pct >= 65 ? "hi" : oddsLead.pct >= 35 ? "mid" : "lo";
             const payRank = topPay.indexOf(p) + 1;
             const moneyTag = payRank > 0 ? "$".repeat(4 - payRank) + " · " : "";
-            return `<div class="row${p.tried ? " dis" : ""}" data-tvp="${idx}">
-              <img src="${E("1f4fa")}" style="object-fit:contain">
+            const pIco = platformIcon(p.extPlatform || p.studio);
+            return `<div class="row jk-act-row${p.tried ? " dis" : ""}" data-tvp="${idx}">
+              <img class="jk-plat-ico" src="${pIco}" alt="${p.studio}">
               <div class="t">
                 <b>${p.title} <span class="jk-act-badge" style="color:${p.color}">${p.studio}</span></b>
                 <span>${p.tried ? "Already auditioned this year" : `${moneyTag}${p.genre} · S${p.seasons} (${p.eps} eps) · Up to ${fmtMoney(p.leadPay)}/ep`}</span>
@@ -17044,7 +17234,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             </div>`;
           })
           .join("")
-      : `<div class="row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} series casting right now.</span></div></div>`;
+      : `<div class="row jk-act-row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} series casting right now.</span></div></div>`;
 
     sList.innerHTML = tabsHtml + rowsHtml;
     sList.scrollTop = 0;
@@ -17065,6 +17255,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function openAdultMovieCatalog(filterGrp) {
+    injectStyles();
     const list = buildAdultMovieCatalog();
     const old = isOldEraNow();
     const groups = old ? ["All", "Grand Production", "Vaudeville"] : ["All", "Blockbuster", "Major Studio", "Prestige/A24", "Voice & Mocap"];
@@ -17093,11 +17284,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             const payRank = topPay.indexOf(p) + 1;
             const moneyTag = payRank > 0 ? "$".repeat(4 - payRank) + " · " : "";
             const ic = p.extCategory === "Voice & Mocap" ? E("1f3a4") : genreIcon(p.genre);
-            return `<div class="row${p.tried ? " dis" : ""}" data-mvp="${idx}">
+            return `<div class="row jk-act-row${p.tried ? " dis" : ""}" data-mvp="${idx}">
               <img src="${ic}" style="object-fit:contain">
               <div class="t">
                 <b>${p.title} <span class="jk-act-badge" style="color:${p.color}">${p.extPlatform}</span></b>
-                <span>${p.tried ? "Already auditioned this year" : `${moneyTag}${p.studio} · ${p.genre} · Budget ${fmtMoney(p.budget)}`}</span>
+                <span>${p.tried ? "Already auditioned this year" : `${moneyTag}${p.studio} · ${p.genre} · Dir. ${p.director}`}</span>
                 ${barHtml("Expectations", p.hype)}
                 ${p.tried ? "" : `<div class="jk-act-odds ${cls}">Lead Odds: ${oddsLead.pct}% (${oddsLead.label})</div>`}
               </div>
@@ -17105,7 +17296,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             </div>`;
           })
           .join("")
-      : `<div class="row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} projects casting right now.</span></div></div>`;
+      : `<div class="row jk-act-row dis"><div class="t"><b>No Casting Calls</b><span>No ${activeGrp} projects casting right now.</span></div></div>`;
 
     sList.innerHTML = tabsHtml + rowsHtml;
     sList.scrollTop = 0;
@@ -17131,8 +17322,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const choices = roles.map((r) => {
       const odds = computeAcceptanceChance(proj, r);
       const pay = rolePayFor(proj, r);
+      const rName = roleNameFor(proj, r);
       return [
-        `Audition: ${r} (${isTv ? fmtMoney(pay) + "/ep" : fmtMoney(pay)} · ${odds.pct}%)`,
+        `${r}: ${rName} (${isTv ? fmtMoney(pay) + "/ep" : fmtMoney(pay)} · ${odds.pct}%)`,
         () => runAudition(proj, r, false, backFn),
       ];
     });
@@ -17140,13 +17332,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     jCard({
       tag: proj.extPlatform || proj.studio,
-      iconSrc: isTv ? E("1f4fa") : genreIcon(proj.genre),
+      iconSrc: isTv ? platformIcon(proj.extPlatform || proj.studio) : genreIcon(proj.genre),
       title: proj.title,
       close: backFn,
-      lead: `${proj.studio} is casting for the ${proj.genre.toLowerCase()} ${isTv ? "series" : "production"} <b>'${proj.title}'</b>.${!actState().agent && proj.major ? "<br><br><i>Warning: Major studio — Freelance actors face steep rejection odds without a Talent Agent.</i>" : ""}`,
+      lead: `${proj.studio} is casting for the ${proj.genre.toLowerCase()} ${isTv ? "series" : "production"} <b>'${proj.title}'</b>.${proj.cast && proj.cast.length ? `<br><br><b>Cast:</b> ${proj.cast.join(", ")}` : ""}${!actState().agent && proj.major ? "<br><br><i>Warning: Major studio — Freelance actors face steep rejection odds without a Talent Agent.</i>" : ""}`,
       rows: [
         ["Studio / Platform", proj.studio],
         ["Director", proj.director],
+        ...(proj.producer ? [["Producer", proj.producer]] : []),
         ...(isTv ? [["Season", `Season ${proj.seasons} · ${proj.eps} episodes`]] : [["Budget", fmtMoney(proj.budget)]]),
         ["Auditions Left", `${Math.max(0, maxAuditionsPerYear() - auditionsUsedThisYear())}/${maxAuditionsPerYear()}`],
       ],
@@ -17160,6 +17353,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   // ------------------------------------------------------------------ SCREEN 5: Direct Offers & Sequels
   function openOffersScreen() {
+    injectStyles();
     const x = extOf();
     const all = [
       ...x.sequelOffers.map((o) => ({ ...o, _kindTag: "SEQUEL" })),
@@ -17177,7 +17371,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       all
         .map((o, idx) => {
           const payStr = o.kind === "TV" ? `${fmtMoney(o.pay)}/ep (${o.eps} eps)` : fmtMoney(o.pay);
-          return `<div class="row" data-of="${idx}"><img src="${o.kind === "TV" ? E("1f4fa") : genreIcon(o.genre)}" style="object-fit:contain"><div class="t"><b>${o.title} <span class="jk-act-pill ok">${o._kindTag}</span></b><span>${o.studio} · ${o.roleLabel || o.tier} · ${payStr}</span>${barHtml("Script Quality", o.quality)}</div>${chevHtml()}</div>`;
+          const ic = o.kind === "TV" ? platformIcon(o.extPlatform || o.studio) : genreIcon(o.genre);
+          return `<div class="row jk-act-row" data-of="${idx}"><img class="${o.kind === "TV" ? "jk-plat-ico" : ""}" src="${ic}" style="object-fit:contain"><div class="t"><b>${o.title} <span class="jk-act-pill ok">${o._kindTag}</span></b><span>${o.studio} · ${o.roleLabel || o.tier} · ${payStr}</span>${barHtml("Script Quality", o.quality)}</div>${chevHtml()}</div>`;
         })
         .join("");
 
@@ -17192,6 +17387,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   // ------------------------------------------------------------------ SCREEN 6: Interactive Adult ON SET Hub
   function openOnSetHub() {
+    injectStyles();
     const a = actState();
     const x = extOf();
     const filming = a.films.filter((f) => !f.released && !f.left);
@@ -17209,8 +17405,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         .map((f, idx) => {
           const used = x.setDays.map[f.id] || 0;
           const perfBar = clamp(50 + 2 * (f.bonus || 0));
-          return `<div class="row" data-os="${idx}">
-            <img src="${f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre)}" style="object-fit:contain">
+          const ic = f.kind === "TV" ? platformIcon(f.extPlatform || f.studio) : genreIcon(f.genre);
+          return `<div class="row jk-act-row" data-os="${idx}">
+            <img class="${f.kind === "TV" ? "jk-plat-ico" : ""}" src="${ic}" style="object-fit:contain">
             <div class="t">
               <b>${f.title} <em>(${f.role || f.tier})</em></b>
               <span>${f.studio} · Set Days Left: <b>${Math.max(0, 4 - used)}/4</b> · Chemistry ${clamp(f.chemistry || 50)} · Press +${f.pressBoost || 0}</span>
@@ -17257,7 +17454,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             film.bonus = (film.bonus || 0) + g;
             a.skill = clamp((a.skill || 0) + rint(1, 3));
             safeSay(`I stayed late rehearsing scenes for '${film.title}'.`);
-            notice("Sharp Performance", `The director loved your preparation! (+${g} Performance bonus, Acting Skill now ${a.skill})`, () => openOnSetActions(film), true);
+            notice("Sharp Performance", `Director ${film.director || "on set"} loved your preparation! (+${g} Performance bonus, Acting Skill now ${a.skill})`, () => openOnSetActions(film), true);
           }),
       ],
       [
@@ -17272,7 +17469,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
               state.stats.Happiness = clamp((state.stats.Happiness || 80) - rint(3, 7));
             }
             safeSay(`I went full method acting for my role as ${film.char} in '${film.title}'.`);
-            notice("Chilling Dedication", `You never broke character on set. Critics are already buzzing! (+${g} Performance, Script/Film Quality ${film.quality})`, () => openOnSetActions(film), true);
+            notice("Chilling Dedication", `You never broke character on set. Critics are already buzzing! (+${g} Performance, Film Quality ${film.quality})`, () => openOnSetActions(film), true);
           }),
       ],
       [
@@ -17374,12 +17571,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     jCard({
       tag: film.kind === "TV" ? film.studio : "Movie Set",
-      iconSrc: film.kind === "TV" ? E("1f4fa") : genreIcon(film.genre),
+      iconSrc: film.kind === "TV" ? platformIcon(film.extPlatform || film.studio) : genreIcon(film.genre),
       title: film.title,
       close: openOnSetHub,
       lead: `Filming as <b>${film.char}</b> (${film.role || film.tier}) for ${film.studio}. Actions here directly improve your review scores, box office, and Oscar/Emmy odds!`,
       rows: [
         ["Director", film.director],
+        ...(film.producer ? [["Producer", film.producer]] : []),
         ["Set Days Left", `${left}/4 this year`],
         ["Upfront Paid", fmtMoney(film.paid)],
         ...(film.backendPct ? [["Backend Deal", `${film.backendPct}% Box Office Gross`]] : []),
@@ -17396,6 +17594,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   // ------------------------------------------------------------------ SCREEN 7: Awards & FYC Campaign Hub
   function openAwardsHub() {
+    injectStyles();
     const a = actState();
     const x = extOf();
     const hasFyc = x.fyc && x.fyc.age === state.age;
@@ -17406,7 +17605,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     sList.dataset.nosort = "1";
 
     let html =
-      `<div class="row" data-prof="1" data-aw="fyc"><img src="acting/award3.png" style="object-fit:contain"><div class="t"><b>${hasFyc ? `FYC Campaign Active (${x.fyc.tier})` : "Launch FYC Awards Campaign"}</b><span>${hasFyc ? `+${x.fyc.bonus}% bonus to Oscar, Emmy, Golden Globe & BAFTA odds this Age Up` : "Lobby academy voters before Age Up to sweep major awards"}</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-act-row" data-prof="1" data-aw="fyc"><img src="acting/award3.png" style="object-fit:contain"><div class="t"><b>${hasFyc ? `FYC Campaign Active (${x.fyc.tier})` : "Launch FYC Awards Campaign"}</b><span>${hasFyc ? `+${x.fyc.bonus}% bonus to Academy Award (Oscar), Emmy, Golden Globe, BAFTA & SAG odds` : "Lobby Academy, Emmy, Golden Globe & BAFTA voters before Age Up"}</span></div>${dotsHtml()}</div>` +
       '<div class="sec">Trophy Shelf (' + a.awards.length + ")</div>";
 
     if (a.awards.length) {
@@ -17415,22 +17614,22 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         .reverse()
         .map(
           (w) =>
-            `<div class="row"><img src="${w.img || "acting/award3.png"}" style="object-fit:contain"><div class="t"><b>${w.name} — ${w.cat}</b><span>'${w.film}' · Age ${w.age}</span></div></div>`,
+            `<div class="row jk-act-row"><img src="${w.img || "acting/award3.png"}" style="object-fit:contain"><div class="t"><b>${w.name} — ${w.cat}</b><span>'${w.film}' · Age ${w.age}</span></div></div>`,
         )
         .join("");
     } else {
-      html += `<div class="row dis"><div class="t"><b>No Major Awards Yet</b><span>Deliver high-performance Prestige or Lead roles and run an FYC campaign.</span></div></div>`;
+      html += `<div class="row jk-act-row dis"><div class="t"><b>No Major Awards Yet</b><span>Deliver high-performance Prestige or Lead roles and run an FYC campaign.</span></div></div>`;
     }
 
     if (x.razzies.length) {
       html +=
-        `<div class="sec">Golden Raspberry / Razzie Shelf (${x.razzies.length})</div>` +
+        `<div class="sec">Golden Raspberry Award (Razzie) Shelf (${x.razzies.length})</div>` +
         x.razzies
           .slice()
           .reverse()
           .map(
             (r) =>
-              `<div class="row"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>${r.cat}</b><span>'${r.film}' · Age ${r.age}</span></div></div>`,
+              `<div class="row jk-act-row"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>${r.cat}</b><span>'${r.film}' · Age ${r.age}</span></div></div>`,
           )
           .join("");
     }
@@ -17452,7 +17651,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           iconSrc: "acting/award3.png",
           title: "Awards Season Campaign",
           close: openAwardsHub,
-          lead: "Fund private screenings, critics dinners, and trade ads to sway Academy, Golden Globe, Emmy & BAFTA voters on your next Age Up.",
+          lead: "Fund private Academy screenings, critics dinners, and Variety/THR trade ads to sway Oscar, Emmy, Golden Globe, BAFTA & SAG voters on your next Age Up.",
           choices: [
             [`Indie Blitz (${fmtMoney(c1)} · +18% odds)`, () => buyFyc("Indie Blitz", c1, 18)],
             [`Studio Push (${fmtMoney(c2)} · +35% odds)`, () => buyFyc("Studio Push", c2, 35)],
@@ -17471,14 +17670,15 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const x = extOf();
     state.money -= cost;
     x.fyc = { age: state.age, tier, bonus, spent: cost };
-    safeSay(`I funded a ${tier} 'For Your Consideration' awards campaign (${fmtMoney(cost)}).`);
+    safeSay(`I funded a ${tier} 'For Your Consideration' Oscar/Emmy campaign (${fmtMoney(cost)}).`);
     safeRenderStats();
     safeSave();
-    notice("FYC Campaign Live!", `Critics and academy voters are watching your films closely (+${bonus}% awards boost on next release).`, openAwardsHub, true);
+    notice("FYC Campaign Live!", `Academy & Emmy voters are watching your performances closely (+${bonus}% awards boost on next release).`, openAwardsHub, true);
   }
 
   // ------------------------------------------------------------------ SCREEN 8: Brand Endorsements & PR Hub
   function openEndorsementsHub() {
+    injectStyles();
     const x = extOf();
     const ag = actState().agent;
     const fame = getFame();
@@ -17492,7 +17692,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     let html = "";
     if (x.scandal) {
-      html += `<div class="row" data-prof="1" data-br="scandal"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>ACTIVE SCANDAL: ${x.scandal.title}</b><span>Severity ${x.scandal.severity} · Tap to hire crisis PR & protect brand deals</span></div>${dotsHtml()}</div>`;
+      html += `<div class="row jk-act-row" data-prof="1" data-br="scandal"><img src="${E("26a0-fe0f")}" style="object-fit:contain"><div class="t"><b>ACTIVE SCANDAL: ${x.scandal.title}</b><span>Severity ${x.scandal.severity} · Tap to hire crisis PR & protect brand deals</span></div>${dotsHtml()}</div>`;
     }
 
     html += `<div class="sec">Active Endorsements (${x.endorsements.length}/3)</div>`;
@@ -17500,11 +17700,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       html += x.endorsements
         .map(
           (d) =>
-            `<div class="row"><img src="${E(d.icon || "1f48e")}" style="object-fit:contain"><div class="t"><b>${d.brand} · ${d.category}</b><span>${fmtMoney(d.annualPay)}/year · ${d.yearsLeft} yr(s) remaining</span></div></div>`,
+            `<div class="row jk-act-row"><img src="${E(d.icon || "1f48e")}" style="object-fit:contain"><div class="t"><b>${d.brand} · ${d.category}</b><span>${fmtMoney(d.annualPay)}/year · ${d.yearsLeft} yr(s) remaining</span></div></div>`,
         )
         .join("");
     } else {
-      html += `<div class="row dis"><div class="t"><b>No Active Endorsements</b><span>Build Fame (30+) and pitch brands below for passive annual income.</span></div></div>`;
+      html += `<div class="row jk-act-row dis"><div class="t"><b>No Active Endorsements</b><span>Build Fame (35+) and pitch brands below for passive annual income.</span></div></div>`;
     }
 
     html += `<div class="sec">Available Brand Sponsors</div>`;
@@ -17512,7 +17712,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       .map((b, idx) => {
         const owned = x.endorsements.some((d) => d.brand === b.brand);
         const payEst = price(Math.round(b.basePay * (1 + fame / 65) * (ag && ag.specialty === "Brand & Commercial" ? 1.35 : ag ? 1.15 : 0.75)));
-        return `<div class="row${owned ? " dis" : ""}" data-bc="${idx}"><img src="${E(b.icon)}" style="object-fit:contain"><div class="t"><b>${b.brand} <em>(${b.category})</em></b><span>${owned ? "Already signed" : `Est. ${fmtMoney(payEst)}/yr · Requires Fame ${b.fameMin}+`}</span></div>${owned ? "" : dotsHtml()}</div>`;
+        return `<div class="row jk-act-row${owned ? " dis" : ""}" data-bc="${idx}"><img src="${E(b.icon)}" style="object-fit:contain"><div class="t"><b>${b.brand} <em>(${b.category})</em></b><span>${owned ? "Already signed" : `Est. ${fmtMoney(payEst)}/yr · Requires Fame ${b.fameMin}+`}</span></div>${owned ? "" : dotsHtml()}</div>`;
       })
       .join("");
 
@@ -17580,14 +17780,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         safeSay(`I signed a ${yrs}-year global endorsement deal with ${b.brand} paying ${fmtMoney(annualPay)}/year.`);
         safeRenderStats();
         safeSave();
-        notice("Endorsement Signed!", `You are the new face of <b>${b.brand}</b>! First annual payout of <b>${fmtMoney(annualPay)}</b> deposited (${yrs}-year deal).`, openEndorsementsHub, true);
+        notice("Endorsement Signed!", `You are the new global ambassador for <b>${b.brand}</b>! First annual payout of <b>${fmtMoney(annualPay)}</b> deposited (${yrs}-year deal).`, openEndorsementsHub, true);
       };
     });
   }
 
   // ------------------------------------------------------------------ SCREEN 9: Director & Production Studio (Endgame)
   function openStudioHub() {
-    const a = actState();
+    injectStyles();
     const x = extOf();
     const old = isOldEraNow();
 
@@ -17599,14 +17799,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!x.studio) {
       const cost = price(old ? 50000 : 2500000);
       sList.innerHTML =
-        `<div class="row" data-prof="1" data-st="found"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>Found Your Own Production Studio</b><span>Cost: ${fmtMoney(cost)} · Direct, produce & greenlight your own films and streaming series!</span></div>${dotsHtml()}</div>` +
-        `<div class="row dis"><div class="t"><b>Why Found a Studio?</b><span>Keep 100% of box office/streaming profits, cast your own co-stars, and compete for Best Director & Best Picture!</span></div></div>`;
+        `<div class="row jk-act-row" data-prof="1" data-st="found"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>Found Your Own Production Studio</b><span>Cost: ${fmtMoney(cost)} · Direct, produce & greenlight your own films and streaming series!</span></div>${dotsHtml()}</div>` +
+        `<div class="row jk-act-row dis"><div class="t"><b>Why Found a Studio?</b><span>Keep 100% of box office/streaming profits and compete for the Academy Award for Best Director & Best Picture!</span></div></div>`;
       sList.querySelector('[data-st="found"]').onclick = () => {
         safePlay("choice");
         if ((state.money || 0) < cost) {
           return notice("Insufficient Capital", `Founding a production studio costs ${fmtMoney(cost)}.`, openStudioHub, true);
         }
-        const defaultName = `${state.last || state.first || "Apex"} ${old ? "Playhouse" : "Pictures"}`;
+        const defaultName = `${state.last || state.first || "Plan B"} ${old ? "Theatre Co." : "Entertainment"}`;
         state.money -= cost;
         x.studio = { name: defaultName, foundedAge: state.age, projects: [], totalProfit: 0, prestige: clamp(40 + getFame() / 2) };
         x.industryRep = clamp(x.industryRep + 12);
@@ -17623,16 +17823,16 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const releasedOwn = st.projects.filter((p) => p.released);
 
     let html =
-      `<div class="row" data-prof="1"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>${st.name}</b><span>Founded Age ${st.foundedAge} · ${st.projects.length} project(s) · Net Profit ${fmtMoney(st.totalProfit)}</span>${barHtml("Studio Prestige", st.prestige, "#a855f7")}</div></div>` +
+      `<div class="row jk-act-row" data-prof="1"><img src="special/producer.png" style="object-fit:contain"><div class="t"><b>${st.name}</b><span>Founded Age ${st.foundedAge} · ${st.projects.length} project(s) · Net Profit ${fmtMoney(st.totalProfit)}</span>${barHtml("Studio Prestige", st.prestige, "#a855f7")}</div></div>` +
       `<div class="sec">Greenlight New Project</div>` +
-      `<div class="row${activeOwn.length >= 2 ? " dis" : ""}" data-st="new"><img src="${E("1f3ac")}" style="object-fit:contain"><div class="t"><b>Produce & Direct Original Project</b><span>${activeOwn.length >= 2 ? "Max 2 studio projects in production at once" : "Choose Movie or Series, Genre, Budget Tier & whether to Star in it"}</span></div>${activeOwn.length >= 2 ? "" : chevHtml()}</div>`;
+      `<div class="row jk-act-row${activeOwn.length >= 2 ? " dis" : ""}" data-st="new"><img src="${E("1f3ac")}" style="object-fit:contain"><div class="t"><b>Produce & Direct Original Project</b><span>${activeOwn.length >= 2 ? "Max 2 studio projects in production at once" : "Choose Movie or Series, Budget Tier & whether to Star in it"}</span></div>${activeOwn.length >= 2 ? "" : chevHtml()}</div>`;
 
     if (activeOwn.length) {
       html += `<div class="sec">In Production (${activeOwn.length})</div>`;
       html += activeOwn
         .map(
           (p) =>
-            `<div class="row"><img src="${p.kind === "TV" ? E("1f4fa") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title} (${p.kind})</b><span>${p.genre} · Budget ${fmtMoney(p.budget)} · ${p.starring ? "You Direct & Star" : "You Direct & Produce"} · Premieres next Age Up</span></div></div>`,
+            `<div class="row jk-act-row"><img class="${p.kind === "TV" ? "jk-plat-ico" : ""}" src="${p.kind === "TV" ? platformIcon(p.platform || "Netflix") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title} (${p.kind})</b><span>${p.genre} · Budget ${fmtMoney(p.budget)} · ${p.starring ? "You Direct & Star" : "You Direct & Produce"} · Premieres next Age Up</span></div></div>`,
         )
         .join("");
     }
@@ -17645,7 +17845,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         .slice(0, 15)
         .map(
           (p) =>
-            `<div class="row"><img src="${p.kind === "TV" ? E("1f4fa") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title}</b><span>Gross ${fmtMoney(p.gross)} · Profit ${p.profit >= 0 ? "+" : ""}${fmtMoney(p.profit)} · Critics ${p.critic}/100</span></div></div>`,
+            `<div class="row jk-act-row"><img class="${p.kind === "TV" ? "jk-plat-ico" : ""}" src="${p.kind === "TV" ? platformIcon(p.platform || "Netflix") : genreIcon(p.genre)}" style="object-fit:contain"><div class="t"><b>${p.title}</b><span>Gross ${fmtMoney(p.gross)} · Profit ${p.profit >= 0 ? "+" : ""}${fmtMoney(p.profit)} · Critics ${p.critic}/100</span></div></div>`,
         )
         .join("");
     }
@@ -17675,7 +17875,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         close: openStudioHub,
         lead: "Choose your production budget tier. Higher budgets carry bigger box office upside — and bigger risk!",
         choices: [
-          [`Indie / Prestige (${fmtMoney(bIndie)})`, () => pickStarRole(kind, "Indie", bIndie)],
+          [`Indie / A24 Scale (${fmtMoney(bIndie)})`, () => pickStarRole(kind, "Indie", bIndie)],
           [`Mid-Budget Studio (${fmtMoney(bMid)})`, () => pickStarRole(kind, "Mid-Budget", bMid)],
           [`Tentpole Blockbuster (${fmtMoney(bBlock)})`, () => pickStarRole(kind, "Blockbuster", bBlock)],
           ["Cancel", openStudioHub],
@@ -17715,18 +17915,30 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     });
   }
 
+  const OWN_STUDIO_TITLES = [
+    ["The Architect of Silence", "Drama"],
+    ["Midnight in Kyoto", "Thriller"],
+    ["Solaris Falling", "Sci-Fi"],
+    ["The Venetian Conspiracy", "Mystery"],
+    ["Empire of Glass", "Drama"],
+    ["Neon Requiem", "Action"],
+    ["Winter in Vienna", "Romance"],
+    ["The Last Symphony", "Musical"],
+  ];
+
   function commitStudioProject(kind, tierLbl, budget, starring) {
-    const a = actState();
     const x = extOf();
-    const pair = pick(kind === "TV" ? TV_TITLES : MOVIE_TITLES);
-    const title = `${pair[0]}: Original`;
+    const pair = pick(OWN_STUDIO_TITLES);
+    const title = pair[0];
     const genre = pair[1];
+    const plat = kind === "TV" ? (isOldEraNow() ? "Royal Opera House" : pick(["Netflix", "HBO / Max", "Apple TV+", "Prime Video"])) : x.studio.name;
     state.money -= budget;
     x.studio.projects.push({
       id: `stp_${Date.now()}_${rint(100, 999)}`,
       title,
       kind,
       genre,
+      platform: plat,
       tierLbl,
       budget,
       starring,
@@ -17742,8 +17954,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     notice("Greenlit!", `<b>'${title}'</b> (${genre}) is now in production under <b>${x.studio.name}</b>! It will premiere on your next Age Up.`, openStudioHub, true);
   }
 
-  // ------------------------------------------------------------------ Filmography & Co-workers (clean native-style views)
+  // ------------------------------------------------------------------ Filmography & Co-workers
   function openFilmographyScreen() {
+    injectStyles();
     const a = actState();
     sTitle.textContent = "FILMOGRAPHY";
     sBack.innerHTML = backIconHtml();
@@ -17761,7 +17974,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             : f.kind === "TV"
               ? `S${f.seasons || 1} · Ratings ${f.boxS || 0}/100 · Critics ${f.critic || 0}/100`
               : `Box Office ${fmtMoney(f.boxOffice || 0)} · Critics ${f.critic || 0}/100`;
-          return `<div class="row" data-fm="${i}"><img src="${f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre)}" style="object-fit:contain"><div class="t"><b>${f.title} <em>(${f.role || f.tier})</em></b><span>${f.studio} · ${st}${f.award ? ` · 🏆 ${f.award}` : ""}</span></div>${chevHtml()}</div>`;
+          const ic = f.kind === "TV" ? platformIcon(f.extPlatform || f.studio) : genreIcon(f.genre);
+          return `<div class="row jk-act-row" data-fm="${i}"><img class="${f.kind === "TV" ? "jk-plat-ico" : ""}" src="${ic}" style="object-fit:contain"><div class="t"><b>${f.title} <em>(${f.role || f.tier})</em></b><span>${f.studio} · ${st}${f.award ? ` · 🏆 ${f.award}` : ""}</span></div>${chevHtml()}</div>`;
         })
         .join("");
 
@@ -17771,14 +17985,15 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         safePlay("choice");
         const f = rev[Number(el.dataset.fm)];
         jCard({
-          tag: f.kind === "TV" ? "Television" : "Movie",
-          iconSrc: f.kind === "TV" ? E("1f4fa") : genreIcon(f.genre),
+          tag: f.kind === "TV" ? f.studio : "Movie",
+          iconSrc: f.kind === "TV" ? platformIcon(f.extPlatform || f.studio) : genreIcon(f.genre),
           title: f.title,
           close: openFilmographyScreen,
           lead: `You played <b>${f.char}</b> (${f.role || f.tier}) in '${f.title}'.`,
           rows: [
             ["Studio / Platform", f.studio],
             ["Director", f.director || "Unknown"],
+            ...(f.producer ? [["Producer", f.producer]] : []),
             ...(f.kind === "Movie" && f.released ? [["Box Office", fmtMoney(f.boxOffice || 0)]] : []),
             ["Your Total Earnings", fmtMoney(f.paid || 0)],
             ...(f.backendEarned ? [["Backend Royalties", fmtMoney(f.backendEarned)]] : []),
@@ -17798,6 +18013,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function openCoworkersScreen() {
+    injectStyles();
     const a = actState();
     sTitle.textContent = "CO-WORKERS";
     sBack.innerHTML = backIconHtml();
@@ -17809,7 +18025,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       a.coworkers
         .map(
           (c, idx) =>
-            `<div class="row" data-cw="${idx}"><img src="${E("1f465")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <em>(${c.job})</em></b><span>'${c.film}'</span>${barHtml("Relationship", c.rel || 50)}</div>${dotsHtml()}</div>`,
+            `<div class="row jk-act-row" data-cw="${idx}"><img src="${E("1f465")}" style="object-fit:contain"><div class="t"><b>${c.first} ${c.last} <em>(${c.job})</em></b><span>'${c.film}'</span>${barHtml("Relationship", c.rel || 50)}</div>${dotsHtml()}</div>`,
         )
         .join("");
 
@@ -17823,7 +18039,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           iconSrc: E("1f465"),
           title: `${c.first} ${c.last}`,
           close: openCoworkersScreen,
-          lead: `You worked with ${c.first} on '${c.film}'.`,
+          lead: `You worked with ${c.first} ${c.last} on '${c.film}'.`,
           bars: [["Relationship", c.rel || 50]],
           choices: [
             [
@@ -17851,7 +18067,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (x.lastProcessedAge === state.age) return;
     x.lastProcessedAge = state.age;
 
-    // 1. Child Star -> Adult Transition at Age 18
     if (state.age === 18 && x.wasChildStar && !x.typecasted && !x.typecastBreakAge) {
       x.typecasted = true;
       safeSay("Turning 18 as a former child star brought intense typecasting scrutiny in Hollywood.");
@@ -17867,14 +18082,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }
     }
 
-    // 2. Process freshly released films (just released by acting.js K() at state.age)
     const justReleased = (a.films || []).filter((f) => f.released && f.releasedAge === state.age && !f.extSettled);
     const fycBonus = x.fyc && x.fyc.age === state.age - 1 ? x.fyc.bonus : x.fyc && x.fyc.age === state.age ? x.fyc.bonus : 0;
 
     justReleased.forEach((f) => {
       f.extSettled = true;
 
-      // Apply Press Tour & Chemistry boosts to Box Office / Ratings
       if ((f.pressBoost || 0) > 0 || (f.chemistry || 50) > 60) {
         const extraScore = Math.round((f.pressBoost || 0) * 0.45 + Math.max(0, (f.chemistry || 50) - 50) * 0.2);
         f.boxS = clamp((f.boxS || 50) + extraScore);
@@ -17888,7 +18101,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         x.totalBoxOffice += f.boxOffice;
       }
 
-      // Break typecasting if Prestige/Drama adult movie scores >= 68 critic
       if (x.typecasted && state.age >= 18 && f.kind === "Movie" && (f.extCategory === "Prestige/A24" || f.genre === "Drama") && (f.critic || 0) >= 68) {
         x.typecasted = false;
         x.typecastBreakAge = state.age;
@@ -17902,7 +18114,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
       }
 
-      // Backend Box Office Points payout
       if (f.backendPct > 0 && f.kind === "Movie" && f.boxOffice > 0) {
         const cut = roundMoney(Math.round((f.boxOffice * f.backendPct) / 100));
         const agCut = a.agent ? Math.round((cut * (a.agent.comm || 10)) / 100) : 0;
@@ -17921,10 +18132,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
       }
 
-      // Sequel Offer if smash hit movie!
       if (f.kind === "Movie" && !f.isSequelOf && (f.boxS >= 72 || f.critic >= 80) && chance(0.62)) {
         const seqPay = roundMoney(Math.round((f.pay || price(500000)) * (1.45 + Math.random() * 0.7)));
-        const seqTitle = `${f.title} II`;
+        const seqTitle = `${f.title}: Part II`;
         x.sequelOffers.unshift({
           offerId: `seq_${Date.now()}_${rint(100, 999)}`,
           kind: "Movie",
@@ -17938,6 +18148,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           roleLabel: "Lead",
           char: f.char,
           director: f.director,
+          producer: f.producer || pick(REAL_PRODUCERS),
+          cast: f.cast || [],
           budget: roundMoney(Math.round((f.budget || price(50e6)) * 1.35)),
           pay: seqPay,
           quality: clamp((f.quality || 70) + rint(-8, 10)),
@@ -17950,27 +18162,29 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         safeSay(`${f.studio} offered me a massive sequel deal for '${seqTitle}'!`);
       }
 
-      // Extended Awards (Golden Globe / BAFTA / FYC Oscar-Emmy boost) & Razzie!
+      // Real-world Awards (Academy Award / Oscar, Primetime Emmy, Golden Globe, BAFTA, SAG Award) & Razzie
       if (f.tier !== "Bit" && (f.critic >= 72 || fycBonus > 0)) {
         const awardProb = Math.min(0.85, (f.critic - 62) / 90 + (f.perf - 60) / 110 + fycBonus / 100);
         if (chance(awardProb)) {
           const isTv = f.kind === "TV";
           const pickAw = isTv
             ? pick([
-                { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} in a Series` },
-                { k: "crystal", name: "Crystal Star Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()}` },
+                { k: "emmy", name: "Primetime Emmy Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()} in a Series` },
+                { k: "globe", name: "Golden Globe Award", img: "acting/award2.png", cat: `Best ${actorNoun()} — Television Series` },
+                { k: "sag", name: "Screen Actors Guild (SAG) Award", img: "acting/award1.png", cat: `Outstanding Performance in a Series` },
               ])
             : pick([
-                { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} — Motion Picture` },
-                { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best Leading ${actorNoun()}` },
-                { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: `Best ${actorNoun()}` },
+                { k: "oscar", name: "Academy Award (Oscar)", img: "acting/award3.png", cat: `Best ${actorNoun()}` },
+                { k: "globe", name: "Golden Globe Award", img: "acting/award2.png", cat: `Best ${actorNoun()} — Motion Picture` },
+                { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best ${actorNoun()} in a Leading Role` },
+                { k: "sag", name: "Screen Actors Guild (SAG) Award", img: "acting/award1.png", cat: `Outstanding Performance by a Lead ${actorNoun()}` },
               ]);
           const dup = a.awards.some((aw) => aw.film === f.title && aw.name === pickAw.name);
           if (!dup) {
             const rec = { ...pickAw, film: f.title, age: state.age, char: f.char, kind: f.kind };
             a.awards.push(rec);
             if (!f.award) f.award = `${rec.cat} (${rec.name})`;
-            addFame(pickAw.k === "statue" ? 12 : 7);
+            addFame(pickAw.k === "oscar" ? 12 : 7);
             x.industryRep = clamp(x.industryRep + 8);
             safeSay(`I won the ${rec.name} for ${rec.cat} for '${f.title}'!`);
             if (typeof queuePopup === "function") {
@@ -17982,14 +18196,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           }
         }
       } else if (f.kind === "Movie" && f.major && (f.critic || 50) <= 28 && (f.boxS || 50) <= 30 && chance(0.65)) {
-        const raz = { cat: `Worst ${actorNoun()} (Razzie)`, film: f.title, age: state.age };
+        const raz = { cat: `Worst ${actorNoun()} (Golden Raspberry Award)`, film: f.title, age: state.age };
         x.razzies.push(raz);
         x.industryRep = clamp(x.industryRep - 5);
-        safeSay(`I was awarded a Golden Raspberry (Razzie) for Worst ${actorNoun()} in '${f.title}'.`);
+        safeSay(`I received a Golden Raspberry Award (Razzie) for Worst ${actorNoun()} in '${f.title}'.`);
       }
     });
 
-    // 3. Process Own Production Studio Releases
     if (x.studio && Array.isArray(x.studio.projects)) {
       x.studio.projects
         .filter((p) => !p.released && p.signedAge < state.age)
@@ -18009,9 +18222,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           addFame(profit > 0 ? 6 : 2);
           safeSay(`My studio ${x.studio.name} released '${p.title}' — grossed ${fmtMoney(gross)} (${profit >= 0 ? "+" : ""}${fmtMoney(profit)} net profit, Critics ${critic}/100).`);
           if (critic >= 82 && chance(0.55)) {
-            const dirAw = { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: "Best Director & Producer", film: p.title, age: state.age, kind: p.kind };
+            const dirAw = { k: "oscar", name: "Academy Award (Oscar)", img: "acting/award3.png", cat: "Best Director & Best Picture", film: p.title, age: state.age, kind: p.kind };
             a.awards.push(dirAw);
-            safeSay(`I won the Golden Statuette for Best Director & Producer for '${p.title}'!`);
+            safeSay(`I won the Academy Award (Oscar) for Best Director & Best Picture for '${p.title}'!`);
           }
           if (typeof queuePopup === "function") {
             queuePopup(() =>
@@ -18026,7 +18239,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         });
     }
 
-    // 4. Annual Brand Endorsements Payout
     if (x.endorsements.length) {
       let totalBrand = 0;
       const kept = [];
@@ -18046,7 +18258,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }
     }
 
-    // 5. Annual Direct Offers from Talent Agent (Rewards Loyalty & High-Tier Agents!)
     if (state.age >= 18 && a.agent && x.directOfferAge !== state.age) {
       x.directOfferAge = state.age;
       const ag = a.agent;
@@ -18062,7 +18273,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             offerId: `dir_${Date.now()}_${rint(100, 999)}`,
             tier: "Lead",
             roleLabel: "Lead",
-            char: `${randFirst(getGender())} ${randLast()}`,
+            char: roleNameFor(pickP, "Lead"),
             pay: directPay,
           });
           safeSay(`My agent ${ag.first} ${ag.last} secured a Direct Offer for '${pickP.title}' (no audition needed!).`);
@@ -18070,7 +18281,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }
     }
 
-    // 6. Occasional Hollywood Tabloid Scandal (for Famous Adult Actors)
     if (state.age >= 18 && getFame() >= 45 && !x.scandal && chance(0.14)) {
       const sc = pick(SCANDAL_EVENTS);
       x.scandal = { title: sc.title, severity: sc.sev, age: state.age };
@@ -18083,7 +18293,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }
     }
 
-    // Clear expired FYC
     if (x.fyc && x.fyc.age < state.age) x.fyc = null;
 
     safeRenderStats();
@@ -18098,14 +18307,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let origOpenJob = null;
   let ageBtnEl = null;
   let ageHandler = null;
-
-  function bootInstall(attempt = 0) {
-    if (!active) return;
-    installHooks();
-    if ((!origActingOpen || !origOpenSpecial || !ageBtnEl) && attempt < 25) {
-      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
-    }
-  }
 
   function installHooks() {
     injectStyles();
@@ -18159,6 +18360,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     }
   }
 
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origActingOpen || !origOpenSpecial || !ageBtnEl) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
   function removeHooks() {
     if (origActingOpen && window.ACTING) {
       window.ACTING.open = origActingOpen;
@@ -18191,7 +18400,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     cand.loyalty = 100;
     cand.negotiation = 100;
     cand.comm = 5;
-    cand.agency = "Apex Creative (CAA)";
+    cand.agency = "CAA (Creative Artists Agency)";
     a.agent = cand;
     syncActingJob();
     safeSave();
@@ -18204,13 +18413,15 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const pool = buildAdultMovieCatalog();
     const base = pool[0] || {
       kind: "Movie",
-      title: "Apex Horizon",
+      title: "Dune: Messiah",
       genre: "Sci-Fi",
-      studio: "Titan Studios",
+      studio: "Warner Bros. Pictures",
       extPlatform: "Blockbuster",
       extCategory: "Blockbuster",
       major: true,
-      director: "Christopher Nolan-esque",
+      director: "Denis Villeneuve",
+      producer: "Mary Parent",
+      cast: ["Timothée Chalamet", "Zendaya", "Florence Pugh"],
       budget: price(220e6),
       leadPay: price(18e6),
       quality: 94,
@@ -18221,10 +18432,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const offer = {
       ...base,
       offerId: `man_${Date.now()}_${rint(100, 999)}`,
-      title: isSequel ? `${base.title} II` : base.title,
+      title: isSequel ? `${base.title}: Part II` : base.title,
       tier: "Lead",
       roleLabel: "Lead",
-      char: `${randFirst(getGender())} ${randLast()}`,
+      char: roleNameFor(base, "Lead"),
       pay: roundMoney(Math.max(base.leadPay, price(12e6))),
       quality: clamp(Math.max(base.quality, 88)),
       hype: clamp(Math.max(base.hype, 90)),
@@ -18241,11 +18452,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const x = extOf();
     if (!a || !x) return 0;
     const list = [
-      { k: "statue", name: "Golden Statuette", img: "acting/award3.png", cat: `Best ${actorNoun()}`, film: "Masterpiece", kind: "Movie" },
-      { k: "crystal", name: "Crystal Star Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()}`, film: "Crown of Ash", kind: "TV" },
-      { k: "globe", name: "Golden Globe", img: "acting/award2.png", cat: `Best ${actorNoun()} — Drama`, film: "Masterpiece", kind: "Movie" },
-      { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best Leading ${actorNoun()}`, film: "Masterpiece", kind: "Movie" },
-      { k: "laurel", name: "Lifetime Laurel", img: "acting/award5.png", cat: "Lifetime Achievement", film: "Career", kind: "Movie" },
+      { k: "oscar", name: "Academy Award (Oscar)", img: "acting/award3.png", cat: `Best ${actorNoun()}`, film: "Oppenheimer", kind: "Movie" },
+      { k: "emmy", name: "Primetime Emmy Award", img: "acting/award4.png", cat: `Outstanding Lead ${actorNoun()} in a Series`, film: "The Last of Us", kind: "TV" },
+      { k: "globe", name: "Golden Globe Award", img: "acting/award2.png", cat: `Best ${actorNoun()} — Drama`, film: "Oppenheimer", kind: "Movie" },
+      { k: "bafta", name: "BAFTA Film Award", img: "acting/award1.png", cat: `Best ${actorNoun()} in a Leading Role`, film: "Oppenheimer", kind: "Movie" },
+      { k: "sag", name: "Screen Actors Guild (SAG) Award", img: "acting/award1.png", cat: `Outstanding Performance by a Lead ${actorNoun()}`, film: "Oppenheimer", kind: "Movie" },
+      { k: "afi", name: "AFI Life Achievement Award", img: "acting/award5.png", cat: "Lifetime Achievement", film: "Career", kind: "Movie" },
     ];
     let added = 0;
     list.forEach((aw) => {
@@ -18288,6 +18500,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     open: openActingExt,
     state: actState,
     extOf,
+    platformIcon,
     computeAcceptanceChance,
     openAgencyHub,
     openAdultTvCatalog,
@@ -18313,7 +18526,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.2.0 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
+// SOURCE: mod-menu-unified.js (v3.2.1 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -18325,7 +18538,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.2.0";
+  const VERSION = "3.2.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -22349,7 +22562,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             "HOLLYWOOD AWARDS SWEEP",
             () => {
               const n = ae.grantHollywoodAwardsSweep();
-              toast(n ? `GRANTED ${n} MAJOR AWARDS` : "ALL 5 MAJOR AWARDS ALREADY HELD");
+              toast(n ? `GRANTED ${n} MAJOR AWARDS` : "ALL 6 MAJOR AWARDS ALREADY HELD");
               render();
             },
             "primary",
@@ -23937,5 +24150,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.0, and Zero-Radius Mod Menu v3.2 UI/UX (Sports Football/NBA, Business Empire, Casino Always Win, Acting).
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, and Zero-Radius Mod Menu v3.2 UI/UX (Sports Football/NBA, Business Empire, Casino Always Win, Acting).
  * ============================================================================ */
