@@ -12351,7 +12351,7 @@ collector.register({on,off});
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);}
 
 
-// SOURCE: relationship-ext.js (v2.1.0 — JuanKebab Modpack Edition)
+// SOURCE: relationship-ext.js (v2.1.1 — JuanKebab Modpack Edition)
 currentModule='relationship-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -12377,8 +12377,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   if (window.FL_REL_EXT) return;
 
-  const VERSION = "2.1.0";
+  const VERSION = "2.1.1";
   let relExtActive = true;
+  let currentOpenLover = null;
+  let listClickGuard = null;
   const LOVE_LANGUAGES = [
     { id: "time", name: "Quality Time", hint: "Loves dates, getaways, and undivided attention" },
     { id: "words", name: "Words of Affirmation", hint: "Loves deep talks, vows, and heartfelt appreciation" },
@@ -13023,8 +13025,22 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const bcLabel = x.bcMethod === "iud" ? "IUD" : "Birth Control";
     const alreadyExpecting = Array.isArray(s.babies) && s.babies.length > 0;
 
-    if (sameSex || sterile) {
-      return resolveIntimacy(L, mood, { method: sterile ? "sterile" : "none", trying: false, unprotected: false });
+    if (sameSex) {
+      return resolveIntimacy(L, mood, { method: "none", trying: false, unprotected: false });
+    }
+    if (sterile) {
+      return jCard({
+        tag: pTitle(L),
+        person: personObj(L, "happy"),
+        iconSrc: "emoji/2764-fe0f.png",
+        title: "Protection & Intent",
+        close: true,
+        lead: `Note: ${s.sterilized ? "You are" : `${L.first} is`} currently sterilized (0% conception chance — you can reverse this in <b>Family Planning &amp; Fertility</b>).`,
+        choices: [
+          ["Share a loving night together", () => resolveIntimacy(L, mood, { method: "sterile", trying: false, unprotected: false })],
+          ["Open Family Planning & Fertility", () => familyPlanningCard(L)],
+        ],
+      });
     }
 
     const old = isOld();
@@ -13041,7 +13057,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           ? `<b>Birth control:</b> ACTIVE (${bcLabel}) — ~${unprotOddsPct}% chance unless paused.`
           : `<b>Conception chance:</b> ~${unprotOddsPct}% unprotected · <b>~${tryOddsPct}%</b> actively trying${x.ovulationBoostAge === s.age ? " (Boosted!)" : ""}.`,
       );
-      if (fAge > 45) statusLines.push("<i>Note: Natural conception is past age 45.</i>");
+      if (fAge > 45) statusLines.push("<i>Note: Natural conception is past age 45 (~0%). Visit <b>Family Planning &amp; Fertility</b> for IVF!</i>");
       else if (tryOddsPct < 35 && x.ovulationBoostAge !== s.age) {
         statusLines.push(`<i>Tip: Visit Family Planning for ${old ? "a Fertility Tonic" : "Ovulation Tracking & Fertility Boost"}.</i>`);
       }
@@ -13837,13 +13853,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   // ------------------------------------------------------------------ 5. ANNIVERSARY & RENEW VOWS
-  function anniversaryCard(L) {
+  function anniversaryCard(L, fromQueue = false) {
     const s = st();
     const x = extOf(L);
     const yrs = yearsMarried(L);
     const milestone = ANNIVERSARY_MILESTONES[yrs] || (yrs > 0 ? `${yrs}-Year Anniversary` : "Newlywed Celebration");
     if (x.annivCelebratedAge === s.age) {
-      return notice("Anniversary", `You already celebrated your ${milestone} with ${L.first} this year.`, returnToLover(L), true);
+      return notice("Anniversary", `You already celebrated your ${milestone} with ${L.first} this year.`, fromQueue ? null : returnToLover(L), true);
     }
     const cSimple = price(250);
     const cVows = price(3200);
@@ -13859,25 +13875,25 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       choices: [
         [
           `Intimate dinner & handwritten letter (${money(cSimple)})`,
-          () => finishAnniversary(L, milestone, cSimple, 8, 8, 8, "intimate dinner and handwritten letters"),
+          () => finishAnniversary(L, milestone, cSimple, 8, 8, 8, "intimate dinner and handwritten letters", fromQueue),
         ],
         [
           `Renew your wedding vows (${money(cVows)})`,
-          () => finishAnniversary(L, milestone, cVows, 15, 16, 15, "renewed our wedding vows with loved ones"),
+          () => finishAnniversary(L, milestone, cVows, 15, 16, 15, "renewed our wedding vows with loved ones", fromQueue),
         ],
         [
           `Luxury second honeymoon (${money(cLuxury)})`,
-          () => finishAnniversary(L, milestone, cLuxury, 20, 22, 12, "took a luxury second honeymoon"),
+          () => finishAnniversary(L, milestone, cLuxury, 20, 22, 12, "took a luxury second honeymoon", fromQueue),
         ],
       ],
     });
   }
 
-  function finishAnniversary(L, milestone, cost, dRel, dPas, dTr, desc) {
+  function finishAnniversary(L, milestone, cost, dRel, dPas, dTr, desc, fromQueue = false) {
     const s = st();
     const x = extOf(L);
     if ((Number(s.money) || 0) < cost) {
-      return notice("Not enough cash", `You need ${money(cost)} for this celebration.`, () => anniversaryCard(L), true);
+      return notice("Not enough cash", `You need ${money(cost)} for this celebration.`, () => anniversaryCard(L, fromQueue), true);
     }
     s.money -= cost;
     renderAll();
@@ -13891,7 +13907,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     sayIt(`To celebrate our ${milestone}, ${L.first} and I ${desc}.`);
     addMemory(L, "1f48d", milestone, `Celebrated by: ${desc}.`);
     saveGame();
-    notice("Happy Anniversary!", `${L.first} was deeply touched by your ${milestone} celebration.`, returnToLover(L), true);
+    notice("Happy Anniversary!", `${L.first} was deeply touched by your ${milestone} celebration.`, fromQueue ? null : returnToLover(L), true);
   }
 
   // ------------------------------------------------------------------ 6. CAREER, JOINT SIDE HUSTLE & HOUSEHOLD FINANCES
@@ -15026,7 +15042,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (L.married && ANNIVERSARY_MILESTONES[yrs] && x.annivCelebratedAge !== s.age) {
       return queueIt(() => {
         if (!st() || st().dead || L.dead) return;
-        anniversaryCard(L);
+        anniversaryCard(L, true);
       });
     }
 
@@ -15135,17 +15151,31 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const old = isOld();
 
     // Override native or third-party-replaced Make Love row so it always launches our Extended Intimacy flow
-    let nativeML = listEl.querySelector('[data-mg="makelove"]');
-    if (!nativeML) {
-      nativeML = [...listEl.querySelectorAll(".row")].find((el) => {
-        const lbl = (el.querySelector(".t b")?.textContent || "").trim().toLowerCase().replace(/[^a-z]/g, "");
-        return lbl === "makelove";
-      });
+    currentOpenLover = L;
+    const mlRows = [...listEl.querySelectorAll(".row")].filter((el) => {
+      if (el.dataset.mg === "makelove" || el.dataset.partnerLove44) return true;
+      const lbl = (el.querySelector(".t b")?.textContent || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+      return lbl === "makelove";
+    });
+    let nativeML = mlRows[0] || null;
+    if (mlRows.length > 1) {
+      mlRows.slice(1).forEach((dup) => dup.remove());
+    }
+    if (!nativeML && isAdult) {
+      const actSec = [...listEl.querySelectorAll(".sec")].find((sec) => !sec.dataset.rext);
+      const mkHtml = `<div class="row sm" data-mg="makelove"><img src="emoji/2764-fe0f.png"><div class="t"><b>Make Love</b><span>${abroad ? `Lives in ${esc(abroadCountryName(L))} — tap for LDR options` : `Mood, chemistry & family planning (${x.chemistry}% chem)`}</span></div>${dotsHtml()}</div>`;
+      if (actSec) actSec.insertAdjacentHTML("afterend", mkHtml);
+      else listEl.insertAdjacentHTML("beforeend", mkHtml);
+      nativeML = listEl.querySelector('[data-mg="makelove"]');
     }
     if (nativeML) {
       nativeML.dataset.mg = "makelove";
       nativeML.classList.remove("dis");
-      nativeML.onclick = () => {
+      nativeML.onclick = (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
         playIt("choice");
         extendedMakeLove(L);
       };
@@ -15252,11 +15282,32 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     return true;
   }
 
+  function exposePublicApi() {
+    window.FL_REL_EXT = {
+      version: VERSION,
+      isActive: () => relExtActive,
+      extOf,
+      calcPregnancyOdds,
+      makeLove: extendedMakeLove,
+      dateNight: dateNightMenu,
+      ldr: ldrMenu,
+      social: socialCircleCard,
+      finances: householdFinancesCard,
+      therapy: couplesTherapyCard,
+      familyPlanning: familyPlanningCard,
+      marriageMatters: marriageMattersCard,
+      journal: openJournalScreen,
+      tick: yearlyTick,
+      weeklyTick,
+    };
+  }
+
   function installHooks() {
     if (window.__FL_REL_EXT_HOOKED) return;
     window.__FL_REL_EXT_HOOKED = true;
+    exposePublicApi();
 
-    // 1. Wrap openLover
+    // 1. Wrap openLover (tolerant of i18n/custom titles — checks lover profile row instead of strict English title match)
     const origOpenLover = window.openLover;
     if (typeof origOpenLover === "function") {
       window.openLover = function (idx) {
@@ -15265,8 +15316,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         try {
           const s = st();
           const L = s && Array.isArray(s.lovers) ? s.lovers[idx] : null;
-          const ttl = typeof sTitle !== "undefined" ? sTitle : document.getElementById("sTitle");
-          if (L && (!ttl || ttl.textContent === pTitle(L).toUpperCase())) {
+          const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+          if (L && listEl && listEl.querySelector("[data-prof]")) {
+            currentOpenLover = L;
             injectIntoLoverScreen(L);
           }
         } catch (e) {
@@ -15274,6 +15326,48 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return out;
       };
+    }
+
+    // 1b. Wrap openSpouse if present
+    if (typeof window.openSpouse === "function") {
+      const origOpenSpouse = window.openSpouse;
+      window.openSpouse = function () {
+        const out = origOpenSpouse.apply(this, arguments);
+        if (!relExtActive) return out;
+        try {
+          const s = st();
+          const L = s && s.spouse ? s.spouse : null;
+          const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+          if (L && listEl && listEl.querySelector("[data-prof]")) {
+            currentOpenLover = L;
+            injectIntoLoverScreen(L);
+          }
+        } catch (e) {
+          console.warn("[relationship-ext] openSpouse hook", e);
+        }
+        return out;
+      };
+    }
+
+    // 1c. Capture-phase click guard on #sList so Make Love can never be hijacked by marriage.js or exes expansion
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    if (listEl && !listClickGuard) {
+      listClickGuard = (ev) => {
+        if (!relExtActive || !currentOpenLover) return;
+        const row = ev.target && ev.target.closest ? ev.target.closest(".row") : null;
+        if (!row || !listEl.contains(row)) return;
+        const lbl = (row.querySelector(".t b")?.textContent || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+        if (row.dataset.mg === "makelove" || row.dataset.partnerLove44 || lbl === "makelove") {
+          const s = st();
+          if (s && (s.spouse === currentOpenLover || (Array.isArray(s.lovers) && s.lovers.includes(currentOpenLover)))) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            playIt("choice");
+            extendedMakeLove(currentOpenLover);
+          }
+        }
+      };
+      listEl.addEventListener("click", listClickGuard, true);
     }
 
     // 2. Wrap window.LOVE.makeLove
@@ -15314,29 +15408,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }, 300);
     }
 
-    window.FL_REL_EXT = {
-      version: VERSION,
-      isActive: () => relExtActive,
-      extOf,
-      calcPregnancyOdds,
-      makeLove: extendedMakeLove,
-      dateNight: dateNightMenu,
-      ldr: ldrMenu,
-      social: socialCircleCard,
-      finances: householdFinancesCard,
-      therapy: couplesTherapyCard,
-      familyPlanning: familyPlanningCard,
-      marriageMatters: marriageMattersCard,
-      journal: openJournalScreen,
-      tick: yearlyTick,
-      weeklyTick,
-    };
-
     console.log(`[relationship-ext] v${VERSION} loaded`);
   }
 
   function boot() {
     if (!relExtActive) return;
+    exposePublicApi();
     const ready =
       typeof window.openLover === "function" &&
       typeof st() === "object" &&
@@ -15344,10 +15421,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       typeof jCard === "function" &&
       (window.MARRIAGE || document.readyState === "complete");
     if (!ready) return setTimeout(boot, 80);
-    // Defer slightly so marriage.js finishes wrapping openLover first
-    setTimeout(() => {
-      if (relExtActive) installHooks();
-    }, 120);
+    // Install immediately once ready so exes expansion / other mods never race ahead of FL_REL_EXT
+    installHooks();
   }
 
   if (typeof window.__JK_REGISTER_HELPER === "function") {
@@ -15355,20 +15430,20 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     window.__JK_REGISTER_HELPER({
       on() {
         relExtActive = true;
+        exposePublicApi();
         if (!window.__FL_REL_EXT_HOOKED) boot();
       },
       off() {
         relExtActive = false;
+        currentOpenLover = null;
       },
     });
   } else {
     boot();
   }
 })();
-
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-
-// SOURCE: acting-ext.js (v1.1.2 - Acting Career Extended Real-World Edition + Native Offer Intercept)
+// SOURCE: acting-ext.js (v1.1.3 - Acting Career Extended Real-World Edition + Job/Queue Fixes)
 currentModule='acting-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -15388,7 +15463,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkActingExtInit) return;
   window.__jkActingExtInit = true;
 
-  const VERSION = "1.1.2";
+  const VERSION = "1.1.3";
   const STYLE_ID = "jkActingExtCss";
 
   // ------------------------------------------------------------------ Verified Assets & Streaming Platform Logos
@@ -15568,26 +15643,80 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       state.art.fame = clamp((state.art.fame || 0) + delta);
     }
   };
+  const safeRenderJobHeader = () => {
+    try {
+      if (typeof renderJobLine === "function") renderJobLine();
+      else if (typeof renderAvatar === "function") renderAvatar();
+    } catch {}
+  };
   const isActiveActorJob = () => !!(hasState() && state.job && state.job.acting);
+  const repairBrokenJob = () => {
+    if (!hasState() || !state.job || typeof state.job !== "object") return false;
+    let fixed = false;
+    if (state.job.acting) {
+      const expected = getFame() >= 40 ? `Famous ${actorNoun()}` : actorNoun();
+      if (!state.job.t || state.job.t === "undefined") {
+        state.job.t = expected;
+        fixed = true;
+      }
+      if (!state.job.title) {
+        state.job.title = state.job.t;
+        fixed = true;
+      }
+      if (!state.job.c) {
+        state.job.c = "Film Studio";
+        fixed = true;
+      }
+      if (!state.job.icon) {
+        state.job.icon = "special/actor.png";
+        fixed = true;
+      }
+    } else if ((!state.job.t || state.job.t === "undefined") && typeof state.job.title === "string" && state.job.title) {
+      state.job.t = state.job.title;
+      fixed = true;
+    }
+    if (fixed) {
+      safeRenderJobHeader();
+      safeRenderStats();
+      safeSave();
+    }
+    return fixed;
+  };
   const syncActingJob = () => {
     if (!hasState()) return;
     const a = actState();
     const active = (a.films || []).some((f) => !f.left && (!f.released || (f.kind === "TV" && !f.cancelled)));
     const agName = a.agent ? `${a.agent.first} ${a.agent.last} (${a.agent.agency || "Talent"})` : "Freelance";
+    const jobTitle = getFame() >= 40 ? `Famous ${actorNoun()}` : actorNoun();
     if (active && (!state.job || state.job.acting)) {
+      const prev = state.job && state.job.acting ? state.job : null;
       state.job = {
-        title: actorNoun(),
+        t: jobTitle,
+        title: jobTitle,
+        c: "Film Studio",
         emp: agName,
-        pay: 0,
+        pay: prev ? prev.pay || 0 : 0,
         perf: clamp(a.skill || 50),
-        yrs: state.job && state.job.acting ? state.job.yrs || 0 : 0,
+        icon: "special/actor.png",
+        yrs: prev ? prev.yrs || 0 : 0,
+        tenure: prev ? prev.tenure || 0 : 0,
+        worked: prev ? !!prev.worked : false,
+        asked: prev ? !!prev.asked : false,
         acting: true,
         boss: null,
         co: [],
       };
+      safeRenderJobHeader();
     } else if (state.job && state.job.acting) {
+      state.job.t = jobTitle;
+      state.job.title = jobTitle;
+      if (!state.job.c) state.job.c = "Film Studio";
+      if (!state.job.icon) state.job.icon = "special/actor.png";
       state.job.emp = agName;
       state.job.perf = clamp(a.skill || 50);
+      safeRenderJobHeader();
+    } else {
+      repairBrokenJob();
     }
   };
   const randFirst = (g) => {
@@ -16375,7 +16504,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       tag: isDirect ? "Direct Offer" : "Contract Offer",
       iconSrc: isTv ? platformIcon(offer.extPlatform || offer.studio) : genreIcon(offer.genre),
       title: offer.title,
-      close: backFn || (() => openActingExt()),
+      close: backFn || true,
       lead: `${offer.studio} wants you as <b>${offer.char}</b> (${offer.roleLabel || offer.tier}) in '${offer.title}'!${offer.cast && offer.cast.length ? `<br><br><b>Starring alongside:</b> ${offer.cast.join(", ")}` : ""}${isDirect ? "<br><br><b>No audition required</b> — they offered the role straight to you." : ""}`,
       rows: [
         ["Platform / Studio", offer.studio],
@@ -16497,7 +16626,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     notice(
       "Contract Signed!",
       `You're locked in as <b>${filmObj.char}</b> in <b>'${filmObj.title}'</b> (${filmObj.studio}).<br><br>Upfront pay: <b>${fmtMoney(net)}</b>${commCut ? ` (after ${fmtMoney(commCut)} agent cut)` : ""}${backendPct ? `<br>Backend deal: <b>${backendPct}%</b> of Box Office gross!` : ""}<br><br>Visit <b>On Set</b> to rehearse, film stunts, build chemistry, and run press tours before release!`,
-      () => openActingExt(),
+      backFn ? () => openActingExt() : null,
       true,
     );
   }
@@ -16535,6 +16664,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   function openActingExt() {
     if (!hasState()) return;
+    repairBrokenJob();
     if (state.age < 5) {
       return notice("Acting", "You're too young to act. Try acting classes when you're 5.", null, true);
     }
@@ -18062,6 +18192,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   // ------------------------------------------------------------------ AGE-UP EXTENDED PROCESSING
   function onAgeUpTick() {
     if (!hasState() || state.dead) return;
+    repairBrokenJob();
     const a = state.acting;
     if (!a) return;
     const x = extOf();
@@ -18296,6 +18427,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     if (x.fyc && x.fyc.age < state.age) x.fyc = null;
 
+    syncActingJob();
     safeRenderStats();
     safeSave();
   }
@@ -18338,6 +18470,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   function installHooks() {
     injectStyles();
+    repairBrokenJob();
 
     if (typeof window.jCard === "function" && !origJCard) {
       origJCard = window.jCard;
@@ -18415,6 +18548,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (typeof window.openJobScreen === "function" && !origOpenJob) {
       origOpenJob = window.openJobScreen;
       window.openJobScreen = function () {
+        repairBrokenJob();
         if (hasState() && isActiveActorJob() && state.age >= 18) {
           return openActingExt();
         }
@@ -21378,7 +21512,760 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.3.1 - Zero-Radius Mod Menu)
+// SOURCE: property-ext.js (v1.0.0 - Renovate All & Smart Auto Fill Amenities)
+currentModule='property-ext.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Property Utilities Extended v1.0.0 — JuanKebab Modpack Edition
+ * Adds two native-feeling QoL tools directly inside NaBlooLife's Properties screens:
+ *  1. "Renovate All" button in Properties -> Owned (restores all owned properties below 100% condition in 1 click)
+ *  2. "Auto Fill Amenities" button in Properties -> Owned -> (House) -> Amenities
+ *     - Intelligently matches amenities to house style, tier, space footprint, and era (NOT random!)
+ *     - Works seamlessly with Luxury Estate Expansion's 84-amenity system AND vanilla game AMENITIES fallback
+ *  - sort-menus.js safe (data-prof="1"), 1800s era safe, saveLife() autosave, clean MOD_SOURCES on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkPropertyExtInit) return;
+  window.__jkPropertyExtInit = true;
+
+  const VERSION = "1.0.0";
+  const STYLE_ID = "jkPropExtCss";
+
+  // ------------------------------------------------------------------ Safe Game Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const ownedProps = () => (hasState() && Array.isArray(state.props) ? state.props : []);
+  const isOwned = (p) => !!p && ownedProps().includes(p);
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const isOldEraNow = () => {
+    try {
+      if (typeof isOldEra === "function") return !!isOldEra();
+      return hasState() && state.era === "1800s";
+    } catch {
+      return false;
+    }
+  };
+  const fmtMoney = (n) => {
+    const v = Math.round(Number(n) || 0);
+    try {
+      if (typeof usd === "function") return usd(v);
+    } catch {}
+    return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US");
+  };
+  const roundPrice = (n) => {
+    try {
+      if (typeof hRound === "function") return Math.max(5, hRound(n));
+    } catch {}
+    const v = Math.max(5, Math.round(Number(n) || 0));
+    if (v >= 1e6) return Math.round(v / 1e4) * 1e4;
+    if (v >= 1e4) return Math.round(v / 100) * 100;
+    return Math.round(v / 10) * 10;
+  };
+  const safePlay = (id) => {
+    try {
+      if (typeof play === "function") play(id);
+    } catch {}
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof window.blSaveLife === "function") window.blSaveLife();
+      else if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRenderStats = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const dotsHtml = () => (typeof DOTS !== "undefined" ? DOTS : "");
+
+  // ------------------------------------------------------------------ CSS (Flexible Rows & Inline Pills)
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const el = document.createElement("style");
+    el.id = STYLE_ID;
+    el.textContent = `
+      .row.jk-prop-row{height:auto !important;min-height:74px;padding:10px 14px;align-items:center}
+      .row.jk-prop-row .t{min-width:0;display:flex;flex-direction:column;gap:2px}
+      .row.jk-prop-row .t b{display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:1.25}
+      .row.jk-prop-row .t > span{display:block;white-space:normal;line-height:1.3}
+      .jk-prop-pill{display:inline-block !important;width:auto !important;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.35px;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.16);color:#38bdf8;border:1px solid rgba(56,189,248,.38)}
+      .jk-prop-pill.ok{background:rgba(34,197,94,.16);color:#22c55e;border-color:rgba(34,197,94,.38)}
+      .jk-prop-pill.warn{background:rgba(245,158,11,.16);color:#f59e0b;border-color:rgba(245,158,11,.38)}
+    `;
+    document.head.appendChild(el);
+  }
+
+  // ------------------------------------------------------------------ 1. RENOVATE ALL (Properties -> Owned)
+  function calcPropValue(p) {
+    const cond = Math.max(0, Math.min(100, Number(p.cond) || 0));
+    return Math.round((Number(p.price) || 0) * (0.8 + cond / 250));
+  }
+
+  function calcRestoreCost(p, targetGain = null) {
+    const cond = Math.max(0, Math.min(100, Number(p.cond) || 0));
+    const gap = Math.max(0, 100 - cond);
+    if (gap <= 0) return 0;
+    const gain = targetGain == null ? gap : Math.min(gap, targetGain);
+    const val = calcPropValue(p);
+    // Matches native renovateCard scale (~0.0075 * estValue per +1% condition)
+    const pct = Math.min(0.65, Math.max(0.012, gain * 0.0075));
+    return roundPrice(val * pct);
+  }
+
+  function openRenovateAllCard() {
+    if (!hasState() || state.dead) return;
+    if (state.age < 18) {
+      return typeof notice === "function" && notice("Too young", "You must be at least 18 to renovate properties.", null, true);
+    }
+    const props = ownedProps();
+    const needy = props.filter((p) => (Number(p.cond) || 0) < 100);
+    if (!needy.length) {
+      return (
+        typeof notice === "function" &&
+        notice("All Mint Condition", `All ${props.length} of your properties are already at 100% condition!`, () => openProperties(), true)
+      );
+    }
+
+    const bank = Number(state.money) || 0;
+    const avgCond = Math.round(needy.reduce((a, p) => a + (Number(p.cond) || 0), 0) / needy.length);
+    const fullItems = needy.map((p) => ({ p, cost: calcRestoreCost(p, null), before: Math.round(Number(p.cond) || 0) }));
+    const fullTotal = fullItems.reduce((a, it) => a + it.cost, 0);
+
+    const touchItems = needy.map((p) => ({
+      p,
+      cost: calcRestoreCost(p, 25),
+      before: Math.round(Number(p.cond) || 0),
+      gain: Math.min(25, 100 - Math.round(Number(p.cond) || 0)),
+    }));
+    const touchTotal = touchItems.reduce((a, it) => a + it.cost, 0);
+
+    // Worst-first subset player can afford if bank < fullTotal
+    const affordableWorst = [];
+    let running = 0;
+    for (const it of [...fullItems].sort((a, b) => a.before - b.before || a.cost - b.cost)) {
+      if (running + it.cost <= bank) {
+        affordableWorst.push(it);
+        running += it.cost;
+      }
+    }
+
+    const runFull = (list, total) => {
+      if ((Number(state.money) || 0) < total) {
+        return notice("Flat broke", `You need ${fmtMoney(total)} for this bulk renovation.`, () => openProperties(), true);
+      }
+      state.money -= total;
+      list.forEach(({ p }) => {
+        p.cond = 100;
+      });
+      safeSay(`I spent ${fmtMoney(total)} renovating ${list.length} ${list.length === 1 ? "property" : "properties"} back to 100% condition.`);
+      safeRenderStats();
+      safeSave();
+      notice(
+        "Bulk Renovation Complete!",
+        `Restored <b>${list.length}</b> ${list.length === 1 ? "property" : "properties"} to <b>100% condition</b> for <b>${fmtMoney(total)}</b>.`,
+        () => typeof window.openProperties === "function" && window.openProperties(),
+        true,
+      );
+    };
+
+    const runTouch = () => {
+      if ((Number(state.money) || 0) < touchTotal) {
+        return notice("Flat broke", `You need ${fmtMoney(touchTotal)} for the quick touch-up.`, () => openProperties(), true);
+      }
+      state.money -= touchTotal;
+      touchItems.forEach(({ p, gain }) => {
+        p.cond = Math.min(100, (Number(p.cond) || 0) + gain);
+      });
+      safeSay(`I spent ${fmtMoney(touchTotal)} on a quick renovation across ${touchItems.length} ${touchItems.length === 1 ? "property" : "properties"} (+up to 25% condition).`);
+      safeRenderStats();
+      safeSave();
+      notice(
+        "Quick Touch-Up Done!",
+        `Boosted condition across <b>${touchItems.length}</b> ${touchItems.length === 1 ? "property" : "properties"} (+up to 25%) for <b>${fmtMoney(touchTotal)}</b>.`,
+        () => typeof window.openProperties === "function" && window.openProperties(),
+        true,
+      );
+    };
+
+    const choices = [];
+    if (bank >= fullTotal) {
+      choices.push([`Full Restore All to 100% (${fmtMoney(fullTotal)})`, () => runFull(fullItems, fullTotal), "green"]);
+    } else if (affordableWorst.length > 0) {
+      choices.push([
+        `Restore ${affordableWorst.length} Worst Properties to 100% (${fmtMoney(running)})`,
+        () => runFull(affordableWorst, running),
+        "green",
+      ]);
+    }
+    if (touchTotal > 0 && touchTotal < fullTotal && bank >= touchTotal) {
+      choices.push([`Quick Touch-Up All (+25% Cond · ${fmtMoney(touchTotal)})`, runTouch]);
+    }
+    if (bank < fullTotal && affordableWorst.length === 0 && bank < touchTotal) {
+      choices.push([`Not enough funds (Need ${fmtMoney(Math.min(touchTotal, fullTotal))})`, () => typeof window.openProperties === "function" && window.openProperties(), "gray"]);
+    }
+    choices.push(["Cancel", () => typeof window.openProperties === "function" && window.openProperties(), "gray"]);
+
+    if (typeof jCard === "function") {
+      jCard({
+        tag: "Properties",
+        iconSrc: "ghost/renovate.png",
+        title: "Renovate All Properties",
+        close: true,
+        lead: `Renovate all <b>${needy.length}</b> owned ${needy.length === 1 ? "property" : "properties"} currently below 100% condition in one go.`,
+        rows: [
+          ["Properties Below 100%", `${needy.length} of ${props.length}`],
+          ["Average Condition", `${avgCond}%`],
+          ["Full 100% Restore Cost", fmtMoney(fullTotal)],
+          ["Bank Balance", fmtMoney(bank)],
+        ],
+        choices,
+      });
+    }
+  }
+
+  function injectRenovateAllRow() {
+    if (!active || !hasState()) return;
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    if (!listEl) return;
+    const props = ownedProps();
+    if (!props.length) return;
+    if (listEl.querySelector('[data-jk-prop="renovate-all"]')) return;
+
+    const needy = props.filter((p) => (Number(p.cond) || 0) < 100);
+    const fullTotal = needy.reduce((a, p) => a + calcRestoreCost(p, null), 0);
+    const pill = needy.length
+      ? `<span class="jk-prop-pill warn">${needy.length} NEED WORK</span>`
+      : `<span class="jk-prop-pill ok">ALL 100%</span>`;
+    const sub = needy.length
+      ? `Restore ${needy.length} ${needy.length === 1 ? "property" : "properties"} to 100% · Est. ${fmtMoney(fullTotal)}`
+      : `All ${props.length} owned ${props.length === 1 ? "property is" : "properties are"} already in mint condition`;
+
+    const row = document.createElement("div");
+    row.className = "row jk-prop-row" + (needy.length ? "" : " dis");
+    row.dataset.jkProp = "renovate-all";
+    row.dataset.prof = "1";
+    row.innerHTML = `<img src="ghost/renovate.png" alt=""><div class="t"><b>Renovate All ${pill}</b><span>${esc(sub)}</span></div>${dotsHtml()}`;
+    row.onclick = () => {
+      safePlay("choice");
+      openRenovateAllCard();
+    };
+
+    const ownedSec = [...listEl.querySelectorAll(".sec")].find((el) => /owned/i.test(el.textContent || "")) || listEl.querySelector(".sec");
+    if (ownedSec) ownedSec.after(row);
+    else listEl.prepend(row);
+  }
+
+  // ------------------------------------------------------------------ 2. SMART AUTO FILL AMENITIES (House-Matched!)
+  // Modern-only amenities skipped automatically in 1800s era
+  const MODERN_ONLY_AMENITIES = new Set([
+    "vr",
+    "robot",
+    "robotlab",
+    "smart",
+    "computer",
+    "simulator",
+    "cryo",
+    "arcade",
+    "gameroom",
+    "helipad",
+    "roofheli",
+    "hangar",
+    "seaplane",
+    "circuit",
+    "kart",
+    "detailing",
+    "nightclub",
+    "karaoke",
+    "photo",
+    "studio",
+    "outdoorcinema",
+    "theater",
+    "trampoline",
+    "sensory",
+    "float",
+    "physio",
+  ]);
+
+  const HOUSE_PROFILES = [
+    {
+      id: "castle",
+      label: "Royal Castle & Historic Grounds",
+      match: (name, sprite) => /castle|palace|chateau/i.test(`${name} ${sprite}`),
+      ids: [
+        "ballroom", "library", "wine", "museum", "maze", "garden", "koi", "concert", "equestrian",
+        "guesthouse", "cigar", "champagne", "heatedpool", "spa", "theater", "billiards", "observatory",
+        "bunker", "conservatory", "lake", "birds", "restaurant", "art", "sauna", "gym", "massage",
+        "bar", "patio", "firepit", "helipad", "tennis", "golf", "garage", "butterfly", "showroom",
+      ],
+    },
+    {
+      id: "penthouse",
+      label: "Sky Penthouse & Urban Luxury",
+      match: (name, sprite) => /penthouse|condo|apartment|duplex|townhouse/i.test(`${name} ${sprite}`),
+      ids: [
+        "rooftop", "smart", "bar", "champagne", "closet", "salon", "theater", "gym", "sauna",
+        "steam", "spa", "massage", "wine", "hottub", "showroom", "cigar", "karaoke", "gameroom",
+        "vr", "studio", "art", "library", "meditation", "yoga", "sensory", "cryo", "robot",
+        "photo", "computer", "roofheli", "billiards", "aquarium", "patio", "saltroom", "float",
+      ],
+    },
+    {
+      id: "coastal",
+      label: "Waterfront & Coastal Resort",
+      match: (name, sprite) => /houseboat|beach|island|palm|hamptons|poolside|coastal|lake|ocean|sea/i.test(`${name} ${sprite}`),
+      ids: [
+        "pool", "infinity", "beach", "marina", "lydock", "seaplane", "patio", "hottub", "bar",
+        "outdoorcinema", "firepit", "spa", "sauna", "gym", "rooftop", "tennis", "waterpark",
+        "waterfall", "aquarium", "koi", "garden", "guesthouse", "restaurant", "champagne",
+        "helipad", "closet", "theater", "yoga", "billiards", "karaoke", "massage", "wine",
+      ],
+    },
+    {
+      id: "modern",
+      label: "Modern Architectural & Tech",
+      match: (name, sprite) => /futuristic|modern|glass|contemporary|dome|art deco|flat-roof/i.test(`${name} ${sprite}`),
+      ids: [
+        "smart", "infinity", "pool", "theater", "gym", "cryo", "vr", "robot", "robotlab",
+        "computer", "simulator", "garage", "detailing", "spa", "sauna", "steam", "float",
+        "sensory", "saltroom", "rooftop", "bar", "wine", "showroom", "closet", "studio",
+        "photo", "bunker", "helipad", "nightclub", "outdoorcinema", "heatedpool", "bowling", "arcade",
+      ],
+    },
+    {
+      id: "country",
+      label: "Countryside, Ranch & Estate Grounds",
+      match: (name, sprite) => /farm|ranch|equestrian|plantation|country|cabin|cottage|bungalow|garden|mushroom|trailer|fixer/i.test(`${name} ${sprite}`),
+      ids: [
+        "garden", "greenhouse", "patio", "firepit", "equestrian", "koi", "lake", "birds", "butterfly",
+        "conservatory", "pool", "hottub", "sauna", "workshop", "guesthouse", "library", "wine",
+        "bar", "billiards", "outdoorcinema", "basketball", "tennis", "football", "golf", "art",
+        "meditation", "yoga", "gym", "theater", "gameroom", "maze", "cricket", "badminton",
+      ],
+    },
+    {
+      id: "mansion",
+      label: "Grand Mansion & Luxury Villa",
+      match: (name, sprite, p) =>
+        /mansion|estate|villa|manor|victorian|tudor|colonial/i.test(`${name} ${sprite}`) ||
+        (Number(p.price) || 0) >= 1e6 ||
+        (Number(p.br) || 0) >= 6,
+      ids: [
+        "pool", "infinity", "theater", "wine", "gym", "spa", "sauna", "tennis", "basketball",
+        "garage", "library", "bar", "champagne", "cigar", "ballroom", "guesthouse", "patio",
+        "firepit", "garden", "koi", "bowling", "billiards", "closet", "salon", "helipad",
+        "restaurant", "art", "studio", "heatedpool", "massage", "observatory", "museum",
+        "rooftop", "outdoorcinema", "nightclub", "waterfall", "showroom", "squash", "boxing",
+      ],
+    },
+    {
+      id: "suburban",
+      label: "Suburban & Family Home",
+      match: () => true,
+      ids: [
+        "patio", "firepit", "hottub", "gym", "gameroom", "theater", "library", "garden",
+        "greenhouse", "pool", "sauna", "yoga", "meditation", "art", "bar", "closet",
+        "billiards", "basketball", "workshop", "koi", "aquarium", "smart", "vr", "karaoke",
+        "studio", "photo", "massage", "spa", "wine", "rooftop", "badminton", "arcade",
+      ],
+    },
+  ];
+
+  function detectHouseProfile(p) {
+    const name = String(p.name || p.title || "");
+    const sprite = String(p.sprite || "");
+    return HOUSE_PROFILES.find((prof) => prof.match(name, sprite, p)) || HOUSE_PROFILES[HOUSE_PROFILES.length - 1];
+  }
+
+  function planMatchedAmenities(p) {
+    const lee = window.LuxuryEstateAmenities;
+    const old = isOldEraNow();
+    const profile = detectHouseProfile(p);
+
+    // Mode A: Luxury Estate Expansion's 84-amenity engine (active in modpack)
+    if (lee && Array.isArray(lee.catalog) && typeof lee.cap === "function") {
+      const byId = new Map(lee.catalog.map((a) => [a.id, a]));
+      const installed = new Set(lee.ensure(p));
+      const maxSlots = lee.cap(p);
+      const slotsLeft = Math.max(0, maxSlots - installed.size);
+      const maxSpace = typeof lee.footprint === "function" ? lee.footprint(p) : Infinity;
+      let usedSpace = [...installed].reduce((acc, id) => acc + (byId.get(id)?.space || 0), 0);
+
+      if (slotsLeft <= 0) {
+        return { mode: "lee", profile, maxSlots, installedCount: installed.size, plan: [], totalCost: 0, usedSpace, maxSpace };
+      }
+
+      // Scale sanity cap for modest homes so a $14k Trailer doesn't get a $25M Racing Circuit
+      const propPrice = Math.max(10000, Number(p.price) || 100000);
+      const isModest = propPrice < 250000 && (Number(p.br) || 1) <= 3;
+      const maxItemBaseCost = isModest ? 180000 : propPrice < 1000000 ? 650000 : Infinity;
+
+      // Build ordered candidate list: primary profile matches first, then sensible fallback matches sorted by cost/fit
+      const orderedIds = [...profile.ids];
+      const seen = new Set(orderedIds);
+      const fallback = lee.catalog
+        .filter((a) => !seen.has(a.id))
+        .sort((a, b) => (a.space || 0) - (b.space || 0) || (a.cost || 0) - (b.cost || 0));
+      fallback.forEach((a) => orderedIds.push(a.id));
+
+      const plan = [];
+      let totalCost = 0;
+
+      const tryAdd = (a, strictCostCap) => {
+        if (!a || installed.has(a.id)) return false;
+        if (plan.length >= slotsLeft) return false;
+        if (old && MODERN_ONLY_AMENITIES.has(a.id)) return false;
+        if (strictCostCap && (a.cost || 0) > maxItemBaseCost) return false;
+        const sp = Number(a.space) || 0;
+        if (usedSpace + sp > maxSpace) return false;
+        const cost = typeof lee.priceFor === "function" ? lee.priceFor(p, a) : roundPrice(a.cost || 15000);
+        installed.add(a.id);
+        usedSpace += sp;
+        totalCost += cost;
+        plan.push({ id: a.id, name: a.name, icon: a.icon, cost, space: sp });
+        return true;
+      };
+
+      // Pass 1: strict theme + tier cost fit
+      for (const id of orderedIds) {
+        if (plan.length >= slotsLeft) break;
+        tryAdd(byId.get(id), true);
+      }
+      // Pass 2: if slots still open & space available, allow slightly pricier themed items
+      if (plan.length < slotsLeft) {
+        for (const id of orderedIds) {
+          if (plan.length >= slotsLeft) break;
+          tryAdd(byId.get(id), false);
+        }
+      }
+
+      return { mode: "lee", profile, maxSlots, installedCount: lee.ensure(p).length, plan, totalCost, usedSpace, maxSpace };
+    }
+
+    // Mode B: Vanilla AMENITIES fallback (if Luxury Estate Expansion is turned off)
+    if (typeof AMENITIES !== "undefined" && Array.isArray(AMENITIES)) {
+      const installed = new Set(Array.isArray(p.amen) ? p.amen : []);
+      const byId = new Map(AMENITIES.map((a) => [a[0], a]));
+      const ordered = [...profile.ids.filter((id) => byId.has(id)), ...AMENITIES.map((a) => a[0])];
+      const unique = [...new Set(ordered)];
+      const plan = [];
+      for (const id of unique) {
+        if (installed.has(id)) continue;
+        const a = byId.get(id);
+        if (!a) continue;
+        if (old && MODERN_ONLY_AMENITIES.has(id)) continue;
+        plan.push({ id: a[0], name: a[1], icon: `amenity/${a[0]}.png`, cost: 0, space: 0 });
+      }
+      return {
+        mode: "vanilla",
+        profile,
+        maxSlots: AMENITIES.length,
+        installedCount: installed.size,
+        plan,
+        totalCost: 0,
+        usedSpace: 0,
+        maxSpace: Infinity,
+      };
+    }
+
+    return null;
+  }
+
+  function refreshAmenitiesView(p) {
+    if (!isOwned(p)) return typeof window.openProperties === "function" && window.openProperties();
+    if (typeof window.openAmenities === "function") {
+      window.openAmenities(p);
+      setTimeout(() => injectAutoFillRow(p), 0);
+    }
+  }
+
+  function openAutoFillCard(p) {
+    if (!active || !hasState() || state.dead || !isOwned(p)) return;
+    const result = planMatchedAmenities(p);
+    if (!result) return;
+    const { mode, profile, maxSlots, installedCount, plan, totalCost } = result;
+
+    if (!plan.length) {
+      const msg =
+        installedCount >= maxSlots
+          ? `This ${p.name || "property"} already has all <b>${installedCount} / ${maxSlots}</b> amenity slots filled.`
+          : `No remaining amenities fit within this property's remaining space footprint (${installedCount} / ${maxSlots} slots used).`;
+      return typeof notice === "function" && notice("Auto Fill Amenities", msg, () => refreshAmenitiesView(p), true);
+    }
+
+    const bank = Number(state.money) || 0;
+    const affordable = [];
+    let affordTotal = 0;
+    for (const item of plan) {
+      if (affordTotal + item.cost <= bank) {
+        affordable.push(item);
+        affordTotal += item.cost;
+      }
+    }
+
+    const previewNames = plan
+      .slice(0, 8)
+      .map((x) => esc(x.name))
+      .join(", ");
+    const moreTxt = plan.length > 8 ? ` <i>+${plan.length - 8} more</i>` : "";
+
+    const applyInstall = (items, total) => {
+      if (!active || !isOwned(p)) return;
+      if (total > 0 && (Number(state.money) || 0) < total) {
+        return notice("Not enough money", `You need ${fmtMoney(total)} to install these amenities.`, () => refreshAmenitiesView(p), true);
+      }
+      if (total > 0) state.money -= total;
+      if (!Array.isArray(p.amen)) p.amen = [];
+      items.forEach((it) => {
+        if (!p.amen.includes(it.id)) p.amen.push(it.id);
+      });
+      safeSay(
+        `I auto-filled ${items.length} matched ${items.length === 1 ? "amenity" : "amenities"} (${profile.label}) at my ${(p.title || p.name || "property").toLowerCase()}${total > 0 ? ` for ${fmtMoney(total)}` : ""}.`,
+      );
+      safeRenderStats();
+      safeSave();
+      notice(
+        "Amenities Installed!",
+        `Added <b>${items.length}</b> style-matched ${items.length === 1 ? "amenity" : "amenities"} to <b>${esc(p.title || p.name || "Property")}</b>${total > 0 ? ` for <b>${fmtMoney(total)}</b>` : ""}!<br><br>Slots: <b>${p.amen.length} / ${maxSlots}</b>`,
+        () => refreshAmenitiesView(p),
+        true,
+      );
+    };
+
+    const choices = [];
+    if (mode === "vanilla" || bank >= totalCost) {
+      choices.push([
+        totalCost > 0 ? `Auto Fill All ${plan.length} Matched (${fmtMoney(totalCost)})` : `Restore All ${plan.length} Matched Amenities (Free)`,
+        () => applyInstall(plan, totalCost),
+        "green",
+      ]);
+    } else if (affordable.length > 0) {
+      choices.push([
+        `Install ${affordable.length} of ${plan.length} I Can Afford (${fmtMoney(affordTotal)})`,
+        () => applyInstall(affordable, affordTotal),
+        "green",
+      ]);
+    } else {
+      choices.push([`Need at least ${fmtMoney(plan[0].cost)} for first amenity`, () => refreshAmenitiesView(p), "gray"]);
+    }
+    choices.push(["Cancel", () => refreshAmenitiesView(p), "gray"]);
+
+    if (typeof jCard === "function") {
+      jCard({
+        tag: "Smart Amenities",
+        iconSrc: "amenity/amenities.png",
+        title: "Auto Fill Amenities",
+        close: true,
+        lead: `Curated amenities tailored to your <b>${esc(p.name || "Property")}</b> (<b>${esc(profile.label)}</b>):<br><br>${previewNames}${moreTxt}`,
+        rows: [
+          ["House Match Theme", esc(profile.label)],
+          ["Slots to Fill", `${installedCount} → ${installedCount + plan.length} / ${maxSlots}`],
+          ["Total Install Cost", totalCost > 0 ? fmtMoney(totalCost) : "Free"],
+          ["Bank Balance", fmtMoney(bank)],
+        ],
+        choices,
+      });
+    }
+  }
+
+  function injectAutoFillRow(p) {
+    if (!active || !p || !isOwned(p)) return;
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    const ttl = typeof sTitle !== "undefined" ? sTitle : document.getElementById("sTitle");
+    if (!listEl || !ttl || !/AMENITIES/i.test(ttl.textContent || "")) return;
+    if (listEl.querySelector('[data-jk-prop="auto-fill-amen"]')) return;
+
+    const result = planMatchedAmenities(p);
+    if (!result) return;
+    const { profile, maxSlots, installedCount, plan, totalCost } = result;
+    const full = plan.length === 0;
+    const pill = full
+      ? `<span class="jk-prop-pill ok">FULL</span>`
+      : `<span class="jk-prop-pill">+${plan.length} MATCHED</span>`;
+    const sub = full
+      ? `${installedCount}/${maxSlots} filled · ${profile.label}`
+      : `${profile.label} · Fill ${plan.length} ${plan.length === 1 ? "slot" : "slots"}${totalCost > 0 ? ` (${fmtMoney(totalCost)})` : ""}`;
+
+    const row = document.createElement("div");
+    row.className = "row jk-prop-row" + (full ? " dis" : "");
+    row.dataset.jkProp = "auto-fill-amen";
+    row.dataset.prof = "1";
+    row.innerHTML = `<img src="amenity/amenities.png" alt=""><div class="t"><b>Auto Fill Amenities ${pill}</b><span>${esc(sub)}</span></div>${dotsHtml()}`;
+    row.onclick = () => {
+      safePlay("choice");
+      openAutoFillCard(p);
+    };
+
+    const sec = listEl.querySelector(".sec");
+    if (sec) sec.after(row);
+    else listEl.prepend(row);
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle (on / off)
+  let active = false;
+  let bootTimer = null;
+  let activeProp = null;
+  let origOpenProperties = null;
+  let origOpenPropertyScreen = null;
+  let origOpenAmenities = null;
+  let listObs = null;
+
+  function installHooks() {
+    injectStyles();
+
+    if (typeof window.openProperties === "function" && !origOpenProperties) {
+      origOpenProperties = window.openProperties;
+      window.openProperties = function () {
+        const res = origOpenProperties.apply(this, arguments);
+        if (active) {
+          try {
+            injectRenovateAllRow();
+          } catch (e) {
+            console.warn("[property-ext] openProperties", e);
+          }
+        }
+        return res;
+      };
+    }
+
+    if (typeof window.openPropertyScreen === "function" && !origOpenPropertyScreen) {
+      origOpenPropertyScreen = window.openPropertyScreen;
+      window.openPropertyScreen = function (p) {
+        activeProp = p;
+        const res = origOpenPropertyScreen.apply(this, arguments);
+        if (active && p && isOwned(p)) {
+          try {
+            const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+            const amenRow = listEl && (listEl.querySelector('[data-lee-amen="menu"]') || listEl.querySelector('[data-pa="amenities"]'));
+            if (amenRow && !amenRow.__jkAmenWrapped) {
+              amenRow.__jkAmenWrapped = true;
+              const prevClick = amenRow.onclick;
+              amenRow.onclick = function () {
+                activeProp = p;
+                const out = typeof prevClick === "function" ? prevClick.apply(this, arguments) : undefined;
+                setTimeout(() => injectAutoFillRow(p), 0);
+                return out;
+              };
+            }
+          } catch (e) {
+            console.warn("[property-ext] openPropertyScreen", e);
+          }
+        }
+        return res;
+      };
+    }
+
+    if (typeof window.openAmenities === "function" && !origOpenAmenities) {
+      origOpenAmenities = window.openAmenities;
+      window.openAmenities = function (p) {
+        activeProp = p;
+        const res = origOpenAmenities.apply(this, arguments);
+        if (active && p) {
+          try {
+            injectAutoFillRow(p);
+          } catch (e) {
+            console.warn("[property-ext] openAmenities", e);
+          }
+        }
+        return res;
+      };
+    }
+
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    if (listEl && !listObs) {
+      listObs = new MutationObserver(() => {
+        if (!active) return;
+        const ttl = typeof sTitle !== "undefined" ? sTitle : document.getElementById("sTitle");
+        const titleText = (ttl && ttl.textContent) || "";
+        if (/^AMENITIES$/i.test(titleText.trim()) && activeProp && isOwned(activeProp) && !listEl.querySelector('[data-jk-prop="auto-fill-amen"]')) {
+          injectAutoFillRow(activeProp);
+        } else if (/^PROPERTIES$/i.test(titleText.trim()) && ownedProps().length && !listEl.querySelector('[data-jk-prop="renovate-all"]')) {
+          injectRenovateAllRow();
+        }
+      });
+      listObs.observe(listEl, { childList: true });
+    }
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origOpenProperties || !origOpenPropertyScreen) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
+  function removeHooks() {
+    if (origOpenProperties) {
+      window.openProperties = origOpenProperties;
+      origOpenProperties = null;
+    }
+    if (origOpenPropertyScreen) {
+      window.openPropertyScreen = origOpenPropertyScreen;
+      origOpenPropertyScreen = null;
+    }
+    if (origOpenAmenities) {
+      window.openAmenities = origOpenAmenities;
+      origOpenAmenities = null;
+    }
+    if (listObs) {
+      listObs.disconnect();
+      listObs = null;
+    }
+    document.querySelectorAll("[data-jk-prop]").forEach((el) => el.remove());
+    const st = document.getElementById(STYLE_ID);
+    if (st) st.remove();
+    activeProp = null;
+  }
+
+  const mod = {
+    id: "property-ext",
+    name: "Property Utilities Extended (Renovate All & Smart Amenities)",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[property-ext] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[property-ext] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_PROP_EXT = {
+    version: VERSION,
+    detectHouseProfile,
+    planMatchedAmenities,
+    openRenovateAll: openRenovateAllCard,
+    openAutoFill: openAutoFillCard,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: mod-menu-unified.js (v3.4.0 - Zero-Radius Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -21390,7 +22277,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.3.1";
+  const VERSION = "3.4.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -26680,7 +27567,6 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-
 function on(){if(active)return;active=true;for(const entry of modules){try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}}
 function off(){if(!active)return;active=false;for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
 window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',modules:modules.map(m=>m.name),errors,on,off};
@@ -27074,5 +27960,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Zero-Radius Mod Menu v3.3 UI/UX.
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Zero-Radius Mod Menu v3.4 UI/UX.
  * ============================================================================ */
