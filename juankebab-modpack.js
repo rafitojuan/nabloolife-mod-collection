@@ -15368,7 +15368,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
-// SOURCE: acting-ext.js (v1.1.0 - Acting Career Extended Real-World Edition)
+// SOURCE: acting-ext.js (v1.1.1 - Acting Career Extended Real-World Edition)
 currentModule='acting-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -15388,7 +15388,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkActingExtInit) return;
   window.__jkActingExtInit = true;
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.1.1";
   const STYLE_ID = "jkActingExtCss";
 
   // ------------------------------------------------------------------ Verified Assets & Streaming Platform Logos
@@ -15936,20 +15936,20 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       .row.jk-act-row{height:auto !important;min-height:74px;padding-top:10px;padding-bottom:10px;align-items:center;box-sizing:border-box}
       .row.jk-act-row .t{min-width:0;display:flex;flex-direction:column;gap:2px}
       .row.jk-act-row .t b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
-      .row.jk-act-row .t span{display:block;line-height:1.3;font-size:13.5px}
+      .row.jk-act-row .t > span{display:block;line-height:1.3;font-size:13.5px}
       .row.jk-act-row .rel{margin-top:4px;line-height:1.25}
-      .row.jk-act-row img.jk-plat-ico{width:42px;height:42px;object-fit:contain;border-radius:6px;flex:none;margin-right:13px;background:transparent}
+      .row.jk-act-row img.jk-plat-ico{width:42px;height:42px;object-fit:contain;border-radius:6px;flex:none;margin-right:13px;background:rgba(255,255,255,.06);padding:2px;box-sizing:border-box}
       .jk-act-tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:rgba(15,23,42,.06);border-bottom:1px solid rgba(148,163,184,.25);scrollbar-width:none}
       .jk-act-tabs::-webkit-scrollbar{display:none}
       .jk-act-tabs button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1.5px solid #334155;background:#fff;color:#1e293b;font:700 11px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:.03em;text-transform:uppercase;border-radius:0;cursor:pointer}
       .jk-act-tabs button img{width:16px;height:16px;object-fit:contain;margin:0;border-radius:2px}
       .jk-act-tabs button.on{background:#111827;color:#fff;border-color:#111827}
-      .jk-act-badge{display:inline-block;padding:1px 5px;font:700 10px/1.3 ui-monospace,monospace;text-transform:uppercase;border:1px solid currentColor;margin-left:5px;vertical-align:middle}
+      .row.jk-act-row .t .jk-act-badge,.jk-act-badge{display:inline-block !important;width:auto !important;white-space:nowrap;padding:1px 5px;font:700 10px/1.3 ui-monospace,monospace !important;text-transform:uppercase;border:1px solid currentColor;margin-left:6px;vertical-align:middle}
       .jk-act-odds{font:700 11px/1.2 ui-monospace,monospace;margin-top:3px}
       .jk-act-odds.hi{color:#15803d}
       .jk-act-odds.mid{color:#b45309}
       .jk-act-odds.lo{color:#b91c1c}
-      .jk-act-pill{display:inline-block;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.04em;margin-right:4px;vertical-align:middle}
+      .row.jk-act-row .t .jk-act-pill,.jk-act-pill{display:inline-block !important;width:auto !important;white-space:nowrap;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace !important;letter-spacing:.04em;margin-left:5px;margin-right:2px;vertical-align:middle}
       .jk-act-pill.warn{background:#991b1b;color:#fff}
       .jk-act-pill.ok{background:#166534;color:#fff}
     `;
@@ -18526,7 +18526,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.2.1 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
+// SOURCE: mod-menu-unified.js (v3.2.2 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -18538,7 +18538,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.2.1";
+  const VERSION = "3.2.2";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
