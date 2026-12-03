@@ -20667,7 +20667,718 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.3.0 - Zero-Radius Mod Menu)
+// SOURCE: casino-consequences.js (v1.0.0 - Casino Heat, Bans & Gambling Addiction)
+currentModule='casino-consequences.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Casino Consequences v1.0.0 — JuanKebab Modpack Edition
+ * Adds realistic gambling consequences directly into NaBlooLife gameplay (no Mod Menu toggles needed):
+ *  - Pit Boss Heat & Casino Bans: winning streaks / big wins raise casino heat -> Pit Boss warning -> security escort & multi-year casino ban
+ *  - Enforced Casino Re-Entry Block: banned casinos are marked (BANNED) on the casino picker with Disguise / Bribe / Pick Another options
+ *  - Real Gambling Addiction: heavy gambling adds "gambling" to native state.addictions (works with native Rehab!) + yearly/weekly craving & partner intervention events
+ *  - 1800s Era safe, inflFx() scaled, saveLife() autosave, clean on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkCasinoConsInit) return;
+  window.__jkCasinoConsInit = true;
+
+  const VERSION = "1.0.0";
+  const E = (code) => `emoji/${code}.png`;
+
+  // ------------------------------------------------------------------ Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const chance = (p) => Math.random() < p;
+  const inflMul = () => {
+    try {
+      return typeof window.inflFx === "function" ? window.inflFx() : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const roundMoney = (v) =>
+    v >= 1e6 ? 1e4 * Math.round(v / 1e4) : v >= 1e4 ? 100 * Math.round(v / 100) : 10 * Math.round(v / 10);
+  const price = (baseUsd) => {
+    let val = Math.round(baseUsd * inflMul());
+    try {
+      if (typeof localPrice === "function") val = localPrice(val);
+    } catch {}
+    return roundMoney(Math.max(10, val));
+  };
+  const fmtMoney = (n) => {
+    try {
+      if (typeof usd === "function") return usd(n);
+    } catch {}
+    const abs = Math.abs(Math.round(Number(n) || 0));
+    return (n < 0 ? "-$" : "$") + abs.toLocaleString("en-US");
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRender = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const addStat = (k, d) => {
+    if (hasState() && state.stats && typeof state.stats[k] === "number") {
+      state.stats[k] = clamp(state.stats[k] + d);
+    }
+  };
+  const getAddictions = () => {
+    if (!hasState()) return [];
+    if (!Array.isArray(state.addictions)) state.addictions = [];
+    return state.addictions;
+  };
+  const hasGamblingAddiction = () =>
+    getAddictions().some((x) => /gambl/i.test(String(x || "")));
+
+  // ------------------------------------------------------------------ State
+  function cState() {
+    if (!hasState()) return null;
+    if (!state.casinoExt || typeof state.casinoExt !== "object") {
+      state.casinoExt = {
+        v: 1,
+        playsAge: -1,
+        playsThisYear: 0,
+        totalPlays: 0,
+        streak: 0,
+        lastCasino: "the local casino",
+        heat: {}, // { [casinoName]: 0..100 }
+        bans: {}, // { [casinoName]: { untilAge, reason } }
+        warned: {}, // { [casinoName]: age }
+        urgeAge: -1,
+        urgeWeekKey: "",
+        lastAgeProcessed: -1,
+      };
+    }
+    const cs = state.casinoExt;
+    if (!cs.heat || typeof cs.heat !== "object") cs.heat = {};
+    if (!cs.bans || typeof cs.bans !== "object") cs.bans = {};
+    if (!cs.warned || typeof cs.warned !== "object") cs.warned = {};
+    if (cs.playsAge !== state.age) {
+      cs.playsAge = state.age;
+      cs.playsThisYear = 0;
+    }
+    return cs;
+  }
+
+  function isBannedAt(casinoName) {
+    const cs = cState();
+    if (!cs || !casinoName) return null;
+    const b = cs.bans[casinoName];
+    if (!b) return null;
+    if (state.age >= b.untilAge) {
+      delete cs.bans[casinoName];
+      return null;
+    }
+    return b;
+  }
+
+  function closeCasinoModal() {
+    try {
+      const evWrap = document.getElementById("evWrap");
+      if (evWrap) evWrap.classList.remove("open");
+      if (typeof snapClose === "function") snapClose();
+    } catch {}
+  }
+
+  // ------------------------------------------------------------------ Pit Boss Warning & Ban Cards
+  function showPitBossWarning(casinoName) {
+    const cs = cState();
+    if (!cs || typeof jCard !== "function") return;
+    cs.warned[casinoName] = state.age;
+    const tipCost = price(Math.min(50000, Math.max(2500, Math.round((state.money || 10000) * 0.01))));
+
+    const openCard = () =>
+      jCard({
+        _jkCasinoCons: true,
+        tag: casinoName,
+        iconSrc: E("1f575-fe0f"),
+        title: "Pit Boss Watching You",
+        lead: `The pit boss at <b>${casinoName}</b> walked over to your table with folded arms. Your hot streak has security checking the ceiling cameras for advantage play.`,
+        rows: [
+          ["Casino", casinoName],
+          ["Suspicion / Heat", `${cs.heat[casinoName] || 0}%`],
+          ["Win Streak", `${cs.streak} in a row`],
+        ],
+        choices: [
+          [
+            "Play It Cool & Switch Tables (-18 Heat)",
+            () => {
+              cs.heat[casinoName] = clamp((cs.heat[casinoName] || 60) - 18);
+              safeSay(`The pit boss at ${casinoName} eyed my winning streak, so I switched tables to cool things down.`);
+              safeSave();
+              notice("Laid Low", `You moved to a quieter table at ${casinoName}. Heat dropped to ${cs.heat[casinoName]}%.`, null, true);
+            },
+          ],
+          [
+            `Slip the Pit Boss a Generous Tip (${fmtMoney(tipCost)} · -35 Heat)`,
+            () => {
+              if ((state.money || 0) < tipCost) {
+                return notice("Short on Cash", `That tip requires ${fmtMoney(tipCost)}.`, null, true);
+              }
+              state.money -= tipCost;
+              cs.heat[casinoName] = clamp((cs.heat[casinoName] || 60) - 35);
+              safeSay(`I tipped the pit boss at ${casinoName} ${fmtMoney(tipCost)} to look the other way.`);
+              safeRender();
+              safeSave();
+              notice("All Smiles", `The pit boss pocketed the chips and waved security off (Heat now ${cs.heat[casinoName]}%).`, null, true);
+            },
+          ],
+          [
+            "Smirk & Keep Pressing Your Luck (+12 Heat)",
+            () => {
+              cs.heat[casinoName] = clamp((cs.heat[casinoName] || 60) + 12);
+              addStat("Happiness", 5);
+              safeSay(`I ignored the pit boss's warning at ${casinoName} and kept betting big.`);
+              safeRender();
+              safeSave();
+              notice("Bold Move", `Security is now watching your every hand (Heat ${cs.heat[casinoName]}%).`, null, true);
+            },
+          ],
+        ],
+      });
+
+    if (typeof queuePopup === "function") queuePopup(openCard);
+    else openCard();
+  }
+
+  function triggerCasinoBan(casinoName) {
+    const cs = cState();
+    if (!cs) return;
+    const years = rint(2, 4);
+    cs.bans[casinoName] = { untilAge: state.age + years, reason: "Excessive winning & suspected advantage play" };
+    cs.heat[casinoName] = 100;
+    cs.streak = 0;
+    closeCasinoModal();
+
+    const bribeCost = price(Math.min(500000, Math.max(25000, Math.round((state.money || 100000) * 0.03))));
+    safeSay(`Security escorted me out of ${casinoName} and banned me for ${years} years for winning too much!`);
+    safeSave();
+
+    const openBan = () => {
+      if (typeof jCard !== "function") return;
+      jCard({
+        _jkCasinoCons: true,
+        tag: "Security Escort",
+        iconSrc: E("1f6ab"),
+        title: `Banned From ${casinoName}!`,
+        lead: `Two burly guards tapped your shoulder at <b>${casinoName}</b>. The casino manager read you the trespass notice: <i>"Your action is no longer welcome here for ${years} years."</i>`,
+        rows: [
+          ["Casino", casinoName],
+          ["Ban Duration", `${years} years (until Age ${state.age + years})`],
+          ["Reason", "Too many consecutive wins / suspected card counting"],
+        ],
+        choices: [
+          [
+            "Cash Out Your Chips & Walk Out Quietly",
+            () => {
+              addStat("Happiness", -3);
+              safeRender();
+              safeSave();
+              notice("Backed Off", `You cashed out your winnings and left ${casinoName}. You can still visit other casinos until the ban expires.`, null, true);
+            },
+          ],
+          [
+            `Bribe the VIP Host (${fmtMoney(bribeCost)} · 55% Lift Ban)`,
+            () => {
+              if ((state.money || 0) < bribeCost) {
+                return notice("Insufficient Funds", `The VIP host wants ${fmtMoney(bribeCost)}.`, null, true);
+              }
+              state.money -= bribeCost;
+              if (chance(0.55)) {
+                delete cs.bans[casinoName];
+                cs.heat[casinoName] = 35;
+                safeSay(`I bribed the VIP host at ${casinoName} (${fmtMoney(bribeCost)}) to erase my casino ban.`);
+                safeRender();
+                safeSave();
+                notice("Ban Erased!", `Your photo vanished from the security binder at ${casinoName}. Watch your heat!`, null, true);
+              } else {
+                cs.bans[casinoName].untilAge += 2;
+                safeSay(`My bribe attempt at ${casinoName} backfired — they extended my ban by 2 more years!`);
+                safeRender();
+                safeSave();
+                notice("Bribe Refused!", `The manager pocketed your pride and added +2 years to your ban (until Age ${cs.bans[casinoName].untilAge}).`, null, true);
+              }
+            },
+          ],
+          [
+            "Make a Scene in Front of the Crowd",
+            () => {
+              addStat("Health", -4);
+              addStat("Happiness", -4);
+              if (window.FL_CELEB && state.celeb) {
+                state.celeb.buzz = clamp(state.celeb.buzz + 10);
+                state.celeb.love = clamp(state.celeb.love - 5);
+              }
+              safeSay(`I caused a scene while security dragged me out of ${casinoName}.`);
+              safeRender();
+              safeSave();
+              notice("Viral Walk-Out", `Bystanders filmed security escorting you out of ${casinoName} (-4 Health).`, null, true);
+            },
+          ],
+        ],
+      });
+    };
+
+    setTimeout(() => {
+      if (typeof queuePopup === "function") queuePopup(openBan);
+      else openBan();
+    }, 180);
+  }
+
+  function showBannedEntryCard(casinoName, originalEnterFn) {
+    const cs = cState();
+    const ban = isBannedAt(casinoName);
+    if (!ban || typeof jCard !== "function") return typeof originalEnterFn === "function" && originalEnterFn();
+
+    const bribeCost = price(Math.min(400000, Math.max(20000, Math.round((state.money || 100000) * 0.025))));
+    jCard({
+      _jkCasinoCons: true,
+      tag: "Trespass Notice",
+      iconSrc: E("1f6ab"),
+      title: `Banned at ${casinoName}`,
+      lead: `Facial recognition flagged you at the entrance of <b>${casinoName}</b>! You're banned until <b>Age ${ban.untilAge}</b> (${ban.reason}).`,
+      choices: [
+        [
+          "Sneak In With Sunglasses & Disguise (35% Chance)",
+          () => {
+            if (chance(0.35)) {
+              cs.heat[casinoName] = 75;
+              safeSay(`I snuck past security at ${casinoName} in a disguise!`);
+              safeSave();
+              if (typeof originalEnterFn === "function") originalEnterFn();
+            } else {
+              ban.untilAge += 1;
+              addStat("Happiness", -5);
+              safeSay(`Security at ${casinoName} spotted through my disguise and added 1 year to my ban.`);
+              safeRender();
+              safeSave();
+              notice("Busted at the Door!", `The bouncer pulled off your sunglasses and extended your ban to Age ${ban.untilAge}.`, null, true);
+            }
+          },
+        ],
+        [
+          `Pay Off Casino Management (${fmtMoney(bribeCost)})`,
+          () => {
+            if ((state.money || 0) < bribeCost) {
+              return notice("Insufficient Funds", `Clearing your name costs ${fmtMoney(bribeCost)}.`, null, true);
+            }
+            state.money -= bribeCost;
+            delete cs.bans[casinoName];
+            cs.heat[casinoName] = 25;
+            safeSay(`I paid ${fmtMoney(bribeCost)} to lift my ban at ${casinoName}.`);
+            safeRender();
+            safeSave();
+            notice("Welcome Back", `${casinoName} lifted your ban. Don't get too greedy!`, () => {
+              if (typeof originalEnterFn === "function") originalEnterFn();
+            }, true);
+          },
+        ],
+        ["Go Somewhere Else", () => {}],
+      ],
+    });
+  }
+
+  // ------------------------------------------------------------------ Gambling Addiction Logic (Native state.addictions)
+  function checkGamblingAddiction(delta) {
+    const cs = cState();
+    if (!cs || hasGamblingAddiction()) return false;
+    // Trigger risk ramps up after 5+ hands/spins in a single year
+    if (cs.playsThisYear < 5) return false;
+    const riskMul = state.risk && state.risk.addiction ? 1 + state.risk.addiction : 1;
+    const bigSwing = Math.abs(delta) >= price(50000) ? 0.08 : 0;
+    const baseProb = Math.min(0.55, (cs.playsThisYear - 4) * 0.075 + bigSwing) * riskMul;
+    if (!chance(baseProb)) return false;
+
+    const list = getAddictions();
+    list.push("gambling");
+    addStat("Happiness", -6);
+    safeSay("I became addicted to gambling after spending way too much time at the casino tables.");
+    safeRender();
+    safeSave();
+
+    const showNotice = () =>
+      notice(
+        "Gambling Addiction",
+        "The rush of the casino tables has hooked you. You are now addicted to <b>gambling</b>!<br><br>It will drain your Health & Happiness each year and trigger late-night urges until you beat it in <b>Activities → Rehab</b>.",
+        null,
+        true,
+      );
+    setTimeout(() => {
+      if (typeof queuePopup === "function") queuePopup(showNotice);
+      else showNotice();
+    }, 220);
+    return true;
+  }
+
+  function showGamblingUrgeEvent() {
+    if (!hasState() || state.dead || state.prison || !hasGamblingAddiction()) return false;
+    if (typeof jCard !== "function") return false;
+    const stake = price(Math.min(500000, Math.max(2000, Math.round((state.money || 10000) * 0.04))));
+    const rehabCost = price(15000);
+    const lover = Array.isArray(state.lovers) ? state.lovers.find((l) => l && !l.dead) : null;
+
+    const openUrge = () =>
+      jCard({
+        _jkCasinoCons: true,
+        tag: "Gambling Addiction",
+        iconSrc: E("1f3b0"),
+        title: "2 AM Casino Craving",
+        lead: `Your hands are itching for the roulette wheel and blackjack felt. You feel an overwhelming urge to blow <b>${fmtMoney(stake)}</b> at an underground high-stakes game tonight.${lover ? `<br><br><b>${lover.first}</b> is worried sick about your gambling habit.` : ""}`,
+        choices: [
+          [
+            "Fight the Urge & Stay Home (-6 Happiness, 20% Self-Recovery)",
+            () => {
+              addStat("Happiness", -6);
+              if (chance(0.2)) {
+                const list = getAddictions();
+                const idx = list.findIndex((x) => /gambl/i.test(String(x)));
+                if (idx >= 0) list.splice(idx, 1);
+                addStat("Happiness", 14);
+                safeSay("I fought off a brutal gambling craving and finally kicked my gambling addiction!");
+                safeRender();
+                safeSave();
+                return notice("Addiction Beaten!", "You conquered the urge and broke free from your gambling addiction!", null, true);
+              }
+              if (lover) lover.rel = clamp((lover.rel || 60) + 4);
+              safeSay("I fought off a strong gambling craving tonight.");
+              safeRender();
+              safeSave();
+              notice("Held Strong", "You stayed home, though the craving left you drained (-6 Happiness).", null, true);
+            },
+          ],
+          [
+            `Give In & Gamble ${fmtMoney(stake)}`,
+            () => {
+              addStat("Health", -4);
+              if (lover) lover.rel = clamp((lover.rel || 60) - 10);
+              if (chance(0.32)) {
+                const win = roundMoney(Math.round(stake * 1.4));
+                state.money = (state.money || 0) + win;
+                addStat("Happiness", 5);
+                safeSay(`I gave in to my gambling addiction at 2 AM and somehow won ${fmtMoney(win)}.`);
+                safeRender();
+                safeSave();
+                notice("Lucky Relapse", `You walked away +${fmtMoney(win)}, but your addiction only tightened its grip (-4 Health${lover ? `, ${lover.first} is upset` : ""}).`, null, true);
+              } else {
+                const loss = Math.min(state.money || 0, stake);
+                state.money = Math.max(0, (state.money || 0) - loss);
+                addStat("Happiness", -10);
+                safeSay(`I relapsed into my gambling addiction at 2 AM and lost ${fmtMoney(loss)}.`);
+                safeRender();
+                safeSave();
+                notice("Painful Loss", `You burned through ${fmtMoney(loss)} before sunrise (-10 Happiness, -4 Health${lover ? `, ${lover.first} is furious` : ""}).`, null, true);
+              }
+            },
+          ],
+          [
+            `Check Into Gambling Rehab (${fmtMoney(rehabCost)} · 75% Cure)`,
+            () => {
+              if ((state.money || 0) < rehabCost) {
+                return notice("Insufficient Funds", `Rehab program costs ${fmtMoney(rehabCost)}.`, null, true);
+              }
+              state.money -= rehabCost;
+              if (chance(0.75)) {
+                const list = getAddictions();
+                const idx = list.findIndex((x) => /gambl/i.test(String(x)));
+                if (idx >= 0) list.splice(idx, 1);
+                addStat("Happiness", 12);
+                addStat("Health", 6);
+                if (lover) lover.rel = clamp((lover.rel || 60) + 12);
+                safeSay(`I completed gambling rehab (${fmtMoney(rehabCost)}) and beat my gambling addiction!`);
+                safeRender();
+                safeSave();
+                notice("Clean & Free!", "You completed rehab and overcame your gambling addiction! (+12 Happiness, +6 Health)", null, true);
+              } else {
+                addStat("Happiness", -4);
+                safeSay("I tried gambling rehab, but I relapsed shortly after.");
+                safeRender();
+                safeSave();
+                notice("Relapsed", "Rehab didn't stick this time. Try again via Activities → Rehab.", null, true);
+              }
+            },
+          ],
+        ],
+      });
+
+    if (typeof queuePopup === "function") queuePopup(openUrge);
+    else openUrge();
+    return true;
+  }
+
+  // ------------------------------------------------------------------ Round Tracking (Win Streak, Heat & Addiction)
+  let lastLifeVal = 0;
+  let lastStamp = "";
+
+  function syncBaseline() {
+    if (!hasState()) return;
+    const stamp = `${state.lifeId || state.first || ""}|${state.birthYear || 0}`;
+    if (stamp !== lastStamp) {
+      lastStamp = stamp;
+      lastLifeVal = Number(state.casinoLife) || 0;
+    }
+  }
+
+  function extractCasinoFromLog(txt) {
+    const m = String(txt || "").match(/\bat\s+([A-Z][A-Za-z0-9'&\-\s]{2,36}?)[.!]\s*$/);
+    return m ? m[1].trim() : null;
+  }
+
+  function onCasinoRoundFinished(delta, detectedCasino) {
+    if (!active || !hasState() || state.dead) return;
+    const cs = cState();
+    const casinoName = detectedCasino || cs.lastCasino || "the local casino";
+    cs.lastCasino = casinoName;
+    cs.playsThisYear += 1;
+    cs.totalPlays += 1;
+
+    if (delta > 0) {
+      cs.streak += 1;
+      const bigBonus = delta >= price(1000000) ? 14 : delta >= price(100000) ? 8 : 3;
+      const streakBonus = Math.min(20, cs.streak * 4);
+      const gain = rint(8, 14) + bigBonus + streakBonus;
+      cs.heat[casinoName] = clamp((cs.heat[casinoName] || 0) + gain);
+
+      // Ban threshold: 90+ Heat and at least 3 wins in a streak (or massive single-session win)
+      if (cs.heat[casinoName] >= 90 && (cs.streak >= 3 || delta >= price(5000000))) {
+        triggerCasinoBan(casinoName);
+        return;
+      }
+      // Pit Boss Warning threshold: 55+ Heat (once per age per casino)
+      if (cs.heat[casinoName] >= 55 && cs.warned[casinoName] !== state.age) {
+        showPitBossWarning(casinoName);
+      }
+    } else if (delta < 0) {
+      cs.streak = 0;
+      cs.heat[casinoName] = clamp((cs.heat[casinoName] || 0) - 5);
+    }
+
+    checkGamblingAddiction(delta);
+    safeSave();
+  }
+
+  function inspectCasinoProgress(logText) {
+    if (!active || !hasState() || state.dead) return;
+    syncBaseline();
+    const cur = Number(state.casinoLife) || 0;
+    const delta = cur - lastLifeVal;
+    if (delta === 0) return;
+    lastLifeVal = cur;
+    const detected = logText ? extractCasinoFromLog(logText) : null;
+    onCasinoRoundFinished(delta, detected);
+  }
+
+  // ------------------------------------------------------------------ Annual & Weekly Hooks
+  function onAgeUpTick() {
+    if (!active || !hasState() || state.dead) return;
+    const cs = cState();
+    if (cs.lastAgeProcessed === state.age) return;
+    cs.lastAgeProcessed = state.age;
+
+    // Cool down heat & expire finished casino bans
+    for (const k of Object.keys(cs.heat)) {
+      cs.heat[k] = clamp((cs.heat[k] || 0) - 20);
+      if (cs.heat[k] <= 0) delete cs.heat[k];
+    }
+    for (const k of Object.keys(cs.bans)) {
+      if (state.age >= cs.bans[k].untilAge) {
+        delete cs.bans[k];
+        safeSay(`My ban at ${k} has finally expired.`);
+      }
+    }
+
+    // Trigger annual gambling addiction craving event (65% chance when addicted)
+    if (hasGamblingAddiction() && cs.urgeAge !== state.age && chance(0.65)) {
+      cs.urgeAge = state.age;
+      showGamblingUrgeEvent();
+    }
+    safeSave();
+  }
+
+  function onWeekTick() {
+    if (!active || !hasState() || state.dead || state.prison) return;
+    if (!hasGamblingAddiction()) return;
+    const cs = cState();
+    const wk = state.weekNo ? `${state.age}:${state.weekNo.n}` : `${state.age}:w`;
+    if (cs.urgeWeekKey === wk) return;
+    cs.urgeWeekKey = wk;
+    if (chance(0.18)) showGamblingUrgeEvent();
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle
+  let active = false;
+  let bootTimer = null;
+  let origJCard = null;
+  let logObs = null;
+  let ageBtnEl = null;
+  let weekBtnEl = null;
+  let ageHandler = null;
+  let weekHandler = null;
+
+  function installHooks() {
+    syncBaseline();
+
+    // 1. Intercept casino picker jCard to enforce active bans & remember chosen casino name
+    if (typeof window.jCard === "function" && !origJCard) {
+      origJCard = window.jCard;
+      window.jCard = function (cfg) {
+        try {
+          if (
+            active &&
+            cfg &&
+            typeof cfg === "object" &&
+            !cfg._jkCasinoCons &&
+            hasState() &&
+            typeof cfg.lead === "string" &&
+            /which\s+local\s+casino|which\s+casino/i.test(cfg.lead) &&
+            Array.isArray(cfg.choices)
+          ) {
+            const cs = cState();
+            const patchedChoices = cfg.choices.map((ch) => {
+              if (!Array.isArray(ch) || typeof ch[0] !== "string" || typeof ch[1] !== "function") return ch;
+              const casinoName = ch[0].trim();
+              const origFn = ch[1];
+              const ban = isBannedAt(casinoName);
+              if (ban) {
+                return [
+                  `${casinoName} (BANNED until Age ${ban.untilAge})`,
+                  () => showBannedEntryCard(casinoName, () => {
+                    cs.lastCasino = casinoName;
+                    origFn();
+                  }),
+                ];
+              }
+              return [
+                casinoName,
+                () => {
+                  cs.lastCasino = casinoName;
+                  origFn();
+                },
+              ];
+            });
+            cfg = { ...cfg, choices: patchedChoices };
+          }
+        } catch (e) {
+          console.warn("[casino-consequences] jCard picker", e);
+        }
+        return origJCard.call(this, cfg);
+      };
+    }
+
+    // 2. Observe #log for newly completed casino rounds (works for both blackjack & 7 casino-games.js games)
+    const logEl = document.getElementById("log");
+    if (logEl && !logObs && typeof MutationObserver === "function") {
+      logObs = new MutationObserver((muts) => {
+        if (!active) return;
+        let lastText = "";
+        for (const m of muts) {
+          for (const node of m.addedNodes || []) {
+            if (node && node.textContent) lastText = node.textContent;
+          }
+        }
+        // Slight delay so Always Win (if enabled) settles state.casinoLife first!
+        setTimeout(() => inspectCasinoProgress(lastText), 40);
+      });
+      logObs.observe(logEl, { childList: true });
+    }
+
+    ageBtnEl = document.getElementById("ageBtn");
+    if (ageBtnEl && !ageHandler) {
+      ageHandler = () => setTimeout(() => onAgeUpTick(), 110);
+      ageBtnEl.addEventListener("click", ageHandler);
+    }
+
+    weekBtnEl = document.getElementById("weekBtn");
+    if (weekBtnEl && !weekHandler) {
+      weekHandler = () => setTimeout(() => onWeekTick(), 110);
+      weekBtnEl.addEventListener("click", weekHandler);
+    }
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origJCard || !logObs || !ageBtnEl) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 150);
+    }
+  }
+
+  function removeHooks() {
+    if (origJCard) {
+      window.jCard = origJCard;
+      origJCard = null;
+    }
+    if (logObs) {
+      logObs.disconnect();
+      logObs = null;
+    }
+    if (ageBtnEl && ageHandler) {
+      ageBtnEl.removeEventListener("click", ageHandler);
+      ageHandler = null;
+      ageBtnEl = null;
+    }
+    if (weekBtnEl && weekHandler) {
+      weekBtnEl.removeEventListener("click", weekHandler);
+      weekHandler = null;
+      weekBtnEl = null;
+    }
+  }
+
+  const mod = {
+    id: "casino-consequences",
+    name: "Casino Heat, Bans & Gambling Addiction",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[casino-consequences] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[casino-consequences] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_CASINO_CONS = {
+    version: VERSION,
+    state: cState,
+    isBannedAt,
+    inspectCasinoProgress,
+    onCasinoRoundFinished,
+    showGamblingUrgeEvent,
+    onAgeUpTick,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: mod-menu-unified.js (v3.3.1 - Zero-Radius Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -20679,7 +21390,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.3.0";
+  const VERSION = "3.3.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
