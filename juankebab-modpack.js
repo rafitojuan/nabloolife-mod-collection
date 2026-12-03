@@ -22265,7 +22265,1248 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.4.0 - Zero-Radius Mod Menu)
+// SOURCE: rental-ext.js (v1.0.0 - Rent Out & Hospitality Extended)
+currentModule='rental-ext.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Rent Out & Hospitality Extended v1.0.0 — JuanKebab Modpack Edition
+ * Expands NaBlooLife's Owned Properties -> Rent Out / Rental system (rentals.js):
+ *  1. Silent Auto File Claim & Auto Repair (zero popup spam on Property Damage; logs cleanly to #log)
+ *  2. Rental Portfolio Dashboard & 1-Click Bulk Rent Out (List All Idle Homes + Rebalance Pricing) in Properties -> Owned
+ *  3. Guest Screening (-60% guest damage) & Security Deposit (absorbs denied claim repair costs)
+ *  4. Co-Host / Hospitality Agency (Local Co-Host, Vacasa/AvantStay, Onefinestay — higher claim odds, auto-maintenance >=80-95%, dynamic pricing)
+ *  5. Superhost Badge (+20% annual rental yield) & Luxury Experience Add-ons (Welcome Champagne, Airport Chauffeur, Concierge, Private Chef)
+ *  6. Real-World VIP & Event Surge Bookings (Netflix/A24 Location Shoot, F1/Coachella/Oscars Surge, Celebrity Private Buyout, Architectural Digest Feature)
+ * - 1800s era safe, inflFx() scaled, sort-menus.js pinned (data-prof / data-nosort), saveLife() autosave, clean on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkRentalExtInit) return;
+  window.__jkRentalExtInit = true;
+
+  const VERSION = "1.0.0";
+  const STYLE_ID = "jkRentalExtCss";
+  const E = (code) => `emoji/${code}.png`;
+
+  // ------------------------------------------------------------------ Safe Game Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const ownedProps = () => (hasState() && Array.isArray(state.props) ? state.props : []);
+  const isOwned = (p) => !!p && ownedProps().includes(p);
+  const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const isOldEraNow = () => {
+    try {
+      if (typeof isOldEra === "function") return !!isOldEra();
+      return hasState() && state.era === "1800s";
+    } catch {
+      return false;
+    }
+  };
+  const inflMul = () => {
+    try {
+      return typeof window.inflFx === "function" ? Number(window.inflFx()) || 1 : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const priceLvl = () => {
+    try {
+      return typeof PRICE_LVL !== "undefined" && hasState() ? Number(PRICE_LVL[state.country] || 1) : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const priceScaled = (baseUsd) => {
+    let val = Math.round(baseUsd * inflMul());
+    try {
+      if (typeof localPrice === "function") val = localPrice(val);
+    } catch {}
+    return Math.max(10, Math.round(val / 10) * 10);
+  };
+  const fmtMoney = (n) => {
+    const v = Math.round(Number(n) || 0);
+    try {
+      if (typeof usd === "function") return usd(v);
+    } catch {}
+    return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US");
+  };
+  const estHomeVal = (p) => {
+    try {
+      if (typeof homeValue === "function") return Math.max(10000, Number(homeValue(p)) || 100000);
+    } catch {}
+    const cond = Math.max(0, Math.min(100, Number(p && p.cond) || 50));
+    return Math.max(10000, Math.round((Number(p && p.price) || 100000) * (0.8 + cond / 250)));
+  };
+  const marketNightly = (p) => {
+    const base = Math.max(Math.round(40 * priceLvl()), 5 * Math.round((45e-5 * estHomeVal(p)) / 5));
+    const fameMul = 1 + ((p && p.rental && p.rental.fame) || 0) / 150;
+    return Math.max(25, 5 * Math.round((base * fameMul) / 5));
+  };
+  const safePlay = (id) => {
+    try {
+      if (typeof play === "function") play(id);
+    } catch {}
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof window.blSaveLife === "function") window.blSaveLife();
+      else if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRenderStats = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const addPlayerFame = (d) => {
+    if (!hasState() || !d) return;
+    if (!state.art) state.art = { fameOn: true, fame: 0 };
+    if (d > 0 && !state.art.fameOn) state.art.fameOn = true;
+    state.art.fame = clamp((Number(state.art.fame) || 0) + d);
+  };
+  const backIconHtml = () => (typeof BACK_ICON !== "undefined" ? BACK_ICON : "‹");
+  const dotsHtml = () => (typeof DOTS !== "undefined" ? DOTS : "");
+  const chevHtml = () => (typeof CHEV !== "undefined" ? CHEV : "›");
+
+  // ------------------------------------------------------------------ Catalog Data (Real-World)
+  const COHOST_TIERS = [
+    {
+      tier: 1,
+      name: "Local Boutique Co-Host",
+      company: "Local Hospitality Co-Host",
+      feePct: 10,
+      claimRate: 0.55,
+      autoMaintainMin: 80,
+      yieldBonus: 0.04,
+      desc: "55% claim approval · Auto-maintains condition ≥80% · 10% revenue share",
+    },
+    {
+      tier: 2,
+      name: "Vacasa / AvantStay Management",
+      company: "Vacasa & AvantStay",
+      feePct: 13,
+      claimRate: 0.72,
+      autoMaintainMin: 88,
+      yieldBonus: 0.1,
+      desc: "72% claim approval · Auto-maintains ≥88% · Dynamic pricing (+10% yield) · 13% fee",
+    },
+    {
+      tier: 3,
+      name: "Onefinestay Luxury Portfolio",
+      company: "Onefinestay",
+      feePct: 16,
+      claimRate: 0.86,
+      autoMaintainMin: 95,
+      yieldBonus: 0.18,
+      desc: "86% claim approval · Auto-maintains ≥95% · Luxury ADR boost (+18% yield) · 16% fee",
+    },
+  ];
+
+  const DEPOSIT_TIERS = [
+    { id: 0, label: "No Security Deposit", maxCover: 0, pctCover: 0, desc: "No guest deposit hold" },
+    { id: 1, label: "Standard Deposit ($1,000 hold)", maxCover: 1000, pctCover: 0.5, desc: "Covers 50% of denied repair claims (up to $1,000)" },
+    { id: 2, label: "Luxury Deposit ($3,500 hold)", maxCover: 3500, pctCover: 1.0, desc: "Covers up to 100% of denied repair claims (up to $3,500)" },
+  ];
+
+  const LUXURY_ADDONS = [
+    {
+      id: "welcome",
+      name: "Welcome Champagne & Artisan Basket",
+      icon: E("1f37e"),
+      setupBase: 2500,
+      perStayBase: 45,
+      minVal: 0,
+      desc: "Curated Moët & local treats for every check-in (+rating & extra fee/stay)",
+    },
+    {
+      id: "chauffeur",
+      name: "Private Airport Chauffeur",
+      icon: E("1f698"),
+      setupBase: 15000,
+      perStayBase: 140,
+      minVal: 150000,
+      desc: "Black-car Mercedes S-Class airport transfers for guests",
+    },
+    {
+      id: "concierge",
+      name: "24/7 Personal Concierge",
+      icon: E("1f4bc"),
+      setupBase: 25000,
+      perStayBase: 220,
+      minVal: 300000,
+      desc: "VIP restaurant bookings, yacht charters & itinerary planning",
+    },
+    {
+      id: "chef",
+      name: "In-Villa Private Chef Service",
+      icon: E("1f373"),
+      setupBase: 60000,
+      perStayBase: 460,
+      minVal: 800000,
+      desc: "Michelin-trained private dining option for luxury estates & villas",
+    },
+  ];
+
+  const REAL_STUDIOS = ["Netflix", "A24", "HBO", "Apple TV+", "Warner Bros.", "Universal Pictures", "Disney+"];
+  const REAL_SHOWS = ["Succession", "The White Lotus", "Stranger Things", "Euphoria", "Selling Sunset", "Emily in Paris", "Severance", "Knives Out"];
+  const REAL_EVENTS = [
+    { name: "Formula 1 Grand Prix Weekend", mult: 2.8 },
+    { name: "Coachella Festival Week", mult: 2.5 },
+    { name: "Academy Awards (Oscars) Week", mult: 3.0 },
+    { name: "Paris & Milan Fashion Week Surge", mult: 2.6 },
+    { name: "FIFA World Cup Fan Surge", mult: 3.2 },
+    { name: "Super Bowl Weekend", mult: 2.9 },
+  ];
+  const REAL_VIPS = [
+    "Taylor Swift", "Leonardo DiCaprio", "Rihanna", "LeBron James", "Zendaya",
+    "Beyoncé", "Kylian Mbappé", "Drake", "Margot Robbie", "Pedro Pascal", "Billie Eilish",
+  ];
+
+  // ------------------------------------------------------------------ State Initializers
+  function rxState() {
+    if (!hasState()) return null;
+    if (!state.rentalExt || typeof state.rentalExt !== "object") {
+      state.rentalExt = {
+        v: 1,
+        autoClaim: true,
+        screening: "standard",
+        depositTier: 0,
+        coHost: null,
+        lastProcessedAge: -1,
+        stats: {
+          claimsApproved: 0,
+          claimsDenied: 0,
+          screenBlocked: 0,
+          repairPaid: 0,
+          depositSaved: 0,
+          addonEarned: 0,
+          superhostEarned: 0,
+          surgeEarned: 0,
+        },
+      };
+    }
+    const r = state.rentalExt;
+    if (typeof r.autoClaim !== "boolean") r.autoClaim = true;
+    if (!r.screening) r.screening = "standard";
+    if (typeof r.depositTier !== "number") r.depositTier = 0;
+    if (!r.stats || typeof r.stats !== "object") {
+      r.stats = { claimsApproved: 0, claimsDenied: 0, screenBlocked: 0, repairPaid: 0, depositSaved: 0, addonEarned: 0, superhostEarned: 0, surgeEarned: 0 };
+    }
+    return r;
+  }
+
+  function propExt(p) {
+    if (!p || typeof p !== "object") return null;
+    if (!p.rentalExt || typeof p.rentalExt !== "object") {
+      p.rentalExt = { superhost: false, superStreak: 0, addons: {} };
+    }
+    if (!p.rentalExt.addons || typeof p.rentalExt.addons !== "object") p.rentalExt.addons = {};
+    return p.rentalExt;
+  }
+
+  const listedProps = () => ownedProps().filter((p) => p && p.rental && p.rental.listed);
+  const idleEligibleProps = () =>
+    ownedProps().filter((p) => {
+      if (!p || (p.rental && p.rental.listed)) return false;
+      const cond = Number(p.cond) || 0;
+      if (p.rental && p.rental.delisted) return cond >= 80;
+      return cond >= 35;
+    });
+  const isPlatformBanned = (plat) => {
+    const strikes = (hasState() && state.rentStrikes) || {};
+    return (Number(strikes[plat]) || 0) >= 2;
+  };
+  const bestAvailablePlatform = () => {
+    for (const plat of ["Airbnb", "Vrbo", "Booking.com"]) {
+      if (!isPlatformBanned(plat)) return plat;
+    }
+    return null;
+  };
+
+  // ------------------------------------------------------------------ CSS
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const el = document.createElement("style");
+    el.id = STYLE_ID;
+    el.textContent = `
+      .row.jk-rx-row{height:auto !important;min-height:74px;padding:10px 14px;align-items:center}
+      .row.jk-rx-row .t{min-width:0;display:flex;flex-direction:column;gap:2px}
+      .row.jk-rx-row .t b{display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:1.25}
+      .row.jk-rx-row .t > span{display:block;white-space:normal;line-height:1.3}
+      .jk-rx-pill{display:inline-block !important;width:auto !important;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.35px;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.16);color:#38bdf8;border:1px solid rgba(56,189,248,.38)}
+      .jk-rx-pill.ok{background:rgba(34,197,94,.16);color:#22c55e;border-color:rgba(34,197,94,.38)}
+      .jk-rx-pill.gold{background:rgba(245,158,11,.18);color:#f59e0b;border-color:rgba(245,158,11,.42)}
+    `;
+    document.head.appendChild(el);
+  }
+
+  // ------------------------------------------------------------------ 1. SILENT AUTO FILE CLAIM -> AUTO REPAIR
+  function parseMoneyAmount(str) {
+    const raw = String(str || "");
+    // Support standard ($1,200), dot-thousands (1.200.000), and compact K/M/B ($1.2K)
+    const m = raw.match(/([0-9][0-9,\.]*)\s*([KMBT])?(?![a-zA-Z])/i);
+    if (!m) return 0;
+    let numStr = m[1];
+    const suf = (m[2] || "").toUpperCase();
+    if (suf) {
+      numStr = numStr.replace(/,/g, "");
+      const mult = suf === "K" ? 1e3 : suf === "M" ? 1e6 : suf === "B" ? 1e9 : 1e12;
+      const val = Number(numStr) * mult;
+      return Number.isFinite(val) ? Math.round(val) : 0;
+    }
+    // If multiple dots (e.g. 1.200.000) or dot followed by exactly 3 digits without commas, treat dot as thousands separator
+    if (/^\d{1,3}(\.\d{3})+$/.test(numStr)) numStr = numStr.replace(/\./g, "");
+    else numStr = numStr.replace(/,/g, "");
+    const num = Number(numStr);
+    return Number.isFinite(num) ? Math.round(num) : 0;
+  }
+
+  function handleSilentDamageIncident(cfg) {
+    const rx = rxState();
+    if (!rx || !rx.autoClaim) return false;
+
+    const rows = Array.isArray(cfg.rows) ? cfg.rows : [];
+    const propRow = rows.find((r) => Array.isArray(r) && /^Property$/i.test(String(r[0])));
+    const platRow = rows.find((r) => Array.isArray(r) && /^Platform$/i.test(String(r[0])));
+    const propLabel = propRow ? String(propRow[1]) : "rental property";
+    const platform = platRow ? String(platRow[1]) : "Airbnb";
+
+    // Parse repair cost from first choice "Repair it ($1,200)" or lead text
+    const repairChoice = Array.isArray(cfg.choices) && cfg.choices[0] ? String(cfg.choices[0][0] || "") : "";
+    let cost = parseMoneyAmount(repairChoice);
+    if (!cost) cost = parseMoneyAmount(cfg.lead);
+    if (cost <= 0) return false;
+
+    const prop = ownedProps().find((p) => p && (p.title === propLabel || p.name === propLabel)) || null;
+
+    // A. Strict Guest Screening prevents 60% of damage incidents upfront!
+    if (rx.screening === "strict" && chance(0.6)) {
+      rx.stats.screenBlocked = (rx.stats.screenBlocked || 0) + 1;
+      safeSay(`Strict guest screening blocked a high-risk booking at my ${propLabel.toLowerCase()}, preventing ${fmtMoney(cost)} in potential damage.`);
+      safeSave();
+      return true;
+    }
+
+    // B. Auto File Claim with platform (40% vanilla base, boosted by Co-Host tier)
+    const claimOdds = rx.coHost && rx.coHost.claimRate ? rx.coHost.claimRate : 0.4;
+    if (chance(claimOdds)) {
+      rx.stats.claimsApproved = (rx.stats.claimsApproved || 0) + 1;
+      safeSay(`${platform} approved my automatic damage claim (${fmtMoney(cost)}) for ${propLabel}.`);
+      safeSave();
+      return true;
+    }
+
+    // C. Claim denied -> apply Security Deposit absorption, then Auto Repair from bank balance
+    rx.stats.claimsDenied = (rx.stats.claimsDenied || 0) + 1;
+    const dep = DEPOSIT_TIERS[rx.depositTier] || DEPOSIT_TIERS[0];
+    const depCover = dep.maxCover > 0 ? Math.min(cost, Math.round(priceScaled(dep.maxCover)), Math.round(cost * dep.pctCover)) : 0;
+    const oop = Math.max(0, cost - depCover);
+
+    if (depCover > 0) {
+      rx.stats.depositSaved = (rx.stats.depositSaved || 0) + depCover;
+    }
+
+    if (oop === 0) {
+      safeSay(`${platform} denied my damage claim for ${propLabel}, but the guest's security deposit covered the full ${fmtMoney(cost)} repair.`);
+      safeSave();
+      return true;
+    }
+
+    if ((Number(state.money) || 0) >= oop) {
+      state.money -= oop;
+      rx.stats.repairPaid = (rx.stats.repairPaid || 0) + oop;
+      if (prop && prop.rental && prop.rental.unfixed > 0) prop.rental.unfixed = Math.max(0, prop.rental.unfixed - 1);
+      safeSay(
+        depCover > 0
+          ? `${platform} denied my damage claim for ${propLabel} (${fmtMoney(cost)}). Security deposit covered ${fmtMoney(depCover)} and I auto-repaired the remaining ${fmtMoney(oop)}.`
+          : `${platform} denied my damage claim for ${propLabel}, so I automatically paid ${fmtMoney(oop)} to repair it right away.`,
+      );
+      safeRenderStats();
+      safeSave();
+      return true;
+    }
+
+    // Only fall back to native popup if player genuinely lacks the cash to cover out-of-pocket repair
+    return false;
+  }
+
+  // ------------------------------------------------------------------ 2. BULK RENT OUT & PORTFOLIO OPTIMIZATION
+  function buildOptimalRentalObj(p, plat) {
+    const night = marketNightly(p);
+    const lvl = priceLvl();
+    const r5 = (n) => Math.max(5, 5 * Math.round(n / 5));
+    const hasPool = Array.isArray(p.amen) && (p.amen.includes("pool") || p.amen.includes("infinity") || p.amen.includes("heatedpool"));
+    const hasTub = Array.isArray(p.amen) && p.amen.includes("hottub");
+    const isIconic = estHomeVal(p) >= 2e6 || /castle|palace|mansion|villa|penthouse|estate/i.test(String(p.name || ""));
+    const existing = p.rental || { earned: 0, years: 0 };
+    return {
+      ...existing,
+      platform: plat,
+      title: existing.title || `${isIconic ? "Luxury" : "Cozy"} ${p.name}`,
+      space: "Entire home",
+      guests: Math.min(16, Math.max(2, 2 * (Number(p.br) || 2))),
+      beds: Math.max(1, Number(p.br) || 2),
+      desc: existing.desc || `Professionally managed ${String(p.name || "home").toLowerCase()} with curated amenities`,
+      am: {
+        wifi: true,
+        tv: true,
+        ac: true,
+        kitchen: true,
+        washer: true,
+        parking: true,
+        pool: hasPool,
+        hottub: hasTub,
+        petok: false,
+      },
+      price: night,
+      weekend: 0.2,
+      weekly: 0.1,
+      monthly: 0.2,
+      smart: true,
+      clean: Math.max(Math.round(40 * lvl), r5(night * 0.15)),
+      petFee: Math.max(Math.round(25 * lvl), r5(night * 0.08)),
+      extraFee: Math.max(Math.round(15 * lvl), r5(night * 0.04)),
+      open: "All year",
+      minN: 2,
+      maxN: 30,
+      notice: "1 day",
+      instant: true,
+      pets: false,
+      smoking: false,
+      parties: false,
+      checkin: "3:00 PM – 10:00 PM",
+      checkout: "11:00 AM",
+      cancel: "Moderate",
+      rules: "No parties, no smoking. Quiet hours after 10 PM.",
+      listed: true,
+      delisted: null,
+      since: existing.since || state.age,
+      revs: Array.isArray(existing.revs) ? existing.revs : [],
+      rating: existing.rating ?? null,
+      unfixed: 0,
+      ...(isIconic ? { fame: Math.max(existing.fame || 0, rint(20, 35)) } : {}),
+    };
+  }
+
+  function openBulkListCard() {
+    const idle = idleEligibleProps();
+    const plat = bestAvailablePlatform();
+    if (!plat) {
+      return notice("Banned Everywhere", "All rental platforms (Airbnb, Vrbo, Booking.com) have banned your account.", openRentalHub, true);
+    }
+    if (!idle.length) {
+      return notice(
+        "No Idle Eligible Homes",
+        "All eligible properties (Condition ≥35%, or ≥80% if previously delisted) are already listed! Use <b>Renovate All</b> first if any homes are run-down.",
+        openRentalHub,
+        true,
+      );
+    }
+
+    const estYearly = idle.reduce((sum, p) => sum + Math.round(marketNightly(p) * 185), 0);
+    const preview = idle
+      .slice(0, 6)
+      .map((p) => esc(p.title || p.name))
+      .join(", ");
+    const more = idle.length > 6 ? ` <i>+${idle.length - 6} more</i>` : "";
+
+    jCard({
+      tag: "Bulk Rent Out",
+      iconSrc: "rent/key.png",
+      title: `List All ${idle.length} Idle Properties`,
+      close: openRentalHub,
+      lead: `Publish <b>${idle.length}</b> idle ${idle.length === 1 ? "property" : "properties"} on <b>${plat}</b> with optimal Smart Pricing, Instant Book, and No-Parties rules:<br><br>${preview}${more}`,
+      rows: [
+        ["Platform", plat],
+        ["Properties Ready", String(idle.length)],
+        ["Est. Combined Annual Gross", `~${fmtMoney(estYearly)}/yr`],
+      ],
+      choices: [
+        [
+          `Publish All ${idle.length} Listings Now`,
+          () => {
+            idle.forEach((p) => {
+              p.rental = buildOptimalRentalObj(p, plat);
+              delete p.rentDraft;
+              delete p.rental.estCache;
+              if (p.forSale) p.forSale = null;
+            });
+            safeSay(`I bulk-listed ${idle.length} properties on ${plat} with Smart Pricing and safe house rules.`);
+            safeSave();
+            notice(
+              "Bulk Listings Live!",
+              `Published <b>${idle.length}</b> ${idle.length === 1 ? "property" : "properties"} on <b>${plat}</b>! They will start generating annual bookings on your next Age Up.`,
+              openRentalHub,
+              true,
+            );
+          },
+          "green",
+        ],
+        ["Cancel", openRentalHub, "gray"],
+      ],
+    });
+  }
+
+  function rebalanceAllListings() {
+    const activeList = listedProps();
+    if (!activeList.length) {
+      return notice("No Active Listings", "List at least one property first.", openRentalHub, true);
+    }
+    activeList.forEach((p) => {
+      const r = p.rental;
+      r.price = marketNightly(p);
+      r.smart = true;
+      r.instant = true;
+      r.parties = false;
+      r.smoking = false;
+      delete r.estCache;
+    });
+    safeSay(`I optimized Smart Pricing & safe house rules across all ${activeList.length} active rental listings.`);
+    safeSave();
+    notice(
+      "Portfolio Optimized!",
+      `Updated nightly rates, Smart Pricing, and anti-damage house rules (no parties/smoking) across <b>${activeList.length}</b> active listings.`,
+      openRentalHub,
+      true,
+    );
+  }
+
+  // ------------------------------------------------------------------ 3. SCREENING, DEPOSIT & CO-HOST SCREENS
+  function openProtectionScreen() {
+    const rx = rxState();
+    sTitle.textContent = "PROTECTION & SCREENING";
+    sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openRentalHub;
+    sList.dataset.nosort = "1";
+
+    const dep = DEPOSIT_TIERS[rx.depositTier] || DEPOSIT_TIERS[0];
+    sList.innerHTML =
+      '<div class="sec">Automated Damage Protection</div>' +
+      `<div class="row jk-rx-row" data-pr="autoclaim"><img src="${E("2705")}" alt=""><div class="t"><b>Auto File Claim &amp; Auto Repair <span class="jk-rx-pill ${rx.autoClaim ? "ok" : ""}">${rx.autoClaim ? "ON" : "OFF"}</span></b><span>Automatically files platform claim; if denied, uses deposit &amp; bank funds silently in log (0 popup spam)</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-rx-row" data-pr="screen"><img src="${E("1f6e1-fe0f")}" alt=""><div class="t"><b>Guest Screening <span class="jk-rx-pill ${rx.screening === "strict" ? "ok" : ""}">${rx.screening === "strict" ? "STRICT (-60% DMG)" : "STANDARD"}</span></b><span>${rx.screening === "strict" ? "ID + verified review check blocks 60% of destructive guests upfront" : "Tap to enable Strict Guest Screening (-60% guest damage incidents)"}</span></div>${dotsHtml()}</div>` +
+      '<div class="sec">Security Deposit Hold (Absorbs Denied Claims)</div>' +
+      DEPOSIT_TIERS.map(
+        (d) =>
+          `<div class="row jk-rx-row" data-dep="${d.id}"><img src="${E("1f4b0")}" alt=""><div class="t"><b>${esc(d.label)} ${rx.depositTier === d.id ? '<span class="jk-rx-pill ok">ACTIVE</span>' : ""}</b><span>${esc(d.desc)}</span></div>${dotsHtml()}</div>`,
+      ).join("") +
+      '<div class="sec">Lifetime Protection Stats</div>' +
+      `<div class="row jk-rx-row" data-prof="1"><img src="${E("1f4c8")}" alt=""><div class="t"><b>Damage &amp; Claim Summary</b><span>Claims Approved: ${rx.stats.claimsApproved || 0} · Denied: ${rx.stats.claimsDenied || 0} · Screened Out: ${rx.stats.screenBlocked || 0} · Deposit Saved: ${fmtMoney(rx.stats.depositSaved || 0)} · Auto-Repairs: ${fmtMoney(rx.stats.repairPaid || 0)}</span></div></div>`;
+
+    sList.scrollTop = 0;
+    sList.querySelector('[data-pr="autoclaim"]').onclick = () => {
+      safePlay("choice");
+      rx.autoClaim = !rx.autoClaim;
+      safeSave();
+      openProtectionScreen();
+    };
+    sList.querySelector('[data-pr="screen"]').onclick = () => {
+      safePlay("choice");
+      rx.screening = rx.screening === "strict" ? "standard" : "strict";
+      safeSay(rx.screening === "strict" ? "I enabled Strict Guest Screening across my short-term rentals." : "I switched guest screening back to Standard.");
+      safeSave();
+      openProtectionScreen();
+    };
+    sList.querySelectorAll("[data-dep]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        rx.depositTier = Number(el.dataset.dep);
+        const chosen = DEPOSIT_TIERS[rx.depositTier];
+        safeSay(`I set my rental security deposit policy to ${chosen.label}.`);
+        safeSave();
+        openProtectionScreen();
+      };
+    });
+  }
+
+  function openCoHostScreen() {
+    const rx = rxState();
+    sTitle.textContent = "CO-HOST AGENCY";
+    sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openRentalHub;
+    sList.dataset.nosort = "1";
+
+    const cur = rx.coHost;
+    sList.innerHTML =
+      `<div class="row jk-rx-row" data-prof="1"><img src="${E("1f4bc")}" alt=""><div class="t"><b>${cur ? esc(cur.name) : "Self-Managed (No Co-Host)"} <span class="jk-rx-pill ${cur ? "ok" : ""}">${cur ? `${cur.feePct}% FEE` : "0% FEE"}</span></b><span>${cur ? `Claim Approval ${Math.round(cur.claimRate * 100)}% · Auto-Maintain ≥${cur.autoMaintainMin}% · +${Math.round(cur.yieldBonus * 100)}% Yield Boost` : "Hire a hospitality agency to automate maintenance, boost claim approval up to 86%, and increase nightly yield."}</span></div></div>` +
+      '<div class="sec">Available Hospitality Agencies</div>' +
+      COHOST_TIERS.map((t) => {
+        const isCur = cur && cur.tier === t.tier;
+        return `<div class="row jk-rx-row" data-ch="${t.tier}"><img src="${E("1f4bc")}" alt=""><div class="t"><b>${esc(t.name)} <span class="jk-rx-pill ${isCur ? "ok" : "gold"}">${isCur ? "HIRED" : `${t.feePct}% FEE`}</span></b><span>${esc(t.desc)}</span></div>${dotsHtml()}</div>`;
+      }).join("") +
+      (cur
+        ? `<div class="sec">Management</div><div class="row jk-rx-row" data-ch="fire"><img src="${E("1f527")}" alt=""><div class="t"><b>Dismiss ${esc(cur.company)}</b><span>Switch back to self-management (0% fee, 40% base claim approval)</span></div>${dotsHtml()}</div>`
+        : "");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-ch]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const val = el.dataset.ch;
+        if (val === "fire") {
+          const oldName = rx.coHost ? rx.coHost.name : "Co-Host";
+          rx.coHost = null;
+          safeSay(`I ended my hospitality management contract with ${oldName}.`);
+          safeSave();
+          return notice("Contract Ended", `You dismissed <b>${esc(oldName)}</b> and returned to self-management.`, openCoHostScreen, true);
+        }
+        const chosen = COHOST_TIERS.find((x) => x.tier === Number(val));
+        if (!chosen) return;
+        rx.coHost = { ...chosen };
+        safeSay(`I hired ${chosen.name} (${chosen.feePct}% revenue share) to manage my rental portfolio.`);
+        safeSave();
+        notice(
+          "Agency Hired!",
+          `<b>${esc(chosen.name)}</b> now manages your rentals!<br><br>• Claim approval rate: <b>${Math.round(chosen.claimRate * 100)}%</b><br>• Auto-maintenance floor: <b>${chosen.autoMaintainMin}% condition</b><br>• Yield boost: <b>+${Math.round(chosen.yieldBonus * 100)}%</b>`,
+          openCoHostScreen,
+          true,
+        );
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ 4. LUXURY EXPERIENCE ADD-ONS (Per Property)
+  function openPropertyAddonsScreen(p, backFn) {
+    if (!isOwned(p)) return openRentalHub();
+    const px = propExt(p);
+    const val = estHomeVal(p);
+    sTitle.textContent = "HOSPITALITY ADD-ONS";
+    sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = backFn || openRentalHub;
+    sList.dataset.nosort = "1";
+
+    const enabledCount = LUXURY_ADDONS.filter((a) => px.addons[a.id]).length;
+    const estStayBonus = LUXURY_ADDONS.reduce((s, a) => s + (px.addons[a.id] ? priceScaled(a.perStayBase) : 0), 0);
+
+    sList.innerHTML =
+      `<div class="row jk-rx-row" data-prof="1"><img src="houses/${esc(p.sprite || "house")}.png" alt=""><div class="t"><b>${esc(p.title || p.name)} ${px.superhost ? '<span class="jk-rx-pill gold">SUPERHOST</span>' : ""}</b><span>${enabledCount}/${LUXURY_ADDONS.length} Luxury Add-ons active · +${fmtMoney(estStayBonus)}/stay extra profit</span></div></div>` +
+      '<div class="sec">Luxury Guest Experience Add-ons (One-Time Setup)</div>' +
+      LUXURY_ADDONS.map((a) => {
+        const activeOn = !!px.addons[a.id];
+        const setupCost = priceScaled(a.setupBase);
+        const stayPay = priceScaled(a.perStayBase);
+        const locked = !activeOn && val < a.minVal;
+        const badge = activeOn
+          ? `<span class="jk-rx-pill ok">ACTIVE · +${fmtMoney(stayPay)}/STAY</span>`
+          : locked
+            ? `<span class="jk-rx-pill">REQ ${fmtMoney(a.minVal)} HOME</span>`
+            : `<span class="jk-rx-pill gold">${fmtMoney(setupCost)}</span>`;
+        return `<div class="row jk-rx-row${locked ? " dis" : ""}" data-ad="${a.id}"><img src="${a.icon}" alt=""><div class="t"><b>${esc(a.name)} ${badge}</b><span>${esc(a.desc)}</span></div>${dotsHtml()}</div>`;
+      }).join("");
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-ad]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const ad = LUXURY_ADDONS.find((a) => a.id === el.dataset.ad);
+        if (!ad) return;
+        if (px.addons[ad.id]) {
+          return jCard({
+            tag: "Hospitality Add-on",
+            iconSrc: ad.icon,
+            title: ad.name,
+            close: () => openPropertyAddonsScreen(p, backFn),
+            lead: `<b>${esc(ad.name)}</b> is active at ${esc(p.title || p.name)}, generating +${fmtMoney(priceScaled(ad.perStayBase))}/stay.`,
+            choices: [
+              [
+                "Disable Add-on",
+                () => {
+                  px.addons[ad.id] = false;
+                  safeSave();
+                  openPropertyAddonsScreen(p, backFn);
+                },
+                "gray",
+              ],
+              ["Keep Active", () => openPropertyAddonsScreen(p, backFn), "green"],
+            ],
+          });
+        }
+        const cost = priceScaled(ad.setupBase);
+        jCard({
+          tag: "Hospitality Add-on",
+          iconSrc: ad.icon,
+          title: `Unlock ${ad.name}`,
+          close: () => openPropertyAddonsScreen(p, backFn),
+          lead: `${esc(ad.desc)}<br><br>Generates <b>+${fmtMoney(priceScaled(ad.perStayBase))}</b> extra net profit per guest stay.`,
+          rows: [
+            ["Property", esc(p.title || p.name)],
+            ["One-Time Setup", fmtMoney(cost)],
+            ["Bank Balance", fmtMoney(state.money)],
+          ],
+          choices: [
+            [
+              `Unlock (${fmtMoney(cost)})`,
+              () => {
+                if ((Number(state.money) || 0) < cost) {
+                  return notice("Insufficient Funds", `You need ${fmtMoney(cost)} to set up ${ad.name}.`, () => openPropertyAddonsScreen(p, backFn), true);
+                }
+                state.money -= cost;
+                px.addons[ad.id] = true;
+                safeSay(`I added ${ad.name} to my rental at ${p.title || p.name} (${fmtMoney(cost)}).`);
+                safeRenderStats();
+                safeSave();
+                notice("Add-on Activated!", `<b>${esc(ad.name)}</b> is now live at ${esc(p.title || p.name)}!`, () => openPropertyAddonsScreen(p, backFn), true);
+              },
+              "green",
+            ],
+            ["Cancel", () => openPropertyAddonsScreen(p, backFn), "gray"],
+          ],
+        });
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ 5. RENTAL PORTFOLIO HUB SCREEN
+  function openRentalHub() {
+    if (!hasState() || isOldEraNow()) return;
+    injectStyles();
+    const rx = rxState();
+    const listed = listedProps();
+    const idle = idleEligibleProps();
+    const annualNet = listed.reduce((s, p) => s + (Number(p.rental.lastNet) || 0), 0);
+    const superCount = listed.filter((p) => propExt(p).superhost).length;
+    const rated = listed.filter((p) => p.rental.rating != null);
+    const avgRating = rated.length ? (rated.reduce((s, p) => s + p.rental.rating, 0) / rated.length).toFixed(2) : "—";
+
+    sTitle.textContent = "RENTAL HUB";
+    sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = () => {
+      delete sList.dataset.nosort;
+      if (typeof window.openProperties === "function") window.openProperties();
+    };
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      `<div class="row jk-rx-row" data-prof="1"><img src="rent/key.png" alt=""><div class="t"><b>Hospitality Portfolio <span class="jk-rx-pill ${rx.autoClaim ? "ok" : ""}">${rx.autoClaim ? "AUTO-CLAIM ON" : "AUTO-CLAIM OFF"}</span>${superCount ? `<span class="jk-rx-pill gold">${superCount} SUPERHOST</span>` : ""}</b><span>${listed.length} active listings · Last yr: ${fmtMoney(annualNet)} · Avg Rating: ${avgRating} ★ · Bonus earned: ${fmtMoney((rx.stats.addonEarned || 0) + (rx.stats.superhostEarned || 0) + (rx.stats.surgeEarned || 0))}</span></div></div>` +
+      '<div class="sec">Portfolio Actions</div>' +
+      `<div class="row jk-rx-row${idle.length ? "" : " dis"}" data-rh="bulk"><img src="${E("1f3e0")}" alt=""><div class="t"><b>List All Idle Homes <span class="jk-rx-pill ${idle.length ? "ok" : ""}">${idle.length} READY</span></b><span>${idle.length ? `1-click publish ${idle.length} eligible properties with Smart Pricing &amp; safe rules` : "All eligible properties are already listed"}</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-rx-row${listed.length ? "" : " dis"}" data-rh="rebalance"><img src="${E("1f4c8")}" alt=""><div class="t"><b>Optimize Pricing &amp; Safe Rules All</b><span>Sync Smart Pricing to current value/fame &amp; ban parties/smoking across all listings</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-rx-row" data-rh="protect"><img src="${E("1f6e1-fe0f")}" alt=""><div class="t"><b>Auto-Claim, Screening &amp; Deposit <span class="jk-rx-pill ${rx.screening === "strict" ? "ok" : ""}">${rx.screening === "strict" ? "STRICT" : "STD"} · DEP T${rx.depositTier}</span></b><span>Auto File Claim → Auto Repair (${rx.autoClaim ? "ON" : "OFF"}), Guest Screening &amp; Security Deposit</span></div>${chevHtml()}</div>` +
+      `<div class="row jk-rx-row" data-rh="cohost"><img src="${E("1f4bc")}" alt=""><div class="t"><b>Co-Host Hospitality Agency <span class="jk-rx-pill ${rx.coHost ? "ok" : ""}">${rx.coHost ? rx.coHost.company.toUpperCase() : "NONE"}</span></b><span>${rx.coHost ? `${Math.round(rx.coHost.claimRate * 100)}% claim rate · Auto-Maintain ≥${rx.coHost.autoMaintainMin}% · +${Math.round(rx.coHost.yieldBonus * 100)}% yield` : "Hire Vacasa, AvantStay or Onefinestay to automate your portfolio"}</span></div>${chevHtml()}</div>` +
+      '<div class="sec">Active Listings &amp; Luxury Add-ons</div>' +
+      (listed.length
+        ? listed
+            .map((p, idx) => {
+              const r = p.rental;
+              const px = propExt(p);
+              const adCount = LUXURY_ADDONS.filter((a) => px.addons[a.id]).length;
+              const shBadge = px.superhost ? '<span class="jk-rx-pill gold">SUPERHOST</span>' : "";
+              const adBadge = adCount ? `<span class="jk-rx-pill ok">${adCount} ADD-ONS</span>` : "";
+              return `<div class="row jk-rx-row" data-rl="${idx}"><img src="houses/${esc(p.sprite || "house")}.png" alt=""><div class="t"><b>${esc(r.title || p.name)} ${shBadge}${adBadge}</b><span>${esc(r.platform)} · ${fmtMoney(r.price)}/night · ${r.rating != null ? r.rating.toFixed(1) + "★" : "New"} · Cond ${p.cond}% · Last yr ${fmtMoney(r.lastNet || 0)}</span></div>${chevHtml()}</div>`;
+            })
+            .join("")
+        : '<div class="row jk-rx-row dis"><img src="rent/key.png" alt=""><div class="t"><b>No Active Listings</b><span>Use "List All Idle Homes" above or open any owned property to rent it out</span></div></div>');
+
+    sList.scrollTop = 0;
+    screen.classList.add("open");
+
+    sList.querySelector('[data-rh="bulk"]').onclick = () => {
+      safePlay("choice");
+      openBulkListCard();
+    };
+    sList.querySelector('[data-rh="rebalance"]').onclick = () => {
+      safePlay("choice");
+      rebalanceAllListings();
+    };
+    sList.querySelector('[data-rh="protect"]').onclick = () => {
+      safePlay("choice");
+      openProtectionScreen();
+    };
+    sList.querySelector('[data-rh="cohost"]').onclick = () => {
+      safePlay("choice");
+      openCoHostScreen();
+    };
+    sList.querySelectorAll("[data-rl]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const p = listed[Number(el.dataset.rl)];
+        if (!p) return;
+        openPropertyAddonsScreen(p, openRentalHub);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ 6. ANNUAL PROCESSING (Superhost, Add-ons, Co-Host, VIP/Event Surge)
+  function triggerVipOrSurgeEvent(listed) {
+    if (!listed.length || typeof jCard !== "function") return;
+    const bestProp = [...listed].sort((a, b) => estHomeVal(b) - estHomeVal(a))[0];
+    const val = estHomeVal(bestProp);
+    const r = bestProp.rental;
+    const rx = rxState();
+    const roll = Math.random();
+
+    if (roll < 0.34) {
+      // A. Netflix / A24 Location Shoot
+      const studio = pick(REAL_STUDIOS);
+      const show = pick(REAL_SHOWS);
+      const fee = Math.max(priceScaled(25000), Math.round(Math.min(450000, val * (0.015 + Math.random() * 0.02)) / 500) * 500);
+      jCard({
+        tag: "Location Shoot",
+        iconSrc: E("1f3ac"),
+        title: `${studio} Wants Your Property!`,
+        lead: `Location scouts for <b>${studio}</b>'s '${show}' want to film a 3-week arc at <b>${esc(r.title || bestProp.name)}</b>!`,
+        rows: [
+          ["Property", esc(r.title || bestProp.name)],
+          ["Studio Offer", fmtMoney(fee)],
+          ["Crew Wear", "-4% Condition"],
+        ],
+        choices: [
+          [
+            `Approve Shoot (+${fmtMoney(fee)})`,
+            () => {
+              state.money = (Number(state.money) || 0) + fee;
+              bestProp.cond = clamp((Number(bestProp.cond) || 80) - 4);
+              r.fame = clamp((Number(r.fame) || 20) + 12);
+              r.earned = (r.earned || 0) + fee;
+              rx.stats.surgeEarned = (rx.stats.surgeEarned || 0) + fee;
+              addPlayerFame(3);
+              safeSay(`${studio} filmed '${show}' at my ${bestProp.name.toLowerCase()} and paid me ${fmtMoney(fee)}!`);
+              safeRenderStats();
+              safeSave();
+              notice("Wrap Party!", `<b>${studio}</b> paid <b>${fmtMoney(fee)}</b> and your listing gained <b>+12 Listing Fame</b>!`, null, true);
+            },
+            "green",
+          ],
+          ["Decline Shoot", () => safeSay(`I declined a filming location offer from ${studio}.`), "gray"],
+        ],
+      });
+    } else if (roll < 0.68) {
+      // B. Global Event Surge (F1 / Coachella / Oscars / World Cup)
+      const evObj = pick(REAL_EVENTS);
+      const bonus = Math.max(priceScaled(4000), Math.round(marketNightly(bestProp) * 7 * evObj.mult));
+      const vipBonus = Math.round(bonus * 1.45);
+      jCard({
+        tag: "Peak Surge",
+        iconSrc: E("1f4c8"),
+        title: evObj.name,
+        lead: `Hotel rooms are 100% sold out for <b>${evObj.name}</b>! Guests are bidding <b>${evObj.mult.toFixed(1)}×</b> normal rates for <b>${esc(r.title || bestProp.name)}</b>.`,
+        rows: [
+          ["Property", esc(r.title || bestProp.name)],
+          ["Surge Payout", fmtMoney(bonus)],
+          ["VIP Package Payout", fmtMoney(vipBonus)],
+        ],
+        choices: [
+          [
+            `Enable Surge Pricing (+${fmtMoney(bonus)})`,
+            () => {
+              state.money = (Number(state.money) || 0) + bonus;
+              r.earned = (r.earned || 0) + bonus;
+              rx.stats.surgeEarned = (rx.stats.surgeEarned || 0) + bonus;
+              safeSay(`I cashed in ${fmtMoney(bonus)} from ${evObj.name} surge bookings at my ${bestProp.name.toLowerCase()}.`);
+              safeRenderStats();
+              safeSave();
+              notice("Surge Cash-In!", `You cleared an extra <b>${fmtMoney(bonus)}</b> during ${evObj.name}!`, null, true);
+            },
+            "green",
+          ],
+          [
+            `Host VIP Afterparty Package (+${fmtMoney(vipBonus)})`,
+            () => {
+              state.money = (Number(state.money) || 0) + vipBonus;
+              bestProp.cond = clamp((Number(bestProp.cond) || 85) - 6);
+              r.fame = clamp((Number(r.fame) || 15) + 10);
+              r.earned = (r.earned || 0) + vipBonus;
+              rx.stats.surgeEarned = (rx.stats.surgeEarned || 0) + vipBonus;
+              addPlayerFame(2);
+              safeSay(`I hosted a VIP ${evObj.name} stay at my ${bestProp.name.toLowerCase()} for ${fmtMoney(vipBonus)}!`);
+              safeRenderStats();
+              safeSave();
+              notice("VIP Sellout!", `You earned <b>${fmtMoney(vipBonus)}</b> and +10 Listing Fame (-6% condition).`, null, true);
+            },
+          ],
+          [
+            "Keep Standard Rates (+Rating Goodwill)",
+            () => {
+              if (r.rating != null) r.rating = Math.min(5, +(r.rating + 0.15).toFixed(2));
+              safeSay(`I kept fair rates during ${evObj.name} and guests left glowing 5-star reviews.`);
+              safeSave();
+            },
+            "gray",
+          ],
+        ],
+      });
+    } else {
+      // C. VIP Celebrity Private Buyout (Zero Damage!)
+      const vip = pick(REAL_VIPS);
+      const payout = Math.max(priceScaled(18000), Math.round(marketNightly(bestProp) * 35));
+      jCard({
+        tag: "VIP Buyout",
+        iconSrc: E("1f31f"),
+        title: `${vip} Private Buyout`,
+        lead: `<b>${vip}</b>'s security team wants a confidential 30-day private buyout of <b>${esc(r.title || bestProp.name)}</b> — zero damage guaranteed!`,
+        rows: [
+          ["VIP Guest", vip],
+          ["Guaranteed Payout", fmtMoney(payout)],
+          ["Damage Risk", "0% (Insured NDA)"],
+        ],
+        choices: [
+          [
+            `Accept Private Buyout (+${fmtMoney(payout)})`,
+            () => {
+              state.money = (Number(state.money) || 0) + payout;
+              r.fame = clamp((Number(r.fame) || 20) + 14);
+              r.earned = (r.earned || 0) + payout;
+              rx.stats.surgeEarned = (rx.stats.surgeEarned || 0) + payout;
+              addPlayerFame(3);
+              if (window.FL_CELEB && typeof window.FL_CELEB.state === "function") {
+                const cs = window.FL_CELEB.state();
+                if (cs) cs.buzz = clamp((cs.buzz || 0) + 6);
+              }
+              safeSay(`${vip} booked a private month-long buyout at my ${bestProp.name.toLowerCase()} for ${fmtMoney(payout)}!`);
+              safeRenderStats();
+              safeSave();
+              notice("A-List Guest!", `<b>${vip}</b> loved the stay! You pocketed <b>${fmtMoney(payout)}</b> with zero damage (+14 Listing Fame).`, null, true);
+            },
+            "green",
+          ],
+          ["Decline Offer", () => {}, "gray"],
+        ],
+      });
+    }
+  }
+
+  function onAgeUpTick() {
+    if (!active || !hasState() || state.dead || state.prison || isOldEraNow()) return;
+    const rx = rxState();
+    if (rx.lastProcessedAge === state.age) return;
+    rx.lastProcessedAge = state.age;
+
+    const listed = listedProps();
+    if (!listed.length) return;
+
+    let totalBonus = 0;
+    let totalCoHostFee = 0;
+    let totalMaintCost = 0;
+    let maintCount = 0;
+    let newSuperhosts = [];
+
+    listed.forEach((p) => {
+      const r = p.rental;
+      const px = propExt(p);
+      const lastNet = Number(r.lastNet) || 0;
+      const lastNights = Number(r.lastNights) || 0;
+      const estStays = Math.max(lastNights ? 1 : 0, Math.round(lastNights / Math.max(r.minN || 2, 3)));
+
+      // 1. Superhost progression & +20% yield bonus
+      if (r.rating != null && r.rating >= 4.7 && (r.revs || []).length >= 2) {
+        px.superStreak = (px.superStreak || 0) + 1;
+        if (!px.superhost && (px.superStreak >= 2 || (r.rating >= 4.9 && (r.revs || []).length >= 4))) {
+          px.superhost = true;
+          newSuperhosts.push(r.title || p.name);
+        }
+      } else if (r.rating != null && r.rating < 4.4) {
+        px.superStreak = 0;
+        px.superhost = false;
+      }
+
+      if (px.superhost && lastNet > 0) {
+        const shBonus = Math.round(lastNet * 0.2);
+        totalBonus += shBonus;
+        r.earned = (r.earned || 0) + shBonus;
+        rx.stats.superhostEarned = (rx.stats.superhostEarned || 0) + shBonus;
+      }
+
+      // 2. Luxury Experience Add-ons passive payout
+      if (estStays > 0) {
+        const addonPerStay = LUXURY_ADDONS.reduce((s, a) => s + (px.addons[a.id] ? priceScaled(a.perStayBase) : 0), 0);
+        if (addonPerStay > 0) {
+          const addonIncome = Math.round(addonPerStay * estStays);
+          totalBonus += addonIncome;
+          r.earned = (r.earned || 0) + addonIncome;
+          rx.stats.addonEarned = (rx.stats.addonEarned || 0) + addonIncome;
+        }
+      }
+
+      // 3. Co-Host Yield Boost, Fee, Dynamic Pricing & Auto-Maintenance
+      if (rx.coHost) {
+        if (lastNet > 0) {
+          const boost = Math.round(lastNet * (rx.coHost.yieldBonus || 0));
+          const fee = Math.round((lastNet + boost) * ((rx.coHost.feePct || 10) / 100));
+          totalBonus += boost;
+          totalCoHostFee += fee;
+          r.earned = (r.earned || 0) + boost;
+        }
+        // Dynamic pricing refresh
+        r.price = marketNightly(p);
+        r.smart = true;
+        delete r.estCache;
+
+        // Auto-Maintenance floor so property never gets delisted
+        const floor = rx.coHost.autoMaintainMin || 80;
+        if ((Number(p.cond) || 0) < floor) {
+          const gap = floor - (Number(p.cond) || 0);
+          const mCost = Math.max(100, Math.round(estHomeVal(p) * Math.min(0.15, gap * 0.0055)));
+          if ((Number(state.money) || 0) + totalBonus - totalCoHostFee >= mCost) {
+            totalMaintCost += mCost;
+            p.cond = Math.min(100, floor + 2);
+            r.unfixed = 0;
+            maintCount++;
+          }
+        }
+      }
+    });
+
+    const netDelta = totalBonus - totalCoHostFee - totalMaintCost;
+    if (netDelta !== 0) {
+      state.money = Math.max(0, (Number(state.money) || 0) + netDelta);
+    }
+    if (totalBonus > 0) {
+      safeSay(`My hospitality perks (Superhost, Luxury Add-ons & Co-Host optimization) added ${fmtMoney(totalBonus)} in extra rental profit this year.`);
+    }
+    if (rx.coHost && (totalCoHostFee > 0 || maintCount > 0)) {
+      safeSay(
+        `${rx.coHost.company} managed ${listed.length} listings (${fmtMoney(totalCoHostFee)} fee${maintCount ? `, auto-maintained ${maintCount} ${maintCount === 1 ? "home" : "homes"} for ${fmtMoney(totalMaintCost)}` : ""}).`,
+      );
+    }
+    if (newSuperhosts.length) {
+      safeSay(`Earned Superhost status for ${newSuperhosts.join(", ")} (+20% rental yield)!`);
+      if (typeof queuePopup === "function") {
+        queuePopup(() =>
+          notice(
+            "Superhost Earned!",
+            `<b>${esc(newSuperhosts.join(", "))}</b> achieved <b>Superhost</b> status for consistent top ratings!<br><br>You now earn <b>+20% extra rental yield</b> every year.`,
+            null,
+            true,
+          ),
+        );
+      }
+    }
+
+    // 4. VIP & Event Surge Booking roll (38% base, 52% if any Superhost or luxury listing)
+    const hasLux = listed.some((p) => propExt(p).superhost || estHomeVal(p) >= 1e6 || (p.rental && p.rental.famous));
+    if (chance(hasLux ? 0.52 : 0.38) && typeof queuePopup === "function") {
+      queuePopup(() => {
+        if (!active || !hasState() || state.dead || state.prison) return;
+        const curListed = listedProps();
+        if (curListed.length) triggerVipOrSurgeEvent(curListed);
+      });
+    }
+
+    safeRenderStats();
+    safeSave();
+  }
+
+  // ------------------------------------------------------------------ UI Injectors
+  function injectRentalHubRow() {
+    if (!active || !hasState() || isOldEraNow()) return;
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    if (!listEl || !ownedProps().length) return;
+    if (listEl.querySelector('[data-jk-rx="hub"]')) return;
+
+    const rx = rxState();
+    const listed = listedProps();
+    const idle = idleEligibleProps();
+    const pill = `<span class="jk-rx-pill ${rx.autoClaim ? "ok" : ""}">${listed.length} ACTIVE · ${rx.autoClaim ? "AUTO-CLAIM" : "MANUAL"}</span>`;
+    const sub = listed.length
+      ? `${idle.length ? `${idle.length} idle ready · ` : ""}Bulk list, Co-Host, Screening, Deposit &amp; Add-ons`
+      : `Bulk list ${idle.length} idle homes, Auto-Claim, Co-Host &amp; VIP bookings`;
+
+    const row = document.createElement("div");
+    row.className = "row jk-rx-row";
+    row.dataset.jkRx = "hub";
+    row.dataset.prof = "1";
+    row.innerHTML = `<img src="rent/key.png" alt=""><div class="t"><b>Rental Hub ${pill}</b><span>${sub}</span></div>${chevHtml()}`;
+    row.onclick = () => {
+      safePlay("choice");
+      openRentalHub();
+    };
+
+    const renoRow = listEl.querySelector('[data-jk-prop="renovate-all"]');
+    const ownedSec = [...listEl.querySelectorAll(".sec")].find((el) => /owned/i.test(el.textContent || "")) || listEl.querySelector(".sec");
+    if (renoRow) renoRow.after(row);
+    else if (ownedSec) ownedSec.after(row);
+    else listEl.prepend(row);
+  }
+
+  function injectPropertyAddonsRow(p) {
+    if (!active || !hasState() || isOldEraNow() || !p || !p.rental || !p.rental.listed) return;
+    const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
+    if (!listEl || listEl.querySelector('[data-jk-rx="prop-addons"]')) return;
+
+    const px = propExt(p);
+    const adCount = LUXURY_ADDONS.filter((a) => px.addons[a.id]).length;
+    const pill = `${px.superhost ? '<span class="jk-rx-pill gold">SUPERHOST</span>' : ""}<span class="jk-rx-pill ${adCount ? "ok" : ""}">${adCount}/${LUXURY_ADDONS.length} ADD-ONS</span>`;
+
+    const row = document.createElement("div");
+    row.className = "row jk-rx-row";
+    row.dataset.jkRx = "prop-addons";
+    row.innerHTML = `<img src="${E("1f37e")}" alt=""><div class="t"><b>Hospitality Add-ons ${pill}</b><span>Chauffeur, Private Chef, Concierge &amp; Superhost perks</span></div>${chevHtml()}`;
+    row.onclick = () => {
+      safePlay("choice");
+      openPropertyAddonsScreen(p, () => typeof window.openPropertyScreen === "function" && window.openPropertyScreen(p));
+    };
+
+    const rentRow = listEl.querySelector('[data-pa="rent"]');
+    if (rentRow) rentRow.after(row);
+    else listEl.append(row);
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle (on / off)
+  let active = false;
+  let bootTimer = null;
+  let origJCard = null;
+  let origOpenProperties = null;
+  let origOpenPropertyScreen = null;
+  let ageBtnEl = null;
+  let ageHandler = null;
+
+  function installHooks() {
+    injectStyles();
+
+    // 1. Intercept rentals.js Property Damage jCard for Silent Auto File Claim -> Auto Repair
+    if (typeof window.jCard === "function" && !origJCard) {
+      origJCard = window.jCard;
+      window.jCard = function (cfg) {
+        try {
+          if (
+            active &&
+            cfg &&
+            typeof cfg === "object" &&
+            cfg.tag === "Rental" &&
+            cfg.title === "Property Damage" &&
+            hasState() &&
+            !state.dead &&
+            rxState() &&
+            rxState().autoClaim
+          ) {
+            if (handleSilentDamageIncident(cfg)) return;
+          }
+        } catch (e) {
+          console.warn("[rental-ext] jCard damage intercept", e);
+        }
+        return origJCard.call(this, cfg);
+      };
+    }
+
+    // 2. Hook Properties -> Owned to add Rental Hub row
+    if (typeof window.openProperties === "function" && !origOpenProperties) {
+      origOpenProperties = window.openProperties;
+      window.openProperties = function () {
+        const res = origOpenProperties.apply(this, arguments);
+        if (active) {
+          try {
+            injectRentalHubRow();
+          } catch (e) {
+            console.warn("[rental-ext] openProperties", e);
+          }
+        }
+        return res;
+      };
+    }
+
+    // 3. Hook Property Screen to add Hospitality Add-ons row on listed properties
+    if (typeof window.openPropertyScreen === "function" && !origOpenPropertyScreen) {
+      origOpenPropertyScreen = window.openPropertyScreen;
+      window.openPropertyScreen = function (p) {
+        const res = origOpenPropertyScreen.apply(this, arguments);
+        if (active && p) {
+          try {
+            injectPropertyAddonsRow(p);
+          } catch (e) {
+            console.warn("[rental-ext] openPropertyScreen", e);
+          }
+        }
+        return res;
+      };
+    }
+
+    // 4. Hook Age Up (220ms so rentals.js settles at 120ms first)
+    ageBtnEl = document.getElementById("ageBtn");
+    if (ageBtnEl && !ageHandler) {
+      ageHandler = () => setTimeout(() => onAgeUpTick(), 220);
+      ageBtnEl.addEventListener("click", ageHandler);
+    }
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origJCard || !origOpenProperties || !ageBtnEl) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
+  function removeHooks() {
+    if (origJCard) {
+      window.jCard = origJCard;
+      origJCard = null;
+    }
+    if (origOpenProperties) {
+      window.openProperties = origOpenProperties;
+      origOpenProperties = null;
+    }
+    if (origOpenPropertyScreen) {
+      window.openPropertyScreen = origOpenPropertyScreen;
+      origOpenPropertyScreen = null;
+    }
+    if (ageBtnEl && ageHandler) {
+      ageBtnEl.removeEventListener("click", ageHandler);
+      ageHandler = null;
+      ageBtnEl = null;
+    }
+    document.querySelectorAll("[data-jk-rx]").forEach((el) => el.remove());
+    const st = document.getElementById(STYLE_ID);
+    if (st) st.remove();
+  }
+
+  const mod = {
+    id: "rental-ext",
+    name: "Rent Out & Hospitality Extended",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[rental-ext] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[rental-ext] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_RENTAL_EXT = {
+    version: VERSION,
+    state: rxState,
+    propExt,
+    openHub: openRentalHub,
+    bulkList: openBulkListCard,
+    rebalanceAll: rebalanceAllListings,
+    triggerVipEvent: () => triggerVipOrSurgeEvent(listedProps()),
+    tick: onAgeUpTick,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: mod-menu-unified.js (v3.5.0 - Zero-Radius Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -22277,7 +23518,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.4.0";
+  const VERSION = "3.5.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -27960,5 +29201,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Zero-Radius Mod Menu v3.4 UI/UX.
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Rent Out Extended v1.0, and Zero-Radius Mod Menu v3.5 UI/UX.
  * ============================================================================ */
