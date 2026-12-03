@@ -15368,7 +15368,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
-// SOURCE: acting-ext.js (v1.1.1 - Acting Career Extended Real-World Edition)
+// SOURCE: acting-ext.js (v1.1.2 - Acting Career Extended Real-World Edition + Native Offer Intercept)
 currentModule='acting-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -15388,7 +15388,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkActingExtInit) return;
   window.__jkActingExtInit = true;
 
-  const VERSION = "1.1.1";
+  const VERSION = "1.1.2";
   const STYLE_ID = "jkActingExtCss";
 
   // ------------------------------------------------------------------ Verified Assets & Streaming Platform Logos
@@ -16371,6 +16371,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     choices.push(["Decline Offer", () => { if (backFn) backFn(); }]);
 
     jCard({
+      _jkRealOffer: true,
       tag: isDirect ? "Direct Offer" : "Contract Offer",
       iconSrc: isTv ? platformIcon(offer.extPlatform || offer.studio) : genreIcon(offer.genre),
       title: offer.title,
@@ -18305,11 +18306,79 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let origActingOpen = null;
   let origOpenSpecial = null;
   let origOpenJob = null;
+  let origJCard = null;
   let ageBtnEl = null;
   let ageHandler = null;
 
+  function buildRealOfferFromNativePopup(cfg) {
+    const isTv = cfg.tag === "Television";
+    const pool = isTv ? buildAdultTvCatalog() : buildAdultMovieCatalog();
+    const base = pick(pool.filter((p) => p.major).length ? pool.filter((p) => p.major) : pool) || pool[0];
+    if (!base) return null;
+
+    // Detect role tier from native popup rows if present
+    let roleTier = getFame() >= 45 ? "Lead" : "Supporting";
+    try {
+      const roleRow = (cfg.rows || []).find((r) => Array.isArray(r) && /^Role$/i.test(String(r[0])));
+      if (roleRow && /\(Lead\)/i.test(String(roleRow[1]))) roleTier = "Lead";
+      else if (roleRow && /\(Supporting\)/i.test(String(roleRow[1]))) roleTier = isTv ? "Recurring" : "Supporting";
+      else if (roleRow && /\(Bit\)/i.test(String(roleRow[1]))) roleTier = isTv ? "Guest" : "Bit";
+    } catch {}
+
+    const basePay = rolePayFor(base, roleTier);
+    const boostedPay = roundMoney(Math.round(basePay * (1.1 + Math.random() * 0.25)));
+    return {
+      ...base,
+      tier: roleTier === "Recurring" ? "Supporting" : roleTier === "Guest" ? "Bit" : roleTier,
+      roleLabel: roleTier,
+      char: roleNameFor(base, roleTier),
+      pay: boostedPay,
+    };
+  }
+
   function installHooks() {
     injectStyles();
+
+    if (typeof window.jCard === "function" && !origJCard) {
+      origJCard = window.jCard;
+      window.jCard = function (cfg) {
+        try {
+          if (
+            active &&
+            cfg &&
+            typeof cfg === "object" &&
+            !cfg._jkRealOffer &&
+            hasState() &&
+            state.age >= 18
+          ) {
+            // Intercept native acting.js parody "Contract Offer" (e.g., Prime Channel / Stranger Tings)
+            if (
+              cfg.title === "Contract Offer" &&
+              (cfg.tag === "Television" || cfg.tag === "Movie") &&
+              typeof cfg.lead === "string" &&
+              /offered you a contract/i.test(cfg.lead)
+            ) {
+              const realOffer = buildRealOfferFromNativePopup(cfg);
+              if (realOffer) {
+                const isDirect = /No audition needed/i.test(cfg.lead);
+                return openContractNegotiation(realOffer, isDirect, null);
+              }
+            }
+            // Upgrade native TV "Renewed!" icon to real streaming platform logo if matched
+            if (cfg.title === "Renewed!" && cfg.tag === "Television" && typeof cfg.lead === "string") {
+              const a = actState();
+              const matched = a && (a.films || []).find((f) => f.kind === "TV" && cfg.lead.includes(f.title));
+              if (matched) {
+                cfg = { ...cfg, iconSrc: platformIcon(matched.extPlatform || matched.studio) };
+              }
+            }
+          }
+        } catch (e) {
+          console.warn("[acting-ext] jCard intercept", e);
+        }
+        return origJCard.call(this, cfg);
+      };
+    }
 
     if (window.ACTING && typeof window.ACTING.open === "function" && !origActingOpen) {
       origActingOpen = window.ACTING.open;
@@ -18380,6 +18449,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (origOpenJob) {
       window.openJobScreen = origOpenJob;
       origOpenJob = null;
+    }
+    if (origJCard) {
+      window.jCard = origJCard;
+      origJCard = null;
     }
     if (ageBtnEl && ageHandler) {
       ageBtnEl.removeEventListener("click", ageHandler);
@@ -18526,7 +18599,2075 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.2.2 - Zero-Radius Mod Menu + Football/NBA + Invest + Biz + Casino + Acting)
+// SOURCE: celebrity-life.js (v1.0.0 - Celebrity Life Real-World Edition)
+currentModule='celebrity-life.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Celebrity Life v1.0.0 — JuanKebab Modpack Edition
+ * Cross-Career Global Stardom Expansion for NaBlooLife (Actors, Musicians, Footballers, NBA Stars, Models, Politicians, Influencers):
+ *  - Celebrity Tiers (Local Buzz -> D/C/B/A-List -> Global Icon), Public Love, Media Buzz & Core Fanbase
+ *  - Real-World VIP Galas & Red Carpets (Met Gala, Cannes Film Festival, Coachella VIP, Monaco GP Paddock, Oscar After-Party, Paris Fashion Week)
+ *  - Real-World Talk Shows & Interviews (Hot Ones, The Tonight Show, Vogue 73 Questions, GQ Cover, Call Her Daddy / Joe Rogan Experience)
+ *  - Celebrity Entourage (Publicist, Bodyguard Detail, Personal Stylist, Social Media Manager)
+ *  - Real-World Celebrity Dating & Power Couple Mechanics
+ *  - Launch Your Own Celebrity Brands (Skincare, Fragrance, Tequila, Streetwear, Energy Drink) & Charity Foundation
+ *  - Cancel Culture & Redemption / Comeback Arc + Prestige Milestones (Hollywood Walk of Fame, Madame Tussauds, TIME 100, Forbes Cover)
+ *  - 1800s Era support, sort-menus.js safe (data-prof / data-nosort), saveLife() autosave, clean on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkCelebLifeInit) return;
+  window.__jkCelebLifeInit = true;
+
+  const VERSION = "1.0.0";
+  const STYLE_ID = "jkCelebCss";
+  const E = (code) => `emoji/${code}.png`;
+
+  // ------------------------------------------------------------------ Safe Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  const isOldEraNow = () => {
+    try {
+      if (typeof isOldEra === "function") return !!isOldEra();
+      return hasState() && state.era === "1800s";
+    } catch {
+      return false;
+    }
+  };
+  const inflMul = () => {
+    try {
+      return typeof window.inflFx === "function" ? window.inflFx() : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const roundMoney = (v) =>
+    v >= 1e6 ? 1e4 * Math.round(v / 1e4) : v >= 1e4 ? 100 * Math.round(v / 100) : 10 * Math.round(v / 10);
+  const price = (baseUsd) => {
+    let val = Math.round(baseUsd * inflMul());
+    try {
+      if (typeof localPrice === "function") val = localPrice(val);
+    } catch {}
+    return roundMoney(Math.max(10, val));
+  };
+  const fmtMoney = (n) => {
+    try {
+      if (typeof usd === "function") return usd(n);
+    } catch {}
+    const abs = Math.abs(Math.round(Number(n) || 0));
+    return (n < 0 ? "-$" : "$") + abs.toLocaleString("en-US");
+  };
+  const fmtFans = (n) => {
+    const v = Math.max(0, Math.round(Number(n) || 0));
+    if (v >= 1e9) return (v / 1e9).toFixed(2) + "B";
+    if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
+    if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+    return String(v);
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safePlay = (id) => {
+    try {
+      if (typeof play === "function") play(id);
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRenderStats = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const safeBarCol = (v) => {
+    try {
+      if (typeof barCol === "function") return barCol(v);
+    } catch {}
+    return v >= 70 ? "#22c55e" : v >= 40 ? "#f59e0b" : "#ef4444";
+  };
+  const barHtml = (label, val, col) => {
+    const v = clamp(val);
+    return `<div class="rel">${label} <i><u style="width:${Math.max(v, 2)}%;background:${col || safeBarCol(v)}"></u></i></div>`;
+  };
+  const chevHtml = () => (typeof CHEV !== "undefined" ? CHEV : '<span class="chev">›</span>');
+  const dotsHtml = () => (typeof DOTS !== "undefined" ? DOTS : '<span class="dots">•••</span>');
+  const backIconHtml = () => (typeof BACK_ICON !== "undefined" ? BACK_ICON : "‹");
+
+  function getFame() {
+    if (!hasState()) return 0;
+    let best = state.art && state.art.fameOn ? Number(state.art.fame) || 0 : 0;
+    try {
+      if (window.FL_FAMEBAR && typeof window.FL_FAMEBAR.fame === "function") {
+        best = Math.max(best, Number(window.FL_FAMEBAR.fame()) || 0);
+      }
+    } catch {}
+    return clamp(best);
+  }
+
+  function addFame(delta) {
+    if (!hasState()) return;
+    if (!state.art) state.art = { fameOn: true, fame: 0 };
+    if (delta > 0 && !state.art.fameOn) state.art.fameOn = true;
+    state.art.fame = clamp((Number(state.art.fame) || 0) + delta);
+  }
+
+  // ------------------------------------------------------------------ State & Migration
+  function celebState() {
+    if (!hasState()) return null;
+    if (!state.celeb || typeof state.celeb !== "object") {
+      const f = getFame();
+      state.celeb = {
+        v: 1,
+        love: 60,
+        buzz: clamp(f > 0 ? Math.max(30, f) : 20),
+        fans: f > 0 ? Math.round(f * f * 1800) : 0,
+        fandomName: `${state.last || state.first || "Star"} Nation`,
+        cancelled: false,
+        cancelReason: "",
+        entourage: { publicist: 0, bodyguard: 0, stylist: 0, socialMgr: 0 },
+        partner: null,
+        brands: [],
+        charity: null,
+        milestones: { walkOfFame: false, madameTussauds: false, time100: false, forbesCover: false },
+        did: { age: -1, gala: 0, interview: 0, date: 0, charity: 0, redeem: 0 },
+        lastAge: -1,
+        totalBrandProfit: 0,
+      };
+    }
+    const c = state.celeb;
+    if (typeof c.love !== "number") c.love = 60;
+    if (typeof c.buzz !== "number") c.buzz = 30;
+    if (typeof c.fans !== "number") c.fans = 0;
+    if (!c.entourage || typeof c.entourage !== "object") c.entourage = { publicist: 0, bodyguard: 0, stylist: 0, socialMgr: 0 };
+    if (!Array.isArray(c.brands)) c.brands = [];
+    if (!c.milestones || typeof c.milestones !== "object") c.milestones = { walkOfFame: false, madameTussauds: false, time100: false, forbesCover: false };
+    if (!c.did || typeof c.did !== "object" || c.did.age !== state.age) {
+      c.did = { age: state.age, gala: 0, interview: 0, date: 0, charity: 0, redeem: 0 };
+    }
+    return c;
+  }
+
+  function tierInfo() {
+    const f = getFame();
+    const c = celebState();
+    const score = f * 0.55 + (c ? c.buzz * 0.25 + c.love * 0.2 : 0);
+    if (f >= 92 && score >= 85) return { name: "Global Icon", badge: "GLOBAL ICON", col: "#eab308" };
+    if (f >= 75) return { name: "A-List Celebrity", badge: "A-LIST", col: "#7c3aed" };
+    if (f >= 55) return { name: "B-List Star", badge: "B-LIST", col: "#2563eb" };
+    if (f >= 35) return { name: "C-List Notable", badge: "C-LIST", col: "#0f766e" };
+    if (f >= 15) return { name: "D-List Rising", badge: "D-LIST", col: "#64748b" };
+    return { name: "Local Buzz", badge: "UNKNOWN", col: "#475569" };
+  }
+
+  // ------------------------------------------------------------------ Real-World Data
+  const GALAS_MODERN = [
+    { name: "Met Gala", loc: "New York City", fameMin: 60, cost: 75000, buzzGain: [14, 24], fanMul: 0.14, icon: "1f451" },
+    { name: "Cannes Film Festival", loc: "Cannes, France", fameMin: 45, cost: 45000, buzzGain: [10, 18], fanMul: 0.1, icon: "1f3ac" },
+    { name: "Vanity Fair Oscar Party", loc: "Beverly Hills", fameMin: 55, cost: 50000, buzzGain: [12, 20], fanMul: 0.12, icon: "1f37e" },
+    { name: "Monaco Grand Prix Paddock", loc: "Monte Carlo", fameMin: 40, cost: 60000, buzzGain: [10, 17], fanMul: 0.09, icon: "1f3ce-fe0f" },
+    { name: "Paris Fashion Week Front Row", loc: "Paris, France", fameMin: 35, cost: 35000, buzzGain: [9, 16], fanMul: 0.09, icon: "1f48e" },
+    { name: "Coachella VIP Compound", loc: "Indio, California", fameMin: 20, cost: 15000, buzzGain: [7, 14], fanMul: 0.08, icon: "1f3b5" },
+  ];
+
+  const GALAS_1800 = [
+    { name: "Buckingham Palace Royal Ball", loc: "London", fameMin: 55, cost: 4000, buzzGain: [12, 20], fanMul: 0.12, icon: "1f451" },
+    { name: "Paris Opera Masquerade", loc: "Paris", fameMin: 35, cost: 2200, buzzGain: [9, 16], fanMul: 0.09, icon: "1f3ad" },
+    { name: "Vanderbilt Fifth Avenue Gala", loc: "New York", fameMin: 20, cost: 1500, buzzGain: [7, 13], fanMul: 0.08, icon: "1f37e" },
+  ];
+
+  const INTERVIEWS_MODERN = [
+    { name: "Hot Ones", host: "Sean Evans", fameMin: 20, icon: "1f525" },
+    { name: "The Tonight Show", host: "Jimmy Fallon", fameMin: 35, icon: "1f3a4" },
+    { name: "Vogue 73 Questions", host: "Vogue Magazine", fameMin: 50, icon: "1f4f8" },
+    { name: "GQ Cover Story", host: "GQ Magazine", fameMin: 45, icon: "1f4f0" },
+    { name: "The Joe Rogan Experience", host: "Joe Rogan", fameMin: 30, icon: "1f399-fe0f" },
+    { name: "Call Her Daddy", host: "Alex Cooper", fameMin: 25, icon: "1f399-fe0f" },
+    { name: "60 Minutes Profile", host: "CBS News", fameMin: 70, icon: "1f4fa" },
+  ];
+
+  const INTERVIEWS_1800 = [
+    { name: "The Times of London Feature", host: "Chief Editor", fameMin: 30, icon: "1f4f0" },
+    { name: "Harper's Weekly Portrait", host: "Society Columnist", fameMin: 20, icon: "1f4dd" },
+  ];
+
+  const ENTOURAGE_ROLES = [
+    { key: "publicist", name: "PR Publicist", desc: "Boosts Media Buzz, shields Public Love & lowers Cancel Culture risk", costs: [60000, 180000, 450000], icon: "1f4e2" },
+    { key: "bodyguard", name: "Executive Security Detail", desc: "Protects against stalkers, paparazzi ambushes & break-ins", costs: [80000, 220000, 520000], icon: "1f6e1-fe0f" },
+    { key: "stylist", name: "Celebrity Stylist", desc: "Elevates Met Gala / Red Carpet viral ratings & Looks bonus", costs: [45000, 140000, 350000], icon: "1f451" },
+    { key: "socialMgr", name: "Social Media Manager", desc: "Grows Core Fanbase & maintains Buzz automatically each year", costs: [40000, 120000, 300000], icon: "1f4c8" },
+  ];
+
+  const REAL_CELEB_DATES = [
+    { name: "Zendaya", profession: "Actress", fame: 94 },
+    { name: "Timothée Chalamet", profession: "Actor", fame: 92 },
+    { name: "Taylor Swift", profession: "Pop Icon", fame: 99 },
+    { name: "Dua Lipa", profession: "Pop Star", fame: 90 },
+    { name: "Tom Holland", profession: "Actor", fame: 93 },
+    { name: "Margot Robbie", profession: "Actress & Producer", fame: 93 },
+    { name: "Ryan Gosling", profession: "Actor", fame: 91 },
+    { name: "Florence Pugh", profession: "Actress", fame: 87 },
+    { name: "Pedro Pascal", profession: "Actor", fame: 92 },
+    { name: "Billie Eilish", profession: "Musician", fame: 95 },
+    { name: "Bad Bunny", profession: "Global Artist", fame: 94 },
+    { name: "Kendall Jenner", profession: "Supermodel", fame: 91 },
+    { name: "Sydney Sweeney", profession: "Actress", fame: 88 },
+    { name: "Jacob Elordi", profession: "Actor", fame: 85 },
+    { name: "Sabrina Carpenter", profession: "Pop Star", fame: 90 },
+    { name: "Kylian Mbappé", profession: "Football Superstar", fame: 96 },
+    { name: "Jude Bellingham", profession: "Football Star", fame: 90 },
+    { name: "Devin Booker", profession: "NBA All-Star", fame: 86 },
+    { name: "Jennie Kim", profession: "K-Pop Icon", fame: 94 },
+    { name: "Jungkook", profession: "Global Pop Star", fame: 96 },
+  ];
+
+  const CELEBRITY_BRAND_TYPES = [
+    { key: "skincare", label: "Beauty & Skincare Line", startup: 2500000, revMul: 1.5, icon: "1f48e" },
+    { key: "fragrance", label: "Signature Fragrance", startup: 1200000, revMul: 1.15, icon: "1f31f" },
+    { key: "spirits", label: "Craft Tequila / Spirits", startup: 3500000, revMul: 1.75, icon: "1f37e" },
+    { key: "streetwear", label: "Luxury Streetwear Brand", startup: 2000000, revMul: 1.4, icon: "1f451" },
+    { key: "energy", label: "Hydration / Energy Drink", startup: 3000000, revMul: 1.65, icon: "26a1" },
+  ];
+
+  // ------------------------------------------------------------------ CSS
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const st = document.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent = `
+      .row.jk-cel-row{height:auto !important;min-height:74px;padding-top:10px;padding-bottom:10px;align-items:center;box-sizing:border-box}
+      .row.jk-cel-row .t{min-width:0;display:flex;flex-direction:column;gap:2px}
+      .row.jk-cel-row .t b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+      .row.jk-cel-row .t > span{display:block;line-height:1.3;font-size:13.5px}
+      .row.jk-cel-row .rel{margin-top:4px;line-height:1.25}
+      .row.jk-cel-row .t .jk-cel-pill,.jk-cel-pill{display:inline-block !important;width:auto !important;white-space:nowrap;padding:2px 6px;background:#111827;color:#facc15;font:700 10px/1.2 ui-monospace,monospace !important;letter-spacing:.04em;margin-left:5px;vertical-align:middle}
+      .row.jk-cel-row .t .jk-cel-pill.warn{background:#991b1b;color:#fff}
+      .row.jk-cel-row .t .jk-cel-pill.ok{background:#166534;color:#fff}
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function clearNoSort() {
+    try {
+      if (typeof sList !== "undefined" && sList) delete sList.dataset.nosort;
+    } catch {}
+  }
+
+  // ------------------------------------------------------------------ MAIN HUB: Celebrity Life
+  function openCelebrityHub() {
+    if (!hasState()) return;
+    if (state.dead) return;
+    const f = getFame();
+    if (f < 15) {
+      return notice(
+        "Not Famous Yet",
+        `Reach at least <b>15 Fame</b> (through Acting, Sports, Music, Social Media, or Politics) to unlock <b>Celebrity Life</b>. Current Fame: ${f}.`,
+        null,
+        true,
+      );
+    }
+
+    injectStyles();
+    const c = celebState();
+    const tier = tierInfo();
+    const old = isOldEraNow();
+
+    try {
+      if (typeof syncProfile === "function") syncProfile();
+    } catch {}
+
+    sTitle.textContent = old ? "HIGH SOCIETY" : "CELEBRITY LIFE";
+    if (typeof sSub !== "undefined" && sSub) sSub.style.display = "none";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = () => {
+      clearNoSort();
+      if (typeof openActivities === "function") openActivities();
+    };
+    sList.dataset.nosort = "1";
+
+    const row = (id, img, title, subHtml, right = chevHtml(), dis = false, prof = false) =>
+      `<div class="row jk-cel-row${dis ? " dis" : ""}"${prof ? ' data-prof="1"' : ""} data-cl="${id}"><img src="${img}" style="object-fit:contain"><div class="t"><b>${title}</b>${subHtml}</div>${dis ? "" : right}</div>`;
+
+    const entCount = Object.values(c.entourage).filter((v) => v > 0).length;
+    const msCount = Object.values(c.milestones).filter(Boolean).length;
+    const brandRev = c.brands.reduce((s, b) => s + (b.lastProfit || 0), 0);
+
+    sList.innerHTML =
+      row(
+        "status",
+        E("2b50"),
+        `${tier.name} <span class="jk-cel-pill">${tier.badge}</span>${c.cancelled ? '<span class="jk-cel-pill warn">CANCELLED</span>' : ""}`,
+        `<span>Core Fanbase: <b>${fmtFans(c.fans)}</b> (${c.fandomName})</span>` +
+          barHtml("Public Love", c.love) +
+          barHtml("Media Buzz", c.buzz, "#f59e0b"),
+        "",
+        false,
+        true,
+      ) +
+      (c.cancelled
+        ? row(
+            "redeem",
+            E("26a0-fe0f"),
+            "Cancel Culture Recovery",
+            `<span>Status: Cancelled (${c.cancelReason || "Public Backlash"}) · Launch an Apology Tour or Comeback Documentary</span>`,
+            chevHtml(),
+          )
+        : "") +
+      '<div class="sec">Spotlight & Media</div>' +
+      row(
+        "galas",
+        E("1f451"),
+        old ? "Royal Balls & Society Galas" : "VIP Galas & Red Carpets",
+        `<span>${old ? "Buckingham Palace, Paris Opera & Vanderbilt Gala" : "Met Gala, Cannes, Oscar Party, Monaco GP, Paris Fashion Week"} (${Math.max(0, 2 - c.did.gala)}/2 left)</span>`,
+        chevHtml(),
+        c.did.gala >= 2,
+      ) +
+      row(
+        "interviews",
+        E("1f3a4"),
+        old ? "Press Portraits & Columns" : "Talk Shows & Viral Podcasts",
+        `<span>${old ? "The Times & Harper's Weekly" : "Hot Ones, The Tonight Show, Vogue 73 Questions, GQ, Joe Rogan"} (${Math.max(0, 2 - c.did.interview)}/2 left)</span>`,
+        chevHtml(),
+        c.did.interview >= 2,
+      ) +
+      '<div class="sec">Inner Circle & Empire</div>' +
+      row(
+        "entourage",
+        E("1f6e1-fe0f"),
+        `Celebrity Entourage (${entCount}/4 Hired)`,
+        `<span>Publicist, Bodyguards, Stylist & Social Media Manager</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "dating",
+        E("2764-fe0f"),
+        c.partner ? `Power Couple: ${c.partner.name}` : "Celebrity Dating & Power Couple",
+        `<span>${c.partner ? `${c.partner.profession} · Chemistry ${c.partner.chem}/100 · Dual Fame Boost Active` : "Date A-List stars to form a Hollywood Power Couple"}</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "brands",
+        E("1f48e"),
+        `Own Celebrity Brands (${c.brands.length}/3)`,
+        `<span>${c.brands.length ? `Total Earned: ${fmtMoney(c.totalBrandProfit)}${brandRev ? ` · Last yr: ${fmtMoney(brandRev)}` : ""}` : "Launch your own Skincare, Fragrance, Tequila, Streetwear or Energy Drink"}</span>`,
+        chevHtml(),
+      ) +
+      row(
+        "charity",
+        E("1f91d"),
+        c.charity ? `${c.charity.name}` : "Philanthropy & Charity Foundation",
+        `<span>${c.charity ? `Total Donated: ${fmtMoney(c.charity.totalDonated)} · Boosts Public Love & shields from Cancel Culture` : "Start a foundation to raise Public Love & legacy"}</span>`,
+        chevHtml(),
+      ) +
+      '<div class="sec">Legacy & Honors</div>' +
+      row(
+        "milestones",
+        E("1f3c6"),
+        `Iconic Honors (${msCount}/4 Unlocked)`,
+        `<span>Hollywood Walk of Fame, Madame Tussauds Wax Figure, TIME 100 & Forbes Cover</span>`,
+        chevHtml(),
+      );
+
+    sList.scrollTop = 0;
+    sList.querySelectorAll("[data-cl]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const k = el.dataset.cl;
+        if (k === "redeem") openRedemptionCard();
+        else if (k === "galas") openGalasScreen();
+        else if (k === "interviews") openInterviewsScreen();
+        else if (k === "entourage") openEntourageScreen();
+        else if (k === "dating") openDatingScreen();
+        else if (k === "brands") openBrandsScreen();
+        else if (k === "charity") openCharityScreen();
+        else if (k === "milestones") openMilestonesScreen();
+      };
+    });
+    screen.classList.add("open");
+  }
+
+  // ------------------------------------------------------------------ VIP Galas & Red Carpets
+  function openGalasScreen() {
+    const c = celebState();
+    const f = getFame();
+    const list = isOldEraNow() ? GALAS_1800 : GALAS_MODERN;
+
+    sTitle.textContent = isOldEraNow() ? "ROYAL GALAS" : "VIP GALAS";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      `<div class="sec">Red Carpet Invitations (${Math.max(0, 2 - c.did.gala)} left this year)</div>` +
+      list
+        .map((g, i) => {
+          const locked = f < g.fameMin;
+          const cost = price(g.cost);
+          return `<div class="row jk-cel-row${locked ? " dis" : ""}" data-ga="${i}"><img src="${E(g.icon)}" style="object-fit:contain"><div class="t"><b>${g.name}</b><span>${g.loc} · Styling/Ticket ${fmtMoney(cost)}${locked ? ` · Requires Fame ${g.fameMin}+` : ""}</span></div>${locked ? "" : dotsHtml()}</div>`;
+        })
+        .join("");
+
+    sList.querySelectorAll("[data-ga]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const g = list[Number(el.dataset.ga)];
+        const cost = price(g.cost);
+        if ((state.money || 0) < cost) {
+          return notice("Insufficient Funds", `Attending ${g.name} with designer styling costs ${fmtMoney(cost)}.`, openGalasScreen, true);
+        }
+        const stylistBonus = (c.entourage.stylist || 0) * 8;
+        jCard({
+          tag: g.loc,
+          iconSrc: E(g.icon),
+          title: g.name,
+          close: openGalasScreen,
+          lead: `Cameras are flashing at <b>${g.name}</b>! Choose your red carpet look.${stylistBonus ? ` (Stylist Lv.${c.entourage.stylist} gives +${stylistBonus}% viral look bonus!)` : ""}`,
+          choices: [
+            ["Timeless Haute Couture (Safe · +Love & +Buzz)", () => attendGala(g, cost, "classic")],
+            ["Avant-Garde Designer Look (High Buzz & Fans)", () => attendGala(g, cost, "avant")],
+            ["Shock-Value Viral Stunt (++Buzz, Controversy Risk)", () => attendGala(g, cost, "shock")],
+            ["Cancel", openGalasScreen],
+          ],
+        });
+      };
+    });
+  }
+
+  function attendGala(g, cost, style) {
+    const c = celebState();
+    state.money -= cost;
+    c.did.gala++;
+    const sty = c.entourage.stylist || 0;
+    let buzz = rint(g.buzzGain[0], g.buzzGain[1]) + sty * 3;
+    let love = 0;
+    let fans = Math.round(Math.max(25000, c.fans * g.fanMul) * (1 + sty * 0.15));
+    let headline = "";
+
+    if (style === "classic") {
+      love = rint(5, 10);
+      headline = `Vogue named you Best Dressed at ${g.name}!`;
+    } else if (style === "avant") {
+      buzz += 7;
+      if (chance(0.72 + sty * 0.08)) {
+        love = rint(4, 9);
+        fans = Math.round(fans * 1.45);
+        headline = `Your avant-garde ${g.name} look broke the internet!`;
+      } else {
+        love = -4;
+        headline = `Fashion critics debated your wild outfit at ${g.name}, though everyone talked about you.`;
+      }
+    } else {
+      buzz += 14;
+      fans = Math.round(fans * 1.7);
+      if (chance(0.45 + sty * 0.06)) {
+        love = 3;
+        headline = `Your bold stunt at ${g.name} became the #1 trending topic worldwide!`;
+      } else {
+        love = -12;
+        headline = `Your shock-value stunt at ${g.name} sparked fierce online backlash (-12 Public Love), though buzz exploded!`;
+      }
+    }
+
+    if (c.partner) {
+      buzz += 5;
+      fans = Math.round(fans * 1.25);
+      headline += `<br><br>Walking the carpet hand-in-hand with <b>${c.partner.name}</b> sent fans into a frenzy!`;
+    }
+
+    c.buzz = clamp(c.buzz + buzz);
+    c.love = clamp(c.love + love);
+    c.fans += fans;
+    addFame(rint(2, 5));
+    safeSay(`I attended ${g.name} in ${g.loc} (+${fmtFans(fans)} new fans, Buzz ${c.buzz}).`);
+    safeRenderStats();
+    safeSave();
+    notice(`${g.name} Recap`, `${headline}<br><br>+${buzz} Buzz · ${love >= 0 ? "+" : ""}${love} Public Love · +${fmtFans(fans)} Fans!`, openCelebrityHub, true);
+  }
+
+  // ------------------------------------------------------------------ Talk Shows & Viral Podcasts
+  function openInterviewsScreen() {
+    const c = celebState();
+    const f = getFame();
+    const list = isOldEraNow() ? INTERVIEWS_1800 : INTERVIEWS_MODERN;
+
+    sTitle.textContent = isOldEraNow() ? "PRESS INTERVIEWS" : "TALK SHOWS & MEDIA";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      `<div class="sec">Media Appearances (${Math.max(0, 2 - c.did.interview)} left this year)</div>` +
+      list
+        .map((s, i) => {
+          const locked = f < s.fameMin;
+          return `<div class="row jk-cel-row${locked ? " dis" : ""}" data-iv="${i}"><img src="${E(s.icon)}" style="object-fit:contain"><div class="t"><b>${s.name}</b><span>Hosted by ${s.host}${locked ? ` · Requires Fame ${s.fameMin}+` : ""}</span></div>${locked ? "" : dotsHtml()}</div>`;
+        })
+        .join("");
+
+    sList.querySelectorAll("[data-iv]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const show = list[Number(el.dataset.iv)];
+        jCard({
+          tag: show.host,
+          iconSrc: E(show.icon),
+          title: show.name,
+          close: openInterviewsScreen,
+          lead: `You're live on <b>${show.name}</b> with ${show.host}. How do you play the interview?`,
+          choices: [
+            ["Warm & Humble (+Public Love & Steady Fans)", () => doInterview(show, "humble")],
+            ["Witty & Charismatic (+Buzz, +Love & Viral Clips)", () => doInterview(show, "witty")],
+            ["Spill Industry Tea (++Massive Buzz, High Cancel Risk)", () => doInterview(show, "tea")],
+            ["Cancel", openInterviewsScreen],
+          ],
+        });
+      };
+    });
+  }
+
+  function doInterview(show, tone) {
+    const c = celebState();
+    c.did.interview++;
+    const pub = c.entourage.publicist || 0;
+    let buzz = rint(6, 12);
+    let love = 0;
+    let fans = Math.round(Math.max(18000, c.fans * 0.08));
+    let txt = "";
+
+    if (tone === "humble") {
+      love = rint(7, 13);
+      txt = `Viewers adored your down-to-earth interview on ${show.name}.`;
+    } else if (tone === "witty") {
+      buzz += 6;
+      love = rint(4, 10);
+      fans = Math.round(fans * 1.4);
+      txt = `Your hilarious clips from ${show.name} racked up 40M views on TikTok and YouTube!`;
+    } else {
+      buzz += 16;
+      fans = Math.round(fans * 1.8);
+      if (chance(0.45 + pub * 0.1)) {
+        love = 2;
+        txt = `You dropped juicy Hollywood bombshells on ${show.name} and somehow won the internet over!`;
+      } else {
+        love = -18 + pub * 3;
+        txt = `Your spicy comments on ${show.name} backfired hard across social media!`;
+        if (c.love + love <= 20) {
+          c.cancelled = true;
+          c.cancelReason = `Viral backlash from ${show.name}`;
+          txt += `<br><br><b>You've been CANCELLED!</b> Visit Cancel Culture Recovery to rebuild your image.`;
+        }
+      }
+    }
+
+    c.buzz = clamp(c.buzz + buzz);
+    c.love = clamp(c.love + love);
+    c.fans += fans;
+    addFame(rint(1, 4));
+    safeSay(`I appeared on ${show.name} with ${show.host} (+${fmtFans(fans)} fans).`);
+    safeRenderStats();
+    safeSave();
+    notice(show.name, `${txt}<br><br>+${buzz} Buzz · ${love >= 0 ? "+" : ""}${love} Public Love · +${fmtFans(fans)} Fans.`, openCelebrityHub, true);
+  }
+
+  // ------------------------------------------------------------------ Celebrity Entourage
+  function openEntourageScreen() {
+    const c = celebState();
+    sTitle.textContent = "CELEBRITY ENTOURAGE";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    sList.innerHTML =
+      '<div class="sec">Hire or Upgrade Your Team (Annual Retainer)</div>' +
+      ENTOURAGE_ROLES.map((r, i) => {
+        const lv = c.entourage[r.key] || 0;
+        const nextCost = lv < 3 ? price(r.costs[lv]) : 0;
+        const lvTag = lv === 0 ? "UNHIRED" : `LV.${lv}/3`;
+        return `<div class="row jk-cel-row" data-en="${i}"><img src="${E(r.icon)}" style="object-fit:contain"><div class="t"><b>${r.name} <span class="jk-cel-pill${lv > 0 ? " ok" : ""}">${lvTag}</span></b><span>${r.desc}${lv < 3 ? ` · Next Lv: ${fmtMoney(nextCost)}/yr` : " · Max Level"}</span></div>${dotsHtml()}</div>`;
+      }).join("");
+
+    sList.querySelectorAll("[data-en]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const r = ENTOURAGE_ROLES[Number(el.dataset.en)];
+        const lv = c.entourage[r.key] || 0;
+        const nextCost = lv < 3 ? price(r.costs[lv]) : 0;
+        const choices = [];
+        if (lv < 3) {
+          choices.push([
+            `${lv === 0 ? "Hire" : `Upgrade to Lv.${lv + 1}`} (${fmtMoney(nextCost)}/yr)`,
+            () => {
+              if ((state.money || 0) < nextCost) {
+                return notice("Insufficient Funds", `You need ${fmtMoney(nextCost)} to pay their annual retainer.`, openEntourageScreen, true);
+              }
+              state.money -= nextCost;
+              c.entourage[r.key] = lv + 1;
+              safeSay(`I ${lv === 0 ? "hired" : "upgraded"} my ${r.name} to Level ${lv + 1} (${fmtMoney(nextCost)}/yr).`);
+              safeRenderStats();
+              safeSave();
+              notice("Team Upgraded!", `${r.name} is now <b>Level ${lv + 1}</b>.`, openEntourageScreen, true);
+            },
+          ]);
+        }
+        if (lv > 0) {
+          choices.push([
+            `Dismiss ${r.name}`,
+            () => {
+              c.entourage[r.key] = 0;
+              safeSay(`I dismissed my ${r.name}.`);
+              safeSave();
+              notice("Dismissed", `You let your ${r.name} go.`, openEntourageScreen, true);
+            },
+          ]);
+        }
+        choices.push(["Close", openEntourageScreen]);
+        jCard({
+          tag: "Entourage",
+          iconSrc: E(r.icon),
+          title: r.name,
+          close: openEntourageScreen,
+          lead: r.desc,
+          rows: [
+            ["Current Level", `${lv} / 3`],
+            ...(lv < 3 ? [["Next Level Retainer", `${fmtMoney(nextCost)}/year`]] : []),
+          ],
+          choices,
+        });
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ Power Couple Dating
+  function openDatingScreen() {
+    const c = celebState();
+    sTitle.textContent = "POWER COUPLE";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    if (c.partner) {
+      const p = c.partner;
+      sList.innerHTML =
+        `<div class="row jk-cel-row" data-prof="1"><img src="${E("2764-fe0f")}" style="object-fit:contain"><div class="t"><b>${p.name} <span class="jk-cel-pill ok">POWER COUPLE</span></b><span>${p.profession} · Fame ${p.fame} · Together since Age ${p.startedAge}</span>${barHtml("Couple Chemistry", p.chem, "#ec4899")}</div></div>` +
+        '<div class="sec">Power Couple Actions</div>' +
+        `<div class="row jk-cel-row${c.did.date >= 2 ? " dis" : ""}" data-dt="vacay"><img src="${E("1f3d6-fe0f")}" style="object-fit:contain"><div class="t"><b>Yacht / Private Island Getaway</b><span>Paparazzi photos boost Buzz & Couple Chemistry (${Math.max(0, 2 - c.did.date)}/2 left)</span></div>${dotsHtml()}</div>` +
+        `<div class="row jk-cel-row${c.did.date >= 2 ? " dis" : ""}" data-dt="collab"><img src="${E("1f4f8")}" style="object-fit:contain"><div class="t"><b>Joint Vogue Cover & Brand Collab</b><span>Earn a joint payday & massive fanbase crossover</span></div>${dotsHtml()}</div>` +
+        `<div class="row jk-cel-row" data-dt="breakup"><img src="${E("1f494")}" style="object-fit:contain"><div class="t"><b>End Relationship</b><span>Warning: triggers viral breakup headlines</span></div>${dotsHtml()}</div>`;
+
+      sList.querySelectorAll("[data-dt]").forEach((el) => {
+        el.onclick = () => {
+          if (el.classList.contains("dis")) return;
+          safePlay("choice");
+          const k = el.dataset.dt;
+          if (k === "vacay") {
+            const cost = price(35000);
+            if ((state.money || 0) < cost) return notice("Insufficient Funds", `Luxury getaway costs ${fmtMoney(cost)}.`, openDatingScreen, true);
+            state.money -= cost;
+            c.did.date++;
+            p.chem = clamp(p.chem + rint(8, 16));
+            c.buzz = clamp(c.buzz + 10);
+            c.love = clamp(c.love + 5);
+            c.fans += Math.round(Math.max(30000, c.fans * 0.08));
+            safeSay(`I went on a luxury yacht getaway with ${p.name} — paparazzi photos went viral!`);
+            safeRenderStats();
+            safeSave();
+            notice("Couple Goals!", `Photos of you and <b>${p.name}</b> in Amalfi Coast trended #1! (+10 Buzz, Chemistry ${p.chem}/100)`, openDatingScreen, true);
+          } else if (k === "collab") {
+            c.did.date++;
+            const pay = price(Math.round(800000 * (1 + getFame() / 70)));
+            state.money = (Number(state.money) || 0) + pay;
+            c.buzz = clamp(c.buzz + 12);
+            const fGain = Math.round(Math.max(50000, c.fans * 0.12));
+            c.fans += fGain;
+            safeSay(`I shot a joint Vogue cover & campaign with ${p.name}, earning ${fmtMoney(pay)}.`);
+            safeRenderStats();
+            safeSave();
+            notice("Power Couple Payday!", `Your joint shoot with <b>${p.name}</b> paid <b>${fmtMoney(pay)}</b> and drew +${fmtFans(fGain)} crossover fans!`, openDatingScreen, true);
+          } else if (k === "breakup") {
+            const oldName = p.name;
+            c.partner = null;
+            c.buzz = clamp(c.buzz + 14);
+            c.love = clamp(c.love - 8);
+            safeSay(`I broke up with ${oldName}. Tabloids are dissecting every detail.`);
+            safeSave();
+            notice("Split Confirmed", `TMZ & People Magazine broke the news of your split with <b>${oldName}</b> (+14 Buzz, -8 Public Love).`, openCelebrityHub, true);
+          }
+        };
+      });
+      return;
+    }
+
+    const pool = REAL_CELEB_DATES.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+    sList.innerHTML =
+      '<div class="sec">A-List Stars at Tonight\'s VIP After-Party</div>' +
+      pool
+        .map(
+          (star, i) =>
+            `<div class="row jk-cel-row" data-st="${i}"><img src="${E("2764-fe0f")}" style="object-fit:contain"><div class="t"><b>${star.name}</b><span>${star.profession} · Star Power ${star.fame}/100</span></div>${dotsHtml()}</div>`,
+        )
+        .join("");
+
+    sList.querySelectorAll("[data-st]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const star = pool[Number(el.dataset.st)];
+        const looks = (state.stats && Number(state.stats.Looks)) || 60;
+        const prob = Math.min(0.92, Math.max(0.15, (getFame() / 110) * 0.55 + (looks / 100) * 0.3 + (c.love / 100) * 0.15));
+        if (!chance(prob)) {
+          return notice("Polite Turn-Down", `${star.name} smiled and slipped away with their security team. Higher Fame & Public Love boost your odds.`, openDatingScreen, true);
+        }
+        c.partner = { name: star.name, profession: star.profession, fame: star.fame, chem: rint(65, 85), startedAge: state.age };
+        c.buzz = clamp(c.buzz + 18);
+        const fGain = Math.round(Math.max(80000, c.fans * 0.18));
+        c.fans += fGain;
+        addFame(5);
+        safeSay(`I started dating ${star.name} (${star.profession}) — we're Hollywood's newest Power Couple!`);
+        safeRenderStats();
+        safeSave();
+        notice("Power Couple Official!", `You and <b>${star.name}</b> are officially dating! (+18 Buzz, +${fmtFans(fGain)} fans, +5 Fame)`, openDatingScreen, true);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ Own Celebrity Brands
+  function openBrandsScreen() {
+    const c = celebState();
+    sTitle.textContent = "CELEBRITY BRANDS";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    let html = `<div class="sec">Your Brands (${c.brands.length}/3)</div>`;
+    if (c.brands.length) {
+      html += c.brands
+        .map(
+          (b) =>
+            `<div class="row jk-cel-row"><img src="${E(b.icon)}" style="object-fit:contain"><div class="t"><b>${b.name} <em>(${b.label})</em></b><span>Launched Age ${b.launchedAge} · Total Profit: ${fmtMoney(b.totalEarned)}${b.lastProfit ? ` · Last Year: ${fmtMoney(b.lastProfit)}` : ""}</span></div></div>`,
+        )
+        .join("");
+    } else {
+      html += `<div class="row jk-cel-row dis"><div class="t"><b>No Brands Launched</b><span>Turn your fanbase into a billion-dollar lifestyle empire below!</span></div></div>`;
+    }
+
+    html += `<div class="sec">Launch New Brand Line</div>`;
+    html += CELEBRITY_BRAND_TYPES.map((bt, i) => {
+      const owned = c.brands.some((b) => b.key === bt.key);
+      const cost = price(bt.startup);
+      return `<div class="row jk-cel-row${owned || c.brands.length >= 3 ? " dis" : ""}" data-nb="${i}"><img src="${E(bt.icon)}" style="object-fit:contain"><div class="t"><b>${bt.label}</b><span>${owned ? "Already launched" : `Startup Capital: ${fmtMoney(cost)} · Annual profit scales with Core Fanbase`}</span></div>${owned || c.brands.length >= 3 ? "" : dotsHtml()}</div>`;
+    }).join("");
+
+    sList.innerHTML = html;
+    sList.querySelectorAll("[data-nb]").forEach((el) => {
+      el.onclick = () => {
+        if (el.classList.contains("dis")) return;
+        safePlay("choice");
+        const bt = CELEBRITY_BRAND_TYPES[Number(el.dataset.nb)];
+        const cost = price(bt.startup);
+        if ((state.money || 0) < cost) {
+          return notice("Insufficient Capital", `Launching a ${bt.label} requires ${fmtMoney(cost)}.`, openBrandsScreen, true);
+        }
+        state.money -= cost;
+        const brandName = `${state.last || state.first || "Star"} ${bt.key === "spirits" ? "818 Reserve" : bt.key === "skincare" ? "Beauty" : bt.key === "fragrance" ? "Parfums" : bt.key === "streetwear" ? "Atelier" : "Prime Fuel"}`;
+        c.brands.push({ key: bt.key, name: brandName, label: bt.label, revMul: bt.revMul, icon: bt.icon, launchedAge: state.age, totalEarned: 0, lastProfit: 0 });
+        c.buzz = clamp(c.buzz + 10);
+        safeSay(`I launched my own ${bt.label}, '${brandName}', investing ${fmtMoney(cost)}.`);
+        safeRenderStats();
+        safeSave();
+        notice("Brand Launched!", `<b>${brandName}</b> hit shelves worldwide! It will generate passive annual profits based on your Core Fanbase & Public Love.`, openBrandsScreen, true);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ Philanthropy & Charity
+  function openCharityScreen() {
+    const c = celebState();
+    sTitle.textContent = "PHILANTHROPY";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    const d1 = price(100000);
+    const d2 = price(1000000);
+    const d3 = price(10000000);
+
+    sList.innerHTML =
+      `<div class="row jk-cel-row" data-prof="1"><img src="${E("1f91d")}" style="object-fit:contain"><div class="t"><b>${c.charity ? c.charity.name : `${state.first || "Star"} ${state.last || ""} Foundation`.trim()}</b><span>${c.charity ? `Total Donated: ${fmtMoney(c.charity.totalDonated)}` : "Donate to global causes to build timeless Public Love"}</span>${barHtml("Public Love", c.love)}</div></div>` +
+      '<div class="sec">Make a Public Donation</div>' +
+      `<div class="row jk-cel-row" data-ch="1"><img src="${E("1f4b5")}" style="object-fit:contain"><div class="t"><b>Community Grant (${fmtMoney(d1)})</b><span>+8 Public Love · +4 Buzz</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-cel-row" data-ch="2"><img src="${E("1f4b0")}" style="object-fit:contain"><div class="t"><b>Build Schools & Hospitals (${fmtMoney(d2)})</b><span>+16 Public Love · +8 Buzz · +3 Fame</span></div>${dotsHtml()}</div>` +
+      `<div class="row jk-cel-row" data-ch="3"><img src="${E("1f451")}" style="object-fit:contain"><div class="t"><b>Global Humanitarian Endowment (${fmtMoney(d3)})</b><span>+28 Public Love · +14 Buzz · +6 Fame</span></div>${dotsHtml()}</div>`;
+
+    sList.querySelectorAll("[data-ch]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        const tier = Number(el.dataset.ch);
+        const amt = tier === 3 ? d3 : tier === 2 ? d2 : d1;
+        if ((state.money || 0) < amt) return notice("Insufficient Funds", `That donation requires ${fmtMoney(amt)}.`, openCharityScreen, true);
+        state.money -= amt;
+        if (!c.charity) c.charity = { name: `${state.first || "Star"} ${state.last || ""} Foundation`.trim(), totalDonated: 0, foundedAge: state.age };
+        c.charity.totalDonated += amt;
+        const lGain = tier === 3 ? 28 : tier === 2 ? 16 : 8;
+        const bGain = tier === 3 ? 14 : tier === 2 ? 8 : 4;
+        c.love = clamp(c.love + lGain);
+        c.buzz = clamp(c.buzz + bGain);
+        if (tier >= 2) addFame(tier === 3 ? 6 : 3);
+        if (c.cancelled && c.love >= 50) {
+          c.cancelled = false;
+          c.cancelReason = "";
+        }
+        safeSay(`I donated ${fmtMoney(amt)} through the ${c.charity.name}.`);
+        safeRenderStats();
+        safeSave();
+        notice("Heartfelt Impact", `The public praised your generosity (+${lGain} Public Love, +${bGain} Buzz)!`, openCharityScreen, true);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ Cancel Culture Redemption
+  function openRedemptionCard() {
+    const c = celebState();
+    const docCost = price(350000);
+    jCard({
+      tag: "Crisis Recovery",
+      iconSrc: E("26a0-fe0f"),
+      title: "Comeback & Redemption Arc",
+      close: openCelebrityHub,
+      lead: `You are currently <b>Cancelled</b> (${c.cancelReason || "Online Backlash"}). Choose how to win the public back:`,
+      choices: [
+        [
+          `Sincere Apology Video & Break (Free · 60% success)`,
+          () => {
+            if (chance(0.6 + (c.entourage.publicist || 0) * 0.1)) {
+              c.cancelled = false;
+              c.cancelReason = "";
+              c.love = Math.max(c.love, 48);
+              safeSay("My sincere public apology resonated and ended my cancellation.");
+              safeSave();
+              notice("Forgiven!", "Fans accepted your apology. You're back in the spotlight (Public Love 48).", openCelebrityHub, true);
+            } else {
+              c.love = clamp(c.love - 5);
+              safeSave();
+              notice("Mocked Online", "The internet turned your apology into a meme. Try a Netflix Redemption Documentary or Charity!", openCelebrityHub, true);
+            }
+          },
+        ],
+        [
+          `Netflix Comeback Documentary (${fmtMoney(docCost)} · Guaranteed)`,
+          () => {
+            if ((state.money || 0) < docCost) return notice("Insufficient Funds", `Producing a comeback doc costs ${fmtMoney(docCost)}.`, openCelebrityHub, true);
+            state.money -= docCost;
+            c.cancelled = false;
+            c.cancelReason = "";
+            c.love = Math.max(c.love, 68);
+            c.buzz = clamp(c.buzz + 20);
+            c.fans += Math.round(Math.max(40000, c.fans * 0.1));
+            safeSay(`My tell-all Netflix comeback documentary topped the global charts and restored my reputation!`);
+            safeRenderStats();
+            safeSave();
+            notice("Ultimate Comeback!", "Your tell-all documentary hit #1 worldwide! Public Love jumped to 68+ and cancellation is over.", openCelebrityHub, true);
+          },
+        ],
+        ["Back", openCelebrityHub],
+      ],
+    });
+  }
+
+  // ------------------------------------------------------------------ Prestige Milestones
+  function openMilestonesScreen() {
+    const c = celebState();
+    const f = getFame();
+    sTitle.textContent = "ICONIC HONORS";
+    sBack.innerHTML = backIconHtml();
+    sBack.onclick = openCelebrityHub;
+    sList.dataset.nosort = "1";
+
+    const items = [
+      { key: "forbesCover", name: "Forbes Celebrity 100 Cover", req: f >= 60 && (state.money || 0) >= price(10e6), reqTxt: "Fame 60+ & $10M+ net balance", icon: "1f4f0" },
+      { key: "time100", name: "TIME 100 Most Influential People", req: f >= 75 && c.love >= 65, reqTxt: "Fame 75+ & Public Love 65+", icon: "1f31f" },
+      { key: "madameTussauds", name: "Madame Tussauds Wax Figure", req: f >= 80 && c.fans >= 5000000, reqTxt: "Fame 80+ & 5M+ Core Fans", icon: "1f3ad" },
+      { key: "walkOfFame", name: "Hollywood Walk of Fame Star", req: f >= 90 && c.love >= 70, reqTxt: "Fame 90+ & Public Love 70+", icon: "2b50" },
+    ];
+
+    sList.innerHTML =
+      '<div class="sec">Global Icon Honors</div>' +
+      items
+        .map((it, i) => {
+          const unlocked = !!c.milestones[it.key];
+          const canClaim = !unlocked && it.req;
+          return `<div class="row jk-cel-row${!canClaim && !unlocked ? " dis" : ""}" data-ms="${i}"><img src="${E(it.icon)}" style="object-fit:contain"><div class="t"><b>${it.name} <span class="jk-cel-pill${unlocked ? " ok" : ""}">${unlocked ? "HONORED" : canClaim ? "CLAIM" : "LOCKED"}</span></b><span>${unlocked ? "Permanently cemented in pop culture history" : it.reqTxt}</span></div>${canClaim ? dotsHtml() : ""}</div>`;
+        })
+        .join("");
+
+    sList.querySelectorAll("[data-ms]").forEach((el) => {
+      el.onclick = () => {
+        const it = items[Number(el.dataset.ms)];
+        if (c.milestones[it.key] || !it.req) return;
+        safePlay("choice");
+        c.milestones[it.key] = true;
+        c.buzz = clamp(c.buzz + 15);
+        c.love = clamp(c.love + 10);
+        c.fans += 2500000;
+        addFame(8);
+        safeSay(`I was honored with ${it.name}!`);
+        safeRenderStats();
+        safeSave();
+        notice("Historic Honor!", `Congratulations! You received the <b>${it.name}</b>! (+15 Buzz, +10 Public Love, +2.5M Fans)`, openMilestonesScreen, true);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ Annual Tick
+  function onAgeUpTick() {
+    if (!hasState() || state.dead) return;
+    const f = getFame();
+    if (f < 15 && !state.celeb) return;
+    const c = celebState();
+    if (c.lastAge === state.age) return;
+    c.lastAge = state.age;
+
+    // 1. Pay annual entourage retainers
+    let retainer = 0;
+    ENTOURAGE_ROLES.forEach((r) => {
+      const lv = c.entourage[r.key] || 0;
+      if (lv > 0) retainer += price(r.costs[lv - 1]);
+    });
+    if (retainer > 0 && (state.money || 0) >= retainer) {
+      state.money -= retainer;
+    }
+
+    // 2. Buzz decay & Social Media Manager passive growth
+    const sm = c.entourage.socialMgr || 0;
+    const pub = c.entourage.publicist || 0;
+    c.buzz = clamp(c.buzz - 6 + sm * 4 + pub * 2 + (c.partner ? 4 : 0));
+    if (f >= 15) {
+      const fanGrowth = Math.round((f * 3500 + c.buzz * 2500) * (1 + sm * 0.35) * (c.cancelled ? 0.1 : 1));
+      c.fans = Math.max(0, c.fans + fanGrowth);
+    }
+
+    // 3. Celebrity Brand Annual Profits!
+    if (c.brands.length) {
+      let total = 0;
+      const loveFactor = c.cancelled ? 0.2 : 0.6 + c.love / 100;
+      c.brands.forEach((b) => {
+        const profit = roundMoney(Math.round((price(400000) + c.fans * 0.45 * inflMul()) * b.revMul * loveFactor * (0.8 + Math.random() * 0.45)));
+        b.lastProfit = profit;
+        b.totalEarned = (b.totalEarned || 0) + profit;
+        total += profit;
+      });
+      if (total > 0) {
+        state.money = (Number(state.money) || 0) + total;
+        c.totalBrandProfit = (c.totalBrandProfit || 0) + total;
+        safeSay(`My celebrity brand empire generated ${fmtMoney(total)} in annual profit!`);
+      }
+    }
+
+    // 4. Power Couple passive boost or breakup drift
+    if (c.partner) {
+      c.partner.chem = clamp(c.partner.chem + rint(-6, 5));
+      if (c.partner.chem <= 15) {
+        const nm = c.partner.name;
+        c.partner = null;
+        safeSay(`${nm} and I called it quits after our schedules drifted apart.`);
+      }
+    }
+
+    safeRenderStats();
+    safeSave();
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle
+  let active = false;
+  let bootTimer = null;
+  let origOpenActivities = null;
+  let ageBtnEl = null;
+  let ageHandler = null;
+
+  function installHooks() {
+    injectStyles();
+    if (typeof window.openActivities === "function" && !origOpenActivities) {
+      origOpenActivities = window.openActivities;
+      window.openActivities = function () {
+        const res = origOpenActivities.apply(this, arguments);
+        try {
+          if (active && hasState() && !state.dead && typeof sList !== "undefined" && sList && !sList.querySelector('[data-celeb-act="1"]')) {
+            const f = getFame();
+            const tier = tierInfo();
+            const sub = f >= 15 ? `${tier.name} · ${fmtFans(celebState().fans)} Fans · Galas, Interviews & Brands` : `Unlock at 15 Fame (Current: ${f})`;
+            sList.insertAdjacentHTML(
+              "afterbegin",
+              `<div class="row jk-cel-row${f < 15 ? " dis" : ""}" data-prof="1" data-celeb-act="1"><img src="${E("2b50")}" style="object-fit:contain"><div class="t"><b>${isOldEraNow() ? "High Society" : "Celebrity Life"}</b><span>${sub}</span></div>${f >= 15 ? chevHtml() : ""}</div>`,
+            );
+            const rowEl = sList.querySelector('[data-celeb-act="1"]');
+            if (rowEl && f >= 15) {
+              rowEl.onclick = () => {
+                safePlay("choice");
+                openCelebrityHub();
+              };
+            }
+          }
+        } catch (e) {
+          console.warn("[celebrity-life] openActivities hook", e);
+        }
+        return res;
+      };
+    }
+
+    ageBtnEl = document.getElementById("ageBtn");
+    if (ageBtnEl && !ageHandler) {
+      ageHandler = () => setTimeout(() => onAgeUpTick(), 60);
+      ageBtnEl.addEventListener("click", ageHandler);
+    }
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!origOpenActivities || !ageBtnEl) && attempt < 25) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
+  function removeHooks() {
+    if (origOpenActivities) {
+      window.openActivities = origOpenActivities;
+      origOpenActivities = null;
+    }
+    if (ageBtnEl && ageHandler) {
+      ageBtnEl.removeEventListener("click", ageHandler);
+      ageHandler = null;
+      ageBtnEl = null;
+    }
+    const st = document.getElementById(STYLE_ID);
+    if (st) st.remove();
+    clearNoSort();
+  }
+
+  function godModeCelebrity() {
+    addFame(100);
+    const c = celebState();
+    c.love = 100;
+    c.buzz = 100;
+    c.fans = Math.max(c.fans, 85000000);
+    c.cancelled = false;
+    c.cancelReason = "";
+    c.entourage = { publicist: 3, bodyguard: 3, stylist: 3, socialMgr: 3 };
+    c.did = { age: state.age, gala: 0, interview: 0, date: 0, charity: 0, redeem: 0 };
+    safeRenderStats();
+    safeSave();
+    return c;
+  }
+
+  const mod = {
+    id: "celebrity-life",
+    name: "Celebrity Life",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[celebrity-life] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[celebrity-life] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_CELEB = {
+    version: VERSION,
+    open: openCelebrityHub,
+    state: celebState,
+    tierInfo,
+    openGalasScreen,
+    openInterviewsScreen,
+    openEntourageScreen,
+    openDatingScreen,
+    openBrandsScreen,
+    openCharityScreen,
+    openMilestonesScreen,
+    godModeCelebrity,
+    onAgeUpTick,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: events-ext.js (v1.0.0 - Extended Weekly & Yearly Events)
+currentModule='events-ext.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* Extended Weekly & Yearly Events v1.0.0 — JuanKebab Modpack Edition
+ * Enriches NaBlooLife's Weekly (#weekBtn) and Yearly (#ageBtn) loops with interactive, real-world events:
+ *  - Extended Vanilla Life Events (School/Teen, Career/Headhunter, Money/Angel Investing, Health, Family, Weekly Pulse)
+ *  - Cross-Mod Events for Relationship Extended, Acting Career Extended, Celebrity Life, Football & NBA, Business Empire, Invest, and VIP Casino
+ *  - Anti-spam cooldown + configurable frequency (off / low / normal / high) controlled via Mod Menu (RULES -> EVENTS)
+ *  - 1800s Era safe, inflFx() economy scaled, saveLife() autosave, clean on/off lifecycle.
+ */
+(() => {
+  "use strict";
+  if (window.__jkEventsExtInit) return;
+  window.__jkEventsExtInit = true;
+
+  const VERSION = "1.0.0";
+  const CFG_KEY = "jk_events_ext_cfg_v1";
+  const E = (code) => `emoji/${code}.png`;
+
+  // ------------------------------------------------------------------ Helpers
+  const hasState = () => typeof state !== "undefined" && state && typeof state === "object";
+  const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  const isOldEraNow = () => {
+    try {
+      if (typeof isOldEra === "function") return !!isOldEra();
+      return hasState() && state.era === "1800s";
+    } catch {
+      return false;
+    }
+  };
+  const inflMul = () => {
+    try {
+      return typeof window.inflFx === "function" ? window.inflFx() : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const roundMoney = (v) =>
+    v >= 1e6 ? 1e4 * Math.round(v / 1e4) : v >= 1e4 ? 100 * Math.round(v / 100) : 10 * Math.round(v / 10);
+  const price = (baseUsd) => {
+    let val = Math.round(baseUsd * inflMul());
+    try {
+      if (typeof localPrice === "function") val = localPrice(val);
+    } catch {}
+    return roundMoney(Math.max(10, val));
+  };
+  const fmtMoney = (n) => {
+    try {
+      if (typeof usd === "function") return usd(n);
+    } catch {}
+    const abs = Math.abs(Math.round(Number(n) || 0));
+    return (n < 0 ? "-$" : "$") + abs.toLocaleString("en-US");
+  };
+  const safeSay = (txt) => {
+    try {
+      if (typeof say === "function") say(txt);
+    } catch {}
+  };
+  const safeSave = () => {
+    try {
+      if (typeof saveLife === "function") saveLife();
+    } catch {}
+  };
+  const safeRender = () => {
+    try {
+      if (typeof renderStats === "function") renderStats();
+    } catch {}
+  };
+  const addStat = (k, d) => {
+    if (hasState() && state.stats && typeof state.stats[k] === "number") {
+      state.stats[k] = clamp(state.stats[k] + d);
+    }
+  };
+  const getFame = () => {
+    if (!hasState()) return 0;
+    let best = state.art && state.art.fameOn ? Number(state.art.fame) || 0 : 0;
+    try {
+      if (window.FL_FAMEBAR && typeof window.FL_FAMEBAR.fame === "function") {
+        best = Math.max(best, Number(window.FL_FAMEBAR.fame()) || 0);
+      }
+    } catch {}
+    return clamp(best);
+  };
+  const addFame = (d) => {
+    if (!hasState()) return;
+    if (!state.art) state.art = { fameOn: true, fame: 0 };
+    if (d > 0 && !state.art.fameOn) state.art.fameOn = true;
+    state.art.fame = clamp((Number(state.art.fame) || 0) + d);
+  };
+  const liveLover = () => {
+    if (!hasState() || !Array.isArray(state.lovers)) return null;
+    return state.lovers.find((l) => l && !l.dead) || null;
+  };
+
+  // ------------------------------------------------------------------ Config
+  let cfg = { mode: "normal" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+    if (saved && ["off", "low", "normal", "high"].includes(saved.mode)) cfg.mode = saved.mode;
+  } catch {}
+  function setMode(m) {
+    if (!["off", "low", "normal", "high"].includes(m)) return cfg.mode;
+    cfg.mode = m;
+    try {
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    } catch {}
+    return cfg.mode;
+  }
+  const getMode = () => cfg.mode;
+
+  function tracker() {
+    if (!hasState()) return { recent: [], lastYear: -1, lastWeekKey: "" };
+    if (!state.eventsExt || typeof state.eventsExt !== "object") {
+      state.eventsExt = { recent: [], lastYear: -1, lastWeekKey: "" };
+    }
+    if (!Array.isArray(state.eventsExt.recent)) state.eventsExt.recent = [];
+    return state.eventsExt;
+  }
+  function markRecent(id) {
+    const tr = tracker();
+    tr.recent.push(id);
+    if (tr.recent.length > 8) tr.recent = tr.recent.slice(-8);
+  }
+
+  function presentCard(ev) {
+    if (typeof jCard !== "function") return false;
+    const built = ev.build();
+    if (!built) return false;
+    markRecent(ev.id);
+    const wrappedChoices = (built.choices || []).map(([label, fn]) => [
+      label,
+      () => {
+        try {
+          const res = fn();
+          safeRender();
+          safeSave();
+          if (res && typeof res === "object" && res.title) {
+            notice(res.title, res.body, null, true);
+          }
+        } catch (e) {
+          console.warn("[events-ext] choice", ev.id, e);
+        }
+      },
+    ]);
+    jCard({
+      tag: built.tag || "Life Event",
+      iconSrc: built.icon || E("1f31f"),
+      title: built.title,
+      lead: built.lead,
+      rows: built.rows || [],
+      choices: wrappedChoices,
+    });
+    return true;
+  }
+
+  // ------------------------------------------------------------------ Event Pool (Vanilla + Cross-Mod)
+  const EVENTS = [
+    // ==================== VANILLA SCHOOL / TEEN ====================
+    {
+      id: "van_school_olympiad",
+      freq: "both",
+      modernOnly: false,
+      when: () => state.age >= 9 && state.age <= 17 && !state.prison,
+      build: () => {
+        const prize = price(2500);
+        return {
+          tag: "School",
+          icon: E("1f393"),
+          title: "National Academic Olympiad",
+          lead: "Your teacher nominated you to represent the school at the regional finals this weekend.",
+          choices: [
+            [
+              "Cram All Night & Compete",
+              () => {
+                addStat("Smarts", 6);
+                addStat("Health", -2);
+                if (chance(0.65)) {
+                  state.money = (state.money || 0) + prize;
+                  addStat("Happiness", 8);
+                  safeSay(`I won 1st place at the National Academic Olympiad and earned a ${fmtMoney(prize)} stipend!`);
+                  return { title: "Gold Medalist!", body: `You swept the finals! (+6 Smarts, +8 Happiness, +${fmtMoney(prize)})` };
+                }
+                safeSay("I placed runner-up at the National Academic Olympiad.");
+                return { title: "Strong Showing", body: "You finished 2nd place and impressed your teachers (+6 Smarts)." };
+              },
+            ],
+            [
+              "Skip It & Relax With Friends",
+              () => {
+                addStat("Happiness", 6);
+                safeSay("I skipped the academic olympiad to hang out with friends.");
+                return { title: "Stress-Free Weekend", body: "You recharged your batteries (+6 Happiness)." };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "van_teen_hustle",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => state.age >= 13 && state.age <= 17 && !state.prison,
+      build: () => {
+        const pay = price(450);
+        return {
+          tag: "Side Hustle",
+          icon: E("1f4bb"),
+          title: "Weekend Coding & Editing Gig",
+          lead: `A local creator offered you ${fmtMoney(pay)} to edit their YouTube highlights before Monday.`,
+          choices: [
+            [
+              `Take the Gig (${fmtMoney(pay)})`,
+              () => {
+                state.money = (state.money || 0) + pay;
+                addStat("Smarts", 3);
+                safeSay(`I edited videos over the weekend and earned ${fmtMoney(pay)}.`);
+                return { title: "Paid in Full", body: `Client loved your edits! (+${fmtMoney(pay)}, +3 Smarts)` };
+              },
+            ],
+            [
+              "Pass & Focus on School",
+              () => {
+                addStat("Happiness", 3);
+                return { title: "Passed", body: "You kept your weekend free (+3 Happiness)." };
+              },
+            ],
+          ],
+        };
+      },
+    },
+
+    // ==================== VANILLA ADULT CAREER & MONEY ====================
+    {
+      id: "van_headhunter",
+      freq: "yearly",
+      modernOnly: false,
+      when: () => state.age >= 20 && state.job && state.job.pay > 0 && !state.job.acting && !state.prison,
+      build: () => {
+        const raise = Math.round(state.job.pay * (0.15 + Math.random() * 0.15));
+        return {
+          tag: "Career",
+          icon: E("1f4bc"),
+          title: "Executive Headhunter Call",
+          lead: `A rival company reached out on LinkedIn offering a ${fmtMoney(raise)}/yr salary bump if you jump ship — or you can use it to leverage your current boss.`,
+          choices: [
+            [
+              `Leverage Current Boss (+${fmtMoney(raise)}/yr)`,
+              () => {
+                if (chance(0.7)) {
+                  state.job.pay += raise;
+                  addStat("Happiness", 8);
+                  safeSay(`I used a rival offer to secure a ${fmtMoney(raise)}/yr raise at work!`);
+                  return { title: "Counter-Offer Matched!", body: `Your boss matched the offer immediately! Salary is now ${fmtMoney(state.job.pay)}/yr.` };
+                }
+                addStat("Happiness", -4);
+                safeSay("My boss called my bluff during salary negotiations.");
+                return { title: "No Match", body: "Your boss refused to budge (-4 Happiness)." };
+              },
+            ],
+            [
+              "Stay Loyal Without Mentioning It",
+              () => {
+                state.job.perf = clamp((state.job.perf || 60) + 8);
+                return { title: "Steady Course", body: "You stayed focused and boosted your job performance (+8 Perf)." };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "van_angel_pitch",
+      freq: "both",
+      modernOnly: true,
+      when: () => state.age >= 21 && (state.money || 0) >= price(50000) && !state.prison,
+      build: () => {
+        const stake = price(Math.min(500000, Math.max(25000, Math.round((state.money || 50000) * 0.05))));
+        const startup = pick(["AI Robotics Startup", "Clean Battery Venture", "Indie Game Studio", "Biotech Diagnostics Lab"]);
+        return {
+          tag: "Venture Pitch",
+          icon: E("1f680"),
+          title: `Angel Investment: ${startup}`,
+          lead: `Two Stanford founders pitched you an early seed stake in their <b>${startup}</b> for <b>${fmtMoney(stake)}</b>.`,
+          choices: [
+            [
+              `Invest ${fmtMoney(stake)}`,
+              () => {
+                state.money -= stake;
+                if (chance(0.55)) {
+                  const mult = rint(2, 5);
+                  const payout = roundMoney(stake * mult);
+                  state.money += payout;
+                  safeSay(`My angel investment in ${startup} exited ${mult}x for ${fmtMoney(payout)}!`);
+                  return { title: `${mult}× Exit!`, body: `${startup} got acquired! You walked away with <b>${fmtMoney(payout)}</b>.` };
+                }
+                safeSay(`My ${fmtMoney(stake)} angel bet on ${startup} ran out of runway.`);
+                return { title: "Startup Folded", body: `${startup} burned through its seed round (-${fmtMoney(stake)}).` };
+              },
+            ],
+            ["Decline Politely", () => ({ title: "Capital Preserved", body: "You kept your cash safe in the bank." })],
+          ],
+        };
+      },
+    },
+    {
+      id: "van_wellness_week",
+      freq: "weekly",
+      modernOnly: false,
+      when: () => state.age >= 18 && !state.prison,
+      build: () => {
+        const cost = price(1200);
+        return {
+          tag: "Weekly Pulse",
+          icon: E("1f9d8"),
+          title: "Mid-Week Burnout Warning",
+          lead: "Your calendar is packed and your energy is slipping. How do you handle the rest of the week?",
+          choices: [
+            [
+              `Book a Luxury Spa & Recovery Day (${fmtMoney(cost)})`,
+              () => {
+                if ((state.money || 0) < cost) return { title: "Not Enough Funds", body: `Spa day costs ${fmtMoney(cost)}.` };
+                state.money -= cost;
+                addStat("Health", 8);
+                addStat("Happiness", 10);
+                safeSay("I took a mid-week spa and recovery day to beat burnout.");
+                return { title: "Fully Recharged", body: "You feel brand new (+8 Health, +10 Happiness)!" };
+              },
+            ],
+            [
+              "Grind Through & Hustle Harder",
+              () => {
+                const bonus = price(2000);
+                state.money = (state.money || 0) + bonus;
+                addStat("Health", -4);
+                addStat("Smarts", 2);
+                safeSay(`I powered through a brutal work week and earned a ${fmtMoney(bonus)} productivity bonus.`);
+                return { title: "Grind Paid Off", body: `You banked +${fmtMoney(bonus)} (+2 Smarts, -4 Health).` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "van_family_inheritance",
+      freq: "yearly",
+      modernOnly: false,
+      when: () => state.age >= 22 && !state.prison,
+      build: () => {
+        const amt = price(rint(15000, 180000));
+        return {
+          tag: "Family",
+          icon: E("1f381"),
+          title: "Unexpected Estate Windfall",
+          lead: `A distant great-aunt left you a surprise bequest of <b>${fmtMoney(amt)}</b> in her will.`,
+          choices: [
+            [
+              `Accept & Deposit ${fmtMoney(amt)}`,
+              () => {
+                state.money = (state.money || 0) + amt;
+                addStat("Happiness", 6);
+                safeSay(`I inherited ${fmtMoney(amt)} from a distant relative's estate.`);
+                return { title: "Windfall Deposited", body: `${fmtMoney(amt)} was added to your checking account.` };
+              },
+            ],
+            [
+              "Donate Half to Charity",
+              () => {
+                const half = Math.round(amt / 2);
+                state.money = (state.money || 0) + half;
+                addStat("Happiness", 12);
+                if (window.FL_CELEB && state.celeb) state.celeb.love = clamp(state.celeb.love + 8);
+                safeSay(`I inherited ${fmtMoney(amt)} and donated half to charity.`);
+                return { title: "Generous Spirit", body: `You kept ${fmtMoney(half)} and donated the rest (+12 Happiness).` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+
+    // ==================== RELATIONSHIP EXTENDED EVENTS ====================
+    {
+      id: "rel_surprise_anniversary",
+      freq: "both",
+      modernOnly: false,
+      when: () => !!liveLover() && !state.prison,
+      build: () => {
+        const L = liveLover();
+        const name = `${L.first || "Your partner"} ${L.last || ""}`.trim();
+        const tripCost = price(8500);
+        return {
+          tag: "Relationship",
+          icon: E("2764-fe0f"),
+          title: `Surprise Getaway With ${L.first || "Partner"}`,
+          lead: `You want to surprise <b>${name}</b> with an unforgettable weekend together.`,
+          choices: [
+            [
+              `Fly to Paris / Amalfi Coast (${fmtMoney(tripCost)})`,
+              () => {
+                if ((state.money || 0) < tripCost) return { title: "Too Pricey", body: `That trip costs ${fmtMoney(tripCost)}.` };
+                state.money -= tripCost;
+                L.rel = clamp((L.rel || 60) + 14);
+                if (window.FL_REL_EXT && typeof window.FL_REL_EXT.extOf === "function") {
+                  const x = window.FL_REL_EXT.extOf(L);
+                  x.passion = clamp((x.passion || 60) + 15);
+                  x.trust = clamp((x.trust || 60) + 10);
+                }
+                addStat("Happiness", 10);
+                safeSay(`I surprised ${name} with a romantic weekend in Paris!`);
+                return { title: "Pure Romance", body: `${L.first} couldn't stop smiling! (+14 Relationship, +Passion & Trust)` };
+              },
+            ],
+            [
+              "Cook a Candlelit Dinner at Home (Free)",
+              () => {
+                L.rel = clamp((L.rel || 60) + 7);
+                if (window.FL_REL_EXT && typeof window.FL_REL_EXT.extOf === "function") {
+                  const x = window.FL_REL_EXT.extOf(L);
+                  x.trust = clamp((x.trust || 60) + 6);
+                }
+                addStat("Happiness", 6);
+                safeSay(`I cooked a cozy candlelit dinner at home for ${name}.`);
+                return { title: "Warm Evening", body: `Simple and heartfelt (+7 Relationship, +6 Trust).` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "rel_jealousy_check",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => !!liveLover() && getFame() >= 25 && !state.prison,
+      build: () => {
+        const L = liveLover();
+        return {
+          tag: "Relationship Drama",
+          icon: E("1f4f8"),
+          title: "Tabloid Rumor Tension",
+          lead: `A gossip blog posted cropped photos of you chatting with a co-worker after hours. <b>${L.first}</b> looks uneasy.`,
+          choices: [
+            [
+              "Reassure Them & Post a Sweet Couple Photo",
+              () => {
+                L.rel = clamp((L.rel || 60) + 8);
+                if (window.FL_REL_EXT && typeof window.FL_REL_EXT.extOf === "function") {
+                  window.FL_REL_EXT.extOf(L).trust = clamp((window.FL_REL_EXT.extOf(L).trust || 60) + 10);
+                }
+                safeSay(`I shut down tabloid rumors and reassured ${L.first}.`);
+                return { title: "Trust Strengthened", body: `The rumor died instantly (+8 Relationship, +10 Trust).` };
+              },
+            ],
+            [
+              "Brush It Off as Just Fame",
+              () => {
+                L.rel = clamp((L.rel || 60) - 9);
+                if (window.FL_REL_EXT && typeof window.FL_REL_EXT.extOf === "function") {
+                  window.FL_REL_EXT.extOf(L).trust = clamp((window.FL_REL_EXT.extOf(L).trust || 60) - 8);
+                }
+                return { title: "Cold Shoulder", body: `${L.first} felt dismissed (-9 Relationship, -8 Trust).` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+
+    // ==================== ACTING CAREER EXTENDED EVENTS ====================
+    {
+      id: "act_emergency_recast",
+      freq: "both",
+      modernOnly: true,
+      when: () => state.age >= 18 && state.acting && (state.acting.skill >= 40 || (state.acting.films || []).length > 0) && !state.prison,
+      build: () => {
+        const studio = pick(["Warner Bros. Pictures", "Universal Pictures", "Marvel Studios", "A24", "Netflix"]);
+        const fee = price(rint(350000, 1800000));
+        return {
+          tag: "Hollywood Emergency",
+          icon: E("1f3ac"),
+          title: `Last-Minute Recast at ${studio}!`,
+          lead: `The original star injured their ankle mid-shoot! <b>${studio}</b> called asking if you can fly in tomorrow for a 2-week rescue cameo paying <b>${fmtMoney(fee)}</b>.`,
+          choices: [
+            [
+              `Fly In & Save the Shoot (+${fmtMoney(fee)})`,
+              () => {
+                state.money = (state.money || 0) + fee;
+                addFame(4);
+                if (window.FL_ACTING_EXT) {
+                  const x = window.FL_ACTING_EXT.extOf();
+                  x.industryRep = clamp(x.industryRep + 10);
+                }
+                safeSay(`I flew in last-minute to save a ${studio} shoot and earned ${fmtMoney(fee)}!`);
+                return { title: "Hollywood Hero!", body: `Execs at ${studio} owe you big time! (+${fmtMoney(fee)}, +10 Industry Rep, +4 Fame)` };
+              },
+            ],
+            ["Decline — Too Tight a Schedule", () => ({ title: "Passed", body: "You stayed rested for your main slate." })],
+          ],
+        };
+      },
+    },
+    {
+      id: "act_agent_whisper",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => state.age >= 18 && state.acting && state.acting.agent && window.FL_ACTING_EXT && !state.prison,
+      build: () => {
+        const ag = state.acting.agent;
+        return {
+          tag: ag.agency || "Talent Agency",
+          icon: E("1f4bc"),
+          title: `Late-Night Call From ${ag.first}`,
+          lead: `Your agent <b>${ag.first} ${ag.last}</b> just heard about an unannounced lead role before other agencies got the script. Want them to lock a Direct Offer right now?`,
+          choices: [
+            [
+              "Yes — Lock That Direct Offer!",
+              () => {
+                const o = window.FL_ACTING_EXT.spawnDirectOfferNow(false);
+                safeSay(`My agent ${ag.first} ${ag.last} locked an exclusive Direct Offer for '${o ? o.title : "a major film"}'!`);
+                return { title: "Direct Offer Secured!", body: `Check <b>Direct Offers & Sequels</b> inside Acting Career to review <b>'${o ? o.title : "your new offer"}'</b>!` };
+              },
+            ],
+            ["Skip This One", () => ({ title: "Passed", body: `${ag.first} will keep watching for the next big script.` })],
+          ],
+        };
+      },
+    },
+
+    // ==================== CELEBRITY LIFE EVENTS ====================
+    {
+      id: "cel_paparazzi_nobu",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => getFame() >= 20 && !state.prison,
+      build: () => {
+        const hasBG = state.celeb && state.celeb.entourage && state.celeb.entourage.bodyguard > 0;
+        return {
+          tag: "TMZ / Paparazzi",
+          icon: E("1f4f8"),
+          title: "Paparazzi Ambush at Nobu Malibu",
+          lead: "Two dozen photographers surround your car outside Nobu Malibu, shouting invasive questions.",
+          choices: [
+            [
+              "Smile, Wave & Sign Autographs (+Public Love)",
+              () => {
+                if (window.FL_CELEB) {
+                  const c = window.FL_CELEB.state();
+                  c.love = clamp(c.love + 7);
+                  c.buzz = clamp(c.buzz + 5);
+                  c.fans += 25000;
+                }
+                safeSay("I stayed gracious with fans and paparazzi outside Nobu Malibu.");
+                return { title: "Class Act", body: "Fans praised your warmth online (+7 Public Love, +5 Buzz, +25K Fans)." };
+              },
+            ],
+            ...(hasBG
+              ? [
+                  [
+                    "Let Your Security Detail Clear a Path (Bodyguard Perk)",
+                    () => {
+                      if (window.FL_CELEB) {
+                        const c = window.FL_CELEB.state();
+                        c.buzz = clamp(c.buzz + 8);
+                      }
+                      safeSay("My executive security detail smoothly escorted me past paparazzi at Nobu.");
+                      return { title: "A-List Aura", body: "Your bodyguards handled it effortlessly — clips looked ultra-cool (+8 Buzz)!" };
+                    },
+                  ],
+                ]
+              : []),
+            [
+              "Snap Back at a Photographer (++Buzz, -Love)",
+              () => {
+                if (window.FL_CELEB) {
+                  const c = window.FL_CELEB.state();
+                  c.love = clamp(c.love - 9);
+                  c.buzz = clamp(c.buzz + 14);
+                }
+                safeSay("TMZ caught me snapping at a pushy photographer outside Nobu.");
+                return { title: "TMZ Headline!", body: "The clip went viral overnight (+14 Buzz, -9 Public Love)." };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "cel_viral_fan_edit",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => getFame() >= 15 && !state.prison,
+      build: () => ({
+        tag: "TikTok / X Trending",
+        icon: E("1f525"),
+        title: "Viral Fan Edit Hits 30M Views",
+        lead: "A fan-made TikTok edit of your best moments just crossed 30 million views overnight!",
+        choices: [
+          [
+            "Repost & Comment to Thank the Creator",
+            () => {
+              if (window.FL_CELEB) {
+                const c = window.FL_CELEB.state();
+                c.love = clamp(c.love + 8);
+                c.buzz = clamp(c.buzz + 10);
+                c.fans += 120000;
+              }
+              addFame(3);
+              safeSay("I shouted out a viral TikTok fan edit and gained over 120K new fans!");
+              return { title: "Fandom Exploded!", body: "+120K Core Fans, +8 Public Love, +10 Buzz, +3 Fame!" };
+            },
+          ],
+          [
+            "Stay Mysterious & Say Nothing",
+            () => {
+              if (window.FL_CELEB) {
+                const c = window.FL_CELEB.state();
+                c.buzz = clamp(c.buzz + 5);
+                c.fans += 45000;
+              }
+              return { title: "Cool & Aloof", body: "+45K Core Fans, +5 Buzz." };
+            },
+          ],
+        ],
+      }),
+    },
+    {
+      id: "cel_stalker_alert",
+      freq: "yearly",
+      modernOnly: true,
+      when: () => getFame() >= 45 && !state.prison,
+      build: () => {
+        const bg = state.celeb && state.celeb.entourage ? state.celeb.entourage.bodyguard || 0 : 0;
+        return {
+          tag: "Security Alert",
+          icon: E("1f6e1-fe0f"),
+          title: "Obsessed Stalker Spotted Outside Your Gate",
+          lead: bg > 0
+            ? `Your Level ${bg} Security Detail intercepted a trespasser trying to scale your Beverly Hills gate!`
+            : "An obsessed fan bypassed your front gate at midnight! Without bodyguards, you're exposed.",
+          choices: [
+            ...(bg > 0
+              ? [
+                  [
+                    "Let Security & LAPD Handle It",
+                    () => {
+                      addStat("Happiness", 3);
+                      safeSay("My security detail intercepted a trespasser before they got near my house.");
+                      return { title: "Protected!", body: "Your security team handled everything quietly. Zero damage!" };
+                    },
+                  ],
+                ]
+              : [
+                  [
+                    "Call 911 & Tighten Locks",
+                    () => {
+                      const cost = price(15000);
+                      state.money = Math.max(0, (state.money || 0) - cost);
+                      addStat("Happiness", -8);
+                      safeSay("A stalker broke past my gate; I spent money on emergency home security.");
+                      return { title: "Close Call", body: `Police removed them, but emergency security upgrades cost ${fmtMoney(cost)} (-8 Happiness). Hire Bodyguards in Celebrity Life!` };
+                    },
+                  ],
+                ]),
+          ],
+        };
+      },
+    },
+
+    // ==================== SPORTS (FOOTBALL & NBA) EVENTS ====================
+    {
+      id: "sp_sneaker_bid",
+      freq: "yearly",
+      modernOnly: true,
+      when: () => ((state.futbol && state.futbol.active && !state.futbol.retired) || (state.nba && state.nba.active && !state.nba.retired)) && !state.prison,
+      build: () => {
+        const nikePay = price(rint(2500000, 9000000));
+        const adiPay = price(Math.round(nikePay * 0.92));
+        return {
+          tag: "Sports Endorsement",
+          icon: E("1f3c6"),
+          title: "Nike vs. Adidas Signature Shoe War",
+          lead: `Both <b>Nike</b> and <b>Adidas</b> want to drop your signature shoe line this season!`,
+          choices: [
+            [
+              `Sign With Nike (${fmtMoney(nikePay)})`,
+              () => {
+                state.money = (state.money || 0) + nikePay;
+                addFame(6);
+                safeSay(`I signed a ${fmtMoney(nikePay)} signature footwear deal with Nike!`);
+                return { title: "Just Did It!", body: `${fmtMoney(nikePay)} deposited +6 Fame!` };
+              },
+            ],
+            [
+              `Sign With Adidas + Creative Control (${fmtMoney(adiPay)})`,
+              () => {
+                state.money = (state.money || 0) + adiPay;
+                addFame(5);
+                addStat("Happiness", 8);
+                safeSay(`I signed a ${fmtMoney(adiPay)} signature line with Adidas!`);
+                return { title: "Three Stripes Icon", body: `${fmtMoney(adiPay)} deposited (+5 Fame, +8 Happiness)!` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "sp_charity_match",
+      freq: "weekly",
+      modernOnly: true,
+      when: () => ((state.futbol && state.futbol.active && !state.futbol.retired) || (state.nba && state.nba.active && !state.nba.retired)) && !state.prison,
+      build: () => ({
+        tag: "Pro Sports",
+        icon: E("26bd"),
+        title: "All-Star Charity Exhibition Invite",
+        lead: "Fellow pro athletes invited you to headline a televised weekend charity exhibition match.",
+        choices: [
+          [
+            "Play & Put on a Show (+Fame & +Love)",
+            () => {
+              addFame(4);
+              addStat("Happiness", 7);
+              if (window.FL_CELEB && state.celeb) {
+                state.celeb.love = clamp(state.celeb.love + 8);
+                state.celeb.fans += 60000;
+              }
+              safeSay("I headlined a televised charity exhibition match for fans.");
+              return { title: "Crowd Favorite!", body: "Highlight clips went viral (+4 Fame, +7 Happiness, +Public Love)." };
+            },
+          ],
+          ["Rest for League Fixtures (+Health)", () => { addStat("Health", 5); return { title: "Smart Rest", body: "You kept your legs fresh (+5 Health)." }; }],
+        ],
+      }),
+    },
+
+    // ==================== BUSINESS EMPIRE, INVEST & CASINO EVENTS ====================
+    {
+      id: "biz_viral_surge",
+      freq: "both",
+      modernOnly: true,
+      when: () => state.empire && Array.isArray(state.empire.cos) && state.empire.cos.length > 0 && !state.prison,
+      build: () => {
+        const co = pick(state.empire.cos);
+        const windfall = price(rint(400000, 3500000));
+        return {
+          tag: "Business Empire",
+          icon: E("1f4c8"),
+          title: `Viral TikTok Demand for ${co.name || "Your Company"}!`,
+          lead: `Influencers organically reviewed <b>${co.name || "your flagship product"}</b> and orders just spiked 400% overnight!`,
+          choices: [
+            [
+              `Scale Production Immediately (+${fmtMoney(windfall)})`,
+              () => {
+                co.cash = (co.cash || 0) + windfall;
+                co.rep = clamp((co.rep || 60) + 8);
+                safeSay(`${co.name || "My company"} rode a viral demand wave for +${fmtMoney(windfall)} in revenue!`);
+                return { title: "Sold Out Worldwide!", body: `+${fmtMoney(windfall)} added to ${co.name || "company"} cash & +8 Reputation!` };
+              },
+            ],
+            [
+              "Take Profit Directly as CEO Dividend",
+              () => {
+                const take = Math.round(windfall * 0.75);
+                state.money = (state.money || 0) + take;
+                safeSay(`I took a ${fmtMoney(take)} special dividend from ${co.name || "my company"}'s viral surge.`);
+                return { title: "Dividend Paid", body: `${fmtMoney(take)} went straight into your personal bank account!` };
+              },
+            ],
+          ],
+        };
+      },
+    },
+    {
+      id: "cas_vip_invite",
+      freq: "yearly",
+      modernOnly: true,
+      when: () => state.age >= 21 && (state.money || 0) >= price(1000000) && !state.prison,
+      build: () => {
+        const venue = pick(["Bellagio Las Vegas", "Casino de Monte-Carlo", "Wynn Macau"]);
+        const buyIn = price(250000);
+        return {
+          tag: "VIP High-Roller",
+          icon: E("1f3b0"),
+          title: `Private Jet Invite to ${venue}`,
+          lead: `A VIP host at <b>${venue}</b> sent a Gulfstream jet inviting you to an exclusive high-stakes baccarat table (${fmtMoney(buyIn)} buy-in).`,
+          choices: [
+            [
+              `Fly Out & Play High-Stakes (${fmtMoney(buyIn)})`,
+              () => {
+                if ((state.money || 0) < buyIn) return { title: "Insufficient Funds", body: `Table minimum is ${fmtMoney(buyIn)}.` };
+                const alwaysWin = !!(window.MOD_MENU && window.MOD_MENU.casino && window.MOD_MENU.casino.alwaysWin);
+                if (alwaysWin || chance(0.54)) {
+                  const win = roundMoney(buyIn * rint(2, 4));
+                  state.money += win;
+                  addStat("Happiness", 10);
+                  safeSay(`I won ${fmtMoney(win)} at the VIP high-roller room at ${venue}!`);
+                  return { title: "High-Roller Jackpot!", body: `The pit boss watched in awe as you cleared <b>+${fmtMoney(win)}</b> at ${venue}!` };
+                }
+                state.money -= buyIn;
+                addStat("Happiness", -5);
+                safeSay(`I dropped ${fmtMoney(buyIn)} at the VIP baccarat room in ${venue}.`);
+                return { title: "House Edge", body: `Tough shoe at ${venue} (-${fmtMoney(buyIn)}).` };
+              },
+            ],
+            ["Decline — Stay Home", () => ({ title: "Bankroll Safe", body: "You skipped the flight to " + venue + "." })],
+          ],
+        };
+      },
+    },
+  ];
+
+  // ------------------------------------------------------------------ Selection & Dispatch
+  function pickEvent(kind) {
+    if (!hasState() || state.dead || state.prison) return null;
+    const old = isOldEraNow();
+    const tr = tracker();
+    const eligible = EVENTS.filter((ev) => {
+      if (ev.freq !== "both" && ev.freq !== kind) return false;
+      if (old && ev.modernOnly) return false;
+      if (tr.recent.includes(ev.id)) return false;
+      try {
+        return !!ev.when();
+      } catch {
+        return false;
+      }
+    });
+    if (!eligible.length) return null;
+    return pick(eligible);
+  }
+
+  function triggerEvent(kind, force = false) {
+    if (!hasState() || state.dead || state.prison) return false;
+    if (!force && cfg.mode === "off") return false;
+    const ev = pickEvent(kind);
+    if (!ev) return false;
+    if (typeof queuePopup === "function" && !force) {
+      queuePopup(() => presentCard(ev));
+      return true;
+    }
+    return presentCard(ev);
+  }
+
+  function onWeekClick() {
+    if (!active || cfg.mode === "off" || !hasState() || state.dead || state.prison) return;
+    const wk = state.weekNo ? `${state.age}:${state.weekNo.n}` : `${state.age}:x`;
+    const tr = tracker();
+    if (tr.lastWeekKey === wk) return;
+    tr.lastWeekKey = wk;
+    const prob = cfg.mode === "high" ? 0.72 : cfg.mode === "low" ? 0.22 : 0.42;
+    if (chance(prob)) triggerEvent("weekly", false);
+  }
+
+  function onAgeClick() {
+    if (!active || cfg.mode === "off" || !hasState() || state.dead || state.prison) return;
+    const tr = tracker();
+    if (tr.lastYear === state.age) return;
+    tr.lastYear = state.age;
+    const prob = cfg.mode === "high" ? 0.95 : cfg.mode === "low" ? 0.35 : 0.68;
+    if (chance(prob)) triggerEvent("yearly", false);
+  }
+
+  // ------------------------------------------------------------------ Hooks & Lifecycle
+  let active = false;
+  let bootTimer = null;
+  let ageBtnEl = null;
+  let weekBtnEl = null;
+  let ageHandler = null;
+  let weekHandler = null;
+
+  function installHooks() {
+    ageBtnEl = document.getElementById("ageBtn");
+    if (ageBtnEl && !ageHandler) {
+      ageHandler = () => setTimeout(() => onAgeClick(), 90);
+      ageBtnEl.addEventListener("click", ageHandler);
+    }
+    weekBtnEl = document.getElementById("weekBtn");
+    if (weekBtnEl && !weekHandler) {
+      weekHandler = () => setTimeout(() => onWeekClick(), 90);
+      weekBtnEl.addEventListener("click", weekHandler);
+    }
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    installHooks();
+    if ((!ageBtnEl || !weekBtnEl) && attempt < 30) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 150);
+    }
+  }
+
+  function removeHooks() {
+    if (ageBtnEl && ageHandler) {
+      ageBtnEl.removeEventListener("click", ageHandler);
+      ageHandler = null;
+      ageBtnEl = null;
+    }
+    if (weekBtnEl && weekHandler) {
+      weekBtnEl.removeEventListener("click", weekHandler);
+      weekHandler = null;
+      weekBtnEl = null;
+    }
+  }
+
+  const mod = {
+    id: "events-ext",
+    name: "Extended Weekly & Yearly Events",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[events-ext] v${VERSION} loaded (mode=${cfg.mode})`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = null;
+      }
+      removeHooks();
+      console.log(`[events-ext] v${VERSION} unloaded`);
+    },
+  };
+
+  window.FL_EVENTS_EXT = {
+    version: VERSION,
+    getMode,
+    setMode,
+    triggerWeeklyNow: () => triggerEvent("weekly", true),
+    triggerYearlyNow: () => triggerEvent("yearly", true),
+    eventCount: EVENTS.length,
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+// SOURCE: mod-menu-unified.js (v3.3.0 - Zero-Radius Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -18538,7 +20679,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.2.2";
+  const VERSION = "3.3.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -22582,6 +24723,44 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       } else {
         note(body, "Acting career data will initialize automatically once you open Acting.");
       }
+    } else if (sub === "CELEB") {
+      const cl = window.FL_CELEB;
+      const c = cl && typeof cl.state === "function" ? cl.state() : s.celeb;
+      sec(body, "Celebrity Life", cl ? `v${cl.version}` : "UNAVAILABLE");
+      if (cl) {
+        const gl = el("div", "um-grid");
+        mkBtn(gl, "OPEN CELEBRITY HUB", () => { closePanel(); cl.open(); }, "primary");
+        mkBtn(gl, "VIP GALAS", () => { closePanel(); cl.openGalasScreen(); });
+        mkBtn(gl, "CELEBRITY BRANDS", () => { closePanel(); cl.openBrandsScreen(); });
+        mkBtn(gl, "POWER COUPLE", () => { closePanel(); cl.openDatingScreen(); });
+        body.appendChild(gl);
+      }
+      if (c) {
+        note(body, `Public Love: ${c.love} · Buzz: ${c.buzz} · Fans: ${(c.fans || 0).toLocaleString("en-US")} · Brands: ${(c.brands || []).length} · Cancelled: ${c.cancelled ? "YES" : "NO"}`);
+        sec(body, "Celebrity Controls");
+        const gc = el("div", "um-grid");
+        if (cl) {
+          mkBtn(gc, "GLOBAL ICON GOD MODE", () => { cl.godModeCelebrity(); toast("GLOBAL ICON GOD MODE ON"); render(); }, "primary");
+        }
+        mkBtn(gc, "+25M CORE FANS", () => {
+          apply([[c, "fans", (c.fans || 0) + 25000000]], "+25M CORE FANS");
+          render();
+        }, "on");
+        mkBtn(gc, "MAX ENTOURAGE LV.3", () => {
+          c.entourage = { publicist: 3, bodyguard: 3, stylist: 3, socialMgr: 3 };
+          if (typeof saveLife === "function") try { saveLife(); } catch {}
+          toast("ALL ENTOURAGE MAXED LV.3");
+          render();
+        });
+        mkBtn(gc, "CLEAR CANCEL & REFILL", () => {
+          apply([[c, "cancelled", false], [c, "cancelReason", ""], [c, "love", 100], [c, "buzz", 100]], "CANCEL CLEARED & REFILLED");
+          c.did = { age: s.age, gala: 0, interview: 0, date: 0, charity: 0, redeem: 0 };
+          render();
+        });
+        body.appendChild(gc);
+        sec(body, "Raw Celebrity State");
+        objectSections(body, ["celeb"]);
+      }
     } else if (sub === "MONEY") {
       sec(body, "Quick Deposit");
       const g = el("div", "um-grid");
@@ -22824,6 +25003,40 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         );
       }
       note(body, "Turn on before tapping Apply on regular job listings. Your save record stays untouched.");
+    } else if (sub === "EVENTS") {
+      const ev = window.FL_EVENTS_EXT;
+      sec(body, "Weekly & Yearly Events Extended", ev ? `v${ev.version} · ${ev.eventCount} EVENTS` : "UNAVAILABLE");
+      if (!ev) return warn(body, "Extended Events module not loaded.");
+      const cur = ev.getMode();
+      for (const [m, lbl] of [
+        ["off", "OFF (VANILLA EVENTS ONLY)"],
+        ["low", "LOW FREQUENCY (22% WK / 35% YR)"],
+        ["normal", "NORMAL FREQUENCY (42% WK / 68% YR)"],
+        ["high", "HIGH FREQUENCY (72% WK / 95% YR)"],
+      ]) {
+        mkBtn(
+          body,
+          lbl,
+          () => {
+            ev.setMode(m);
+            toast(`EVENTS FREQUENCY: ${m.toUpperCase()}`);
+            render();
+          },
+          cur === m ? (m === "off" ? "warn" : "on") : "",
+        );
+      }
+      sec(body, "Manual Trigger (Test)");
+      const gt = el("div", "um-grid");
+      mkBtn(gt, "TRIGGER WEEKLY EVENT", () => {
+        closePanel();
+        if (!ev.triggerWeeklyNow()) toast("NO ELIGIBLE WEEKLY EVENT FOR CURRENT STATE");
+      }, "primary");
+      mkBtn(gt, "TRIGGER YEARLY EVENT", () => {
+        closePanel();
+        if (!ev.triggerYearlyNow()) toast("NO ELIGIBLE YEARLY EVENT FOR CURRENT STATE");
+      });
+      body.appendChild(gt);
+      note(body, "Covers vanilla life (school, headhunter, angel investing, wellness, inheritance) + Relationship Ext, Acting Ext, Celebrity Life, Sports, Business Empire & VIP Casino.");
     }
   }
 
@@ -23008,8 +25221,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     NBA: ["STATS", "TEAM & DEAL", "TROPHIES"],
     INVEST: ["INSIDER", "MARKET", "SHIELD"],
     BIZ: ["EMPIRE", "MARKET"],
-    LIFE: ["CHAR", "PEOPLE", "ACTING", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
-    RULES: ["ODDS", "HIRING"],
+    LIFE: ["CHAR", "PEOPLE", "ACTING", "CELEB", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
+    RULES: ["ODDS", "HIRING", "EVENTS"],
     DATA: ["SEARCH", "SAVES"],
   };
 
@@ -24150,5 +26363,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.1, and Zero-Radius Mod Menu v3.2 UI/UX (Sports Football/NBA, Business Empire, Casino Always Win, Acting).
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Zero-Radius Mod Menu v3.3 UI/UX.
  * ============================================================================ */
