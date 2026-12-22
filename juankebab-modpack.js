@@ -1,4 +1,4 @@
-/* JuanKebab Modpack — Consolidated Bug-Fixed Expansion Pack + Relationship Extended v2.1 + Zero-Radius Unified Mod Menu v3 (Quick, Football, Invest, Life, Careers, Rules, Data). */
+/* JuanKebab Modpack v3.6.0 — Live NaBlooLife Compatible Edition (Conflict-Free Celebrities, Mod Menu, Storage, Safe Hooks & Native Menu Placement). */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -8493,7 +8493,7 @@ function crisis(){const d=D(),p=d.pending;if(!p)return alert('National affairs',
 function open(){const s=S();if(!enabled||!s||s.dead)return;enforce();const d=D();if(d.status!=='ruling')return unlock();page('DICTATORSHIP',occupationBack);add(d.title,d.country+' · Generation '+d.generation+' · Year '+d.years);add('National approval',d.approval+'%');add('Treasury',money(d.treasury));if(d.pending)add('National event',d.pending.type,crisis);add('National statistics','Population, economy and social indicators',statistics);add('Government management',`${Math.max(0,12-d.acts)} actions remaining`,programs);add('National budget','Taxes, spending, debt and allocations',finance);add('Cabinet','Ministers and appointments',cabinet);add('International relations','Diplomatic agreements and visits',diplomacy);add('National identity','Titles, flag, constitution and currency',identity);add('National laws',d.laws.length+' enacted',law);add('State assets',d.assets.length+' government assets',privileges);add('Designate successor','Living adult children',heirs);add('Dynasty history',d.history.length+' events',()=>records('DYNASTY HISTORY',d.history,x=>[x,''],open));add('Resign','Leave government permanently',()=>confirmAction('Resign','Your royal status will not be restored.',()=>{lose(d,'I voluntarily resigned from government.');unlock();}));}
 function tick(){const s=S();if(!enabled||!s||s.dead)return;enforce();if(!s[K])return;const d=D();if(d.status!=='ruling'||d.lastYear===yr())return;d.lastYear=yr();d.years++;d.acts=0;if(s.prison||!s.job?.dictatorV1){lose(d,'My rule ended.');return;}if(d.pending){modify(d,{approval:-2,stability:-1});d.history.push(`${yr()}: An unresolved national event expired.`);}const cabinetSkills=Object.values(d.cabinet);const skill=cabinetSkills.length?cabinetSkills.reduce((a,p)=>a+p.skill,0)/cabinetSkills.length:50;modify(d,{corruption:rand(0,4)-(skill>75?2:0),economy:rand(-4,5)-(d.tax>65?4:0),approval:rand(-5,4)-(d.corruption>60?6:0)-(d.tax>55?4:0)+(d.spending>45?3:0),stability:rand(-3,4)-(d.approval<35?7:0),loyalty:rand(-4,3),happiness:rand(-3,3),population:Math.round(d.population*rand(-2,15)/1000),gdp:Math.round(d.gdp*(d.economy-45)/1000),inflation:rand(-10,10)/10,unemployment:rand(-10,10)/10});d.inflation=Math.min(100,d.inflation);d.unemployment=Math.min(100,d.unemployment);const revenue=d.gdp*d.tax/100*0.15,spend=d.gdp*d.spending/100*0.15,interest=d.debt*.025;const net=d.treasury+revenue-spend-interest;if(net<0){d.debt+=-net;d.treasury=0;}else d.treasury=net;for(const [m,k] of Object.entries({'Healthcare':'health','Education':'education','Infrastructure':'infrastructure','Defense':'defense','Environment':'environment','Research':'technology','Social services':'happiness'})){if(d.budget[m]>0)modify(d,{[k]:Math.round(d.budget[m]/15)});}s.job.perf=d.approval;s.job.yrs=d.years;const risk=Math.min(.85,.01+Math.max(0,50-d.approval)*.009+Math.max(0,d.corruption-50)*.006+Math.max(0,40-d.stability)*.006+Math.max(0,40-d.loyalty)*.004);if(Math.random()<risk){const n=Math.random();if(n<.35){lose(d,'My government collapsed in a fatal political crisis.');if(typeof die==='function')die('a fatal political crisis');}else if(n<.75)prison(d);else lose(d,'I was removed from office.');}else{d.pending=makeEvent();note(d,'My government survived another year. Approval: '+d.approval+'%.');}save();}
 function inherit(){const s=S();if(!enabled||!s||s.dead)return;const q=read(TRANS,null);if(!q||s[K]?.status==='ruling')return;if(typeof PICK==='undefined'||!PICK?.heir||s.first!==q.first||s.birthYear!==q.birthYear||surname()!==q.last)return;try{localStorage.removeItem(TRANS);}catch{}s[K]=q.data;const d=D();d.status='ruling';d.generation++;d.heir=null;d.lastYear=yr();d.acts=0;d.pending=null;d.lifeSentence=false;d.royalExcluded=false;if(s.royal)excludeRoyal(d);job(d);note(d,'I inherited the dictatorship from my parent.');refresh();}
-function entry(){const s=S();if(!enabled||rendering||!s||s.dead||typeof sList==='undefined'||typeof sTitle==='undefined')return;const title=String(sTitle.textContent||'').trim().toUpperCase();const royalPage=/^(ROYALTY|ROYAL ACTIVITIES|ROYAL DUTIES|ROYAL FAMILY|RULING FAMILY|MONARCHY|KING|QUEEN|EMPEROR|EMPRESS)$/.test(title)||!!s.royal&&title===String(s.royal.title||'').toUpperCase();const main=['POLITICS','SPECIAL CAREERS','OCCUPATION','MAIN MENU'].includes(title);if(!royalPage&&!main)return;if(sList.querySelector('[data-dictator-v2]'))return;if(royalPage&&!reigning())return;const r=row(reigning()?'Establish Dictatorship':'Dictatorship',reigning()?'3 routes · 25% success each':s[K]?.status==='ruling'?'Manage your government':'Special political rank',reigning()?royalRoutes:open);r.dataset.dictatorV2='1';sList.append(r);}
+function entry(){const s=S();if(!enabled||rendering||!s||s.dead||typeof sList==='undefined'||typeof sTitle==='undefined')return;const title=String(sTitle.textContent||'').trim().toUpperCase();const royalPage=/^(ROYALTY|ROYAL ACTIVITIES|ROYAL DUTIES|ROYAL FAMILY|RULING FAMILY|MONARCHY|KING|QUEEN|EMPEROR|EMPRESS)$/.test(title)||!!s.royal&&title===String(s.royal.title||'').toUpperCase();const main=['POLITICS','SPECIAL CAREERS','OCCUPATION'].includes(title);if(!royalPage&&!main)return;if(sList.querySelector('[data-dictator-v2]'))return;if(royalPage&&!reigning())return;const r=row(reigning()?'Establish Dictatorship':'Dictatorship',reigning()?'3 routes · 25% success each':s[K]?.status==='ruling'?'Manage your government':'Special political rank',reigning()?royalRoutes:open);r.dataset.dictatorV2='1';sList.append(r);}
 function wrap(get,set,f){try{const old=get();if(typeof old!=='function')return;const next=f(old);set(next);undos.push(()=>{if(get()===next)set(old);});}catch(e){console.warn('Dictatorship hook',e);}}
 function afterPage(old){return function(...a){if(enabled)enforce();const v=old.apply(this,a);if(enabled)entry();return v;};}
 function beforeRoyal(old){return function(...a){if(enabled&&excluded(S())){enforce();return;}return old.apply(this,a);};}
@@ -9859,7 +9859,7 @@ try {
     if(!active||sList.querySelector('[data-exes-v3-entry]'))return;
     if(!main && sList.querySelector('[data-exes]'))return;
     const r=row(main?'Exes Expanded v43':'Exes',`${exes().length} former partner(s)`,()=>{backTo=main?openMainMenu:openRelationships;list();});
-    r.dataset.exesV3Entry='1'; if(main)sList.prepend(r);else sList.append(r);
+    r.dataset.exesV3Entry='1'; sList.append(r);
   }
   function localDate(x){const a=countryKey(state.country),b=countryKey(residence(x));return !!(x&&!x.dead&&a&&b&&a===b);}
   function dateGuard(x){if(localDate(x))return true;popup('Dating unavailable','You must live in the same country to go on a date.');return false;}
@@ -9951,7 +9951,7 @@ try {
         const originalExes=openExes, originalRelationships=openRelationships, originalMain=openMainMenu;
         if(typeof toEx==='function'){ const originalToEx=toEx; toEx=function(x,...args){ const married=!!x.married, engaged=!!x.bride; if(active)x.livesIn ||= residence(x); const result=originalToEx.call(this,x,...args); if(active){ delete x.formerHookupV6; if(married)x.wasMarried=true; if(engaged)x.bride=true; const giftHistory=x.modExesExpandedV3?.giftHistoryV22;delete x.modExesExpandedV3;if(Array.isArray(giftHistory))data(x).giftHistoryV22=giftHistory; } return result; }; }
         openExes=function(...args){if(!active)return originalExes.apply(this,args);backTo=openRelationships;return list();};
-        openRelationships=function(...args){own=false;const result=originalRelationships.apply(this,args);if(active){addEntry(false);if(pregnancies().length||nativePregnancies47().length)sList.prepend(row('Pregnancy Records',pregnancies().some(p=>p.status==='decision')?'Pending pregnancy decision — tap to open':'View active pregnancies and pending births',pregnancyMenu42));}return result;};
+        openRelationships=function(...args){own=false;const result=originalRelationships.apply(this,args);if(active){addEntry(false);if(pregnancies().length||nativePregnancies47().length){const pr=row('Pregnancy Records',pregnancies().some(p=>p.status==='decision')?'Pending pregnancy decision — tap to open':'View active pregnancies and pending births',pregnancyMenu42);const sec=sList.querySelector('.sec');if(sec)sec.after(pr);else sList.append(pr);}}return result;};
         openMainMenu=function(...args){own=false;const result=originalMain.apply(this,args);if(active)addEntry(true);return result;};
       }
       if(sTitle.textContent==='MAIN MENU')addEntry(true);else if(sTitle.textContent==='RELATIONSHIPS'){const entry=sList.querySelector('[data-exes]');if(entry)entry.onclick=openExes;addEntry(false);}
@@ -11192,7 +11192,7 @@ function range(v){return v<20?[10,40]:v<40?[25,60]:v<60?[40,75]:v<80?[60,90]:v<9
 function probability(a,p){return clamp(15+looks()*.35+p.kindness*.4+a.bonus-(p.crazy-50)*.12-Math.max(0,Math.abs(p.ageOffset)-5),1,99);}
 let active=false, observer=null, own=false;
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function row(label,sub,fn){const r=document.createElement('div');r.className='row sm';const icon=document.createElement('span');icon.textContent='🤝';icon.style.cssText='width:48px;text-align:center;font-size:28px;flex:none';r.append(icon);const t=document.createElement('div');t.className='t';const b=document.createElement('b');b.textContent=label;t.append(b);const s=document.createElement('span');s.textContent=sub;t.append(s);r.append(t);if(typeof CHEV!=='undefined')r.insertAdjacentHTML('beforeend',CHEV);r.onclick=()=>{if(active)fn();};return r;}
+function row(label,sub,fn){const r=document.createElement('div');r.className='row sm';const icon=document.createElement('img');icon.src='emoji/1f91d.png';icon.alt='';icon.style.objectFit='contain';r.append(icon);const t=document.createElement('div');t.className='t';const b=document.createElement('b');b.textContent=label;t.append(b);const s=document.createElement('span');s.textContent=sub;t.append(s);r.append(t);if(typeof CHEV!=='undefined')r.insertAdjacentHTML('beforeend',CHEV);r.onclick=()=>{if(active)fn();};return r;}
 function screen(title,back){own=true;sTitle.textContent=title;sSub.style.display='none';if(typeof sProfile!=='undefined')sProfile.replaceChildren();sList.replaceChildren();sBack.onclick=back;sList.scrollTop=0;document.getElementById('screen')?.classList.add('open');}
 function menu(){screen('MAKE FRIENDS',()=>backActivities());for(const g of Object.keys(groups))sList.append(row(g,groups[g].length+' approaches',()=>category(g)));}
 function category(g){screen(g.toUpperCase(),menu);for(const a of entries.filter(x=>x.group===g))sList.append(row(a.label,state.age<a.min?'Requires age '+a.min:'Meet someone locally',()=>encounter(a)));}
@@ -11226,8 +11226,8 @@ const chance=probability(a,p), name=p.first+' '+p.last;let done=false;
 const resolve=()=>{if(done||!active||state.dead||state.country!==country)return;done=true;const ok=Math.random()*100<chance;const msg=dialogue(a,ok,p);if(ok){state.friends.push(p);if(typeof say==='function')say(escape('I met '+name+' through '+setting(a)+' and we became friends.'));if(typeof window.blSaveLife==='function')window.blSaveLife();}if(typeof jCard==='function')jCard({tag:'Friendship',iconSrc:friendIcon(a),title:ok?'New friend!':'Not interested',person:{name:escape(name),look:p.look,g:p.g,age:state.age+p.ageOffset,mood:ok?'happy':'angry'},lead:escape(msg),choices:[['OK',()=>category(a.group)]]});else notice(ok?'New friend!':'Not interested',escape(name+': '+msg),null,true);};
 if(typeof jCard==='function'){jCard({tag:'Friendship',iconSrc:'emoji/1f4d6.png',title:'Meet someone',person:{name:escape(name),look:p.look,g:p.g,age:state.age+p.ageOffset,mood:'happy'},lead:escape(a.label)+'<span data-fe-stats-marker></span>',choices:[['Introduce yourself',resolve],['Cancel',()=>category(a.group)]]});renderStats(a,p);}else resolve();}
 function backActivities(){own=false;if(typeof openActivities==='function'){openActivities();return;}sBack.onclick?.();}
-function add(){if(!active||typeof sList==='undefined'||typeof sTitle==='undefined'||sTitle.textContent.trim().toUpperCase()!=='ACTIVITIES'||sList.querySelector('[data-friendship-expansion]'))return;own=false;const r=row('Make Friends','Meet new people in your country',menu);r.dataset.friendshipExpansion='1';const anchor=[...sList.children].find(n=>/^(Mind & Body|Love|Lottery)$/i.test(n.querySelector('b')?.textContent?.trim()||''));if(anchor)anchor.after(r);else sList.prepend(r);}
-const mod={on(){if(active)return;active=true;observer=new MutationObserver(add);observer.observe(document.body,{childList:true,subtree:true,characterData:true});add();},off(){active=false;observer?.disconnect();observer=null;document.querySelectorAll('[data-friendship-expansion]').forEach(x=>x.remove());if(own&&typeof openActivities==='function'){own=false;openActivities();}}};
+function add(){if(!active||typeof sList==='undefined'||typeof sTitle==='undefined'||sTitle.textContent.trim().toUpperCase()!=='ACTIVITIES'||sList.querySelector('[data-friendship-expansion]'))return;own=false;const r=row('Make Friends+','500 approaches · Expanded local networking',menu);r.dataset.friendshipExpansion='1';const anchor=[...sList.children].find(n=>/^(Love|Mind & Body|Lottery)$/i.test(n.querySelector('b')?.textContent?.trim()||''));const allSec=[...sList.querySelectorAll('.sec')].find(n=>/^all$/i.test(n.textContent.trim()))||sList.querySelector('.sec');if(anchor)anchor.after(r);else if(allSec)allSec.after(r);else sList.append(r);}
+const mod={on(){if(active)return;active=true;observer=new MutationObserver(add);if(typeof sList!=='undefined'&&sList)observer.observe(sList,{childList:true});if(typeof sTitle!=='undefined'&&sTitle)observer.observe(sTitle,{childList:true,characterData:true,subtree:true});add();},off(){active=false;observer?.disconnect();observer=null;document.querySelectorAll('[data-friendship-expansion]').forEach(x=>x.remove());if(own&&typeof openActivities==='function'){own=false;openActivities();}}};
 if(entries.length!==500||Object.values(groups).some(g=>g.length!==50||new Set(g).size!==50)||entries.some(a=>[true,false].some(ok=>new Set(pool(a,ok)).size!==100)))throw Error('Dialogue validation failed');
 if(new Set(entries.flatMap(a=>[...pool(a,true),...pool(a,false)])).size!==100000)throw Error('Global dialogue uniqueness failed');
 if(!(collector && collector.register(mod)))mod.on();
@@ -12331,20 +12331,20 @@ function click(e){if(!enabled||handledClicks.has(e))return;handledClicks.add(e);
  schedule();
 }
 function on(){if(enabled)return;enabled=true;
- if(typeof renderAvatar==='function'){avatarOriginal=renderAvatar;avatarWrap=function(){scan();myCrew7(st());const result=avatarOriginal.apply(this,arguments);schedule();return result;};renderAvatar=avatarWrap;}
+ if(typeof renderAvatar==='function'){avatarOriginal=renderAvatar;avatarWrap=function(){if(!enabled)return avatarOriginal.apply(this,arguments);scan();myCrew7(st());const result=avatarOriginal.apply(this,arguments);schedule();return result;};renderAvatar=avatarWrap;}
  if(typeof npcFace==='function'){faceOriginal=npcFace;faceWrap=function(look,g,age,mood,cls){const s=st();if(s&&look&&((s.cartel?.active)||(localMafia(s.mafia)&&s.mafia.active))){const k=nativeKind(new Error().stack||'',s);if(k){
    scan(s);const found=lookOwners.get(look);const inner=typeof ev!=='undefined'?ev?.querySelector('.jcw'):null;if(inner&&cls==='ev-av')popupHints.set(inner,{life:s,kind:k});
    if(found&&found.o===getOrg(s,k)&&found.k===k)window.__luxCrimeAppearance?.(found.p,host(s,found.o),found.o[META]?.city);
    else if(look!==s.look&&cls==='ev-av'&&!inner?.querySelector('.ev-tag .kind')?.textContent?.match(/^You$/i)){const o=getOrg(s,k),c=host(s,o);if(!protectedIdentity(s,{look})) {window.__luxCrimeAppearance?.({look,g,age,first:'',last:''},c,o?.[META]?.city);transientFace(look,g,s,k);}}
    schedule();
  }}return faceOriginal.apply(this,arguments);};npcFace=faceWrap;}
- if(typeof notice==='function'){try{noticeOriginal=notice;noticeWrap=function(title,body,...rest){const s=st(),stack=new Error().stack||'',k=s&&nativeKind(stack,s);if(s?.myCartel&&/mycartel\.js(?:[?:]|$)/im.test(stack)){const v=myCrew7(s);if(v){const map=myMap7(s,v.o,v.m);if(typeof title==='string')title=replaceText(title,map);if(typeof body==='string')body=replaceText(body,map);}}if(k){scan(s);syncAttempts(s);const map=replacements(s,k,host(s,getOrg(s,k)),k==='cartel');if(!getOrg(s,k)?.active&&selection?.life===s&&selection.kind===k)applicationMap(s,k,map);if(typeof title==='string')title=replaceText(title,map);if(typeof body==='string')body=replaceText(body,map);}return noticeOriginal.call(this,title,body,...rest);};notice=noticeWrap;}catch(_){noticeWrap=null;}}
- if(typeof say==='function'){try{sayOriginal=say;sayWrap=function(line,...rest){const s=st(),stack=new Error().stack||'',k=s&&nativeKind(stack,s);if(s?.myCartel&&/mycartel\.js(?:[?:]|$)/im.test(stack)){const v=myCrew7(s);if(v&&typeof line==='string')line=replaceText(line,myMap7(s,v.o,v.m));}if(k){syncAttempts(s);scan(s);const map=replacements(s,k,host(s,getOrg(s,k)),k==='cartel');if(!getOrg(s,k)?.active&&selection?.life===s&&selection.kind===k)applicationMap(s,k,map);if(typeof line==='string')line=replaceText(line,map);}return sayOriginal.call(this,line,...rest);};say=sayWrap;}catch(_){sayWrap=null;}}
+ if(typeof notice==='function'){try{noticeOriginal=notice;noticeWrap=function(title,body,...rest){if(!enabled)return noticeOriginal.call(this,title,body,...rest);const s=st(),stack=new Error().stack||'',k=s&&nativeKind(stack,s);if(s?.myCartel&&/mycartel\.js(?:[?:]|$)/im.test(stack)){const v=myCrew7(s);if(v){const map=myMap7(s,v.o,v.m);if(typeof title==='string')title=replaceText(title,map);if(typeof body==='string')body=replaceText(body,map);}}if(k){scan(s);syncAttempts(s);const map=replacements(s,k,host(s,getOrg(s,k)),k==='cartel');if(!getOrg(s,k)?.active&&selection?.life===s&&selection.kind===k)applicationMap(s,k,map);if(typeof title==='string')title=replaceText(title,map);if(typeof body==='string')body=replaceText(body,map);}return noticeOriginal.call(this,title,body,...rest);};notice=noticeWrap;}catch(_){noticeWrap=null;}}
+ const sayDesc=Object.getOwnPropertyDescriptor(window,'say');if(typeof window.say==='function'&&sayDesc&&sayDesc.writable&&sayDesc.configurable!==false){try{sayOriginal=window.say;sayWrap=function(line,...rest){if(!enabled)return sayOriginal.call(this,line,...rest);const s=st(),stack=new Error().stack||'',k=s&&nativeKind(stack,s);if(s?.myCartel&&/mycartel\.js(?:[?:]|$)/im.test(stack)){const v=myCrew7(s);if(v&&typeof line==='string')line=replaceText(line,myMap7(s,v.o,v.m));}if(k){syncAttempts(s);scan(s);const map=replacements(s,k,host(s,getOrg(s,k)),k==='cartel');if(!getOrg(s,k)?.active&&selection?.life===s&&selection.kind===k)applicationMap(s,k,map);if(typeof line==='string')line=replaceText(line,map);}return sayOriginal.call(this,line,...rest);};window.say=sayWrap;}catch(_){sayWrap=null;}}
  document.addEventListener('click',click,true);window.addEventListener('bl-life-ready',schedule);
  observer=new MutationObserver(schedule);for(const el of [typeof sList!=='undefined'?sList:null,typeof ev!=='undefined'?ev:null].filter(Boolean))observer.observe(el,{childList:true,subtree:true});
  scan();myCrew7(st());schedule();
 }
-function off(){enabled=false;restoreSprites();observer?.disconnect();observer=null;document.removeEventListener('click',click,true);window.removeEventListener('bl-life-ready',schedule);if(typeof npcFace==='function'&&npcFace===faceWrap)npcFace=faceOriginal;if(typeof renderAvatar==='function'&&renderAvatar===avatarWrap)renderAvatar=avatarOriginal;if(noticeWrap&&typeof notice==='function'&&notice===noticeWrap)notice=noticeOriginal;if(sayWrap&&typeof say==='function'&&say===sayWrap)say=sayOriginal;lookOwners=new WeakMap();popupHints=new WeakMap();patched=new WeakMap();handledClicks=new WeakSet();candidateRows7=new WeakMap();myContext7=null;selection=null;}
+function off(){enabled=false;restoreSprites();observer?.disconnect();observer=null;document.removeEventListener('click',click,true);window.removeEventListener('bl-life-ready',schedule);if(typeof npcFace==='function'&&npcFace===faceWrap)npcFace=faceOriginal;if(typeof renderAvatar==='function'&&renderAvatar===avatarWrap)renderAvatar=avatarOriginal;if(noticeWrap&&typeof notice==='function'&&notice===noticeWrap)notice=noticeOriginal;if(sayWrap&&window.say===sayWrap)window.say=sayOriginal;lookOwners=new WeakMap();popupHints=new WeakMap();patched=new WeakMap();handledClicks=new WeakSet();candidateRows7=new WeakMap();myContext7=null;selection=null;}
 collector.register({on,off});
 })();
 
@@ -18468,13 +18468,14 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     };
   }
 
+  let wrapJCard = null, wrapActingOpen = null, wrapOpenSpecial = null, wrapOpenJob = null;
   function installHooks() {
     injectStyles();
     repairBrokenJob();
 
     if (typeof window.jCard === "function" && !origJCard) {
       origJCard = window.jCard;
-      window.jCard = function (cfg) {
+      wrapJCard = function (cfg) {
         try {
           if (
             active &&
@@ -18511,19 +18512,21 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return origJCard.call(this, cfg);
       };
+      window.jCard = wrapJCard;
     }
 
     if (window.ACTING && typeof window.ACTING.open === "function" && !origActingOpen) {
       origActingOpen = window.ACTING.open;
-      window.ACTING.open = function () {
+      wrapActingOpen = function () {
         if (hasState() && state.age >= 18) return openActingExt();
         return origActingOpen.apply(this, arguments);
       };
+      window.ACTING.open = wrapActingOpen;
     }
 
     if (typeof window.openSpecialCareers === "function" && !origOpenSpecial) {
       origOpenSpecial = window.openSpecialCareers;
-      window.openSpecialCareers = function () {
+      wrapOpenSpecial = function () {
         const res = origOpenSpecial.apply(this, arguments);
         try {
           const row = typeof sList !== "undefined" && sList ? sList.querySelector('[data-pack="actor"]') : null;
@@ -18543,17 +18546,19 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         } catch {}
         return res;
       };
+      window.openSpecialCareers = wrapOpenSpecial;
     }
 
     if (typeof window.openJobScreen === "function" && !origOpenJob) {
       origOpenJob = window.openJobScreen;
-      window.openJobScreen = function () {
+      wrapOpenJob = function () {
         repairBrokenJob();
         if (hasState() && isActiveActorJob() && state.age >= 18) {
           return openActingExt();
         }
         return origOpenJob.apply(this, arguments);
       };
+      window.openJobScreen = wrapOpenJob;
     }
 
     ageBtnEl = document.getElementById("ageBtn");
@@ -18572,21 +18577,21 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function removeHooks() {
-    if (origActingOpen && window.ACTING) {
+    if (origActingOpen && window.ACTING && window.ACTING.open === wrapActingOpen) {
       window.ACTING.open = origActingOpen;
-      origActingOpen = null;
+      origActingOpen = wrapActingOpen = null;
     }
-    if (origOpenSpecial) {
+    if (origOpenSpecial && window.openSpecialCareers === wrapOpenSpecial) {
       window.openSpecialCareers = origOpenSpecial;
-      origOpenSpecial = null;
+      origOpenSpecial = wrapOpenSpecial = null;
     }
-    if (origOpenJob) {
+    if (origOpenJob && window.openJobScreen === wrapOpenJob) {
       window.openJobScreen = origOpenJob;
-      origOpenJob = null;
+      origOpenJob = wrapOpenJob = null;
     }
-    if (origJCard) {
+    if (origJCard && window.jCard === wrapJCard) {
       window.jCard = origJCard;
-      origJCard = null;
+      origJCard = wrapJCard = null;
     }
     if (ageBtnEl && ageHandler) {
       ageBtnEl.removeEventListener("click", ageHandler);
@@ -18856,9 +18861,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   // ------------------------------------------------------------------ State & Migration
   function celebState() {
     if (!hasState()) return null;
-    if (!state.celeb || typeof state.celeb !== "object") {
+    if (!state.jkCeleb || typeof state.jkCeleb !== "object") {
+      const legacy = state.celeb && typeof state.celeb === "object" && !Array.isArray(state.celeb.people) && !Array.isArray(state.celeb.news) && ("entourage" in state.celeb || "did" in state.celeb || "fandomName" in state.celeb) ? state.celeb : null;
       const f = getFame();
-      state.celeb = {
+      state.jkCeleb = legacy ? { ...legacy } : {
         v: 1,
         love: 60,
         buzz: clamp(f > 0 ? Math.max(30, f) : 20),
@@ -18876,7 +18882,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         totalBrandProfit: 0,
       };
     }
-    const c = state.celeb;
+    const c = state.jkCeleb;
     if (typeof c.love !== "number") c.love = 60;
     if (typeof c.buzz !== "number") c.buzz = 30;
     if (typeof c.fans !== "number") c.fans = 0;
@@ -19664,7 +19670,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   function onAgeUpTick() {
     if (!hasState() || state.dead) return;
     const f = getFame();
-    if (f < 15 && !state.celeb) return;
+    if (f < 15 && !state.jkCeleb) return;
     const c = celebState();
     if (c.lastAge === state.age) return;
     c.lastAge = state.age;
@@ -19723,6 +19729,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let active = false;
   let bootTimer = null;
   let origOpenActivities = null;
+  let wrapOpenActivities = null;
   let ageBtnEl = null;
   let ageHandler = null;
 
@@ -19730,17 +19737,19 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     injectStyles();
     if (typeof window.openActivities === "function" && !origOpenActivities) {
       origOpenActivities = window.openActivities;
-      window.openActivities = function () {
+      wrapOpenActivities = function () {
         const res = origOpenActivities.apply(this, arguments);
         try {
           if (active && hasState() && !state.dead && typeof sList !== "undefined" && sList && !sList.querySelector('[data-celeb-act="1"]')) {
             const f = getFame();
             const tier = tierInfo();
             const sub = f >= 15 ? `${tier.name} · ${fmtFans(celebState().fans)} Fans · Galas, Interviews & Brands` : `Unlock at 15 Fame (Current: ${f})`;
-            sList.insertAdjacentHTML(
-              "afterbegin",
-              `<div class="row jk-cel-row${f < 15 ? " dis" : ""}" data-prof="1" data-celeb-act="1"><img src="${E("2b50")}" style="object-fit:contain"><div class="t"><b>${isOldEraNow() ? "High Society" : "Celebrity Life"}</b><span>${sub}</span></div>${f >= 15 ? chevHtml() : ""}</div>`,
-            );
+            const rowHtml = `<div class="row jk-cel-row${f < 15 ? " dis" : ""}" data-celeb-act="1"><img src="${E("2b50")}" style="object-fit:contain"><div class="t"><b>${isOldEraNow() ? "High Society+" : "Celebrity Life+"}</b><span>${sub}</span></div>${f >= 15 ? chevHtml() : ""}</div>`;
+            const nativeFame = sList.querySelector('[data-act="fame_acts"]');
+            const allSec = [...sList.querySelectorAll(".sec")].find((el) => /^all$/i.test((el.textContent || "").trim())) || sList.querySelector(".sec");
+            if (nativeFame) nativeFame.insertAdjacentHTML("afterend", rowHtml);
+            else if (allSec) allSec.insertAdjacentHTML("afterend", rowHtml);
+            else sList.insertAdjacentHTML("beforeend", rowHtml);
             const rowEl = sList.querySelector('[data-celeb-act="1"]');
             if (rowEl && f >= 15) {
               rowEl.onclick = () => {
@@ -19754,6 +19763,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openActivities = wrapOpenActivities;
     }
 
     ageBtnEl = document.getElementById("ageBtn");
@@ -19772,9 +19782,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function removeHooks() {
-    if (origOpenActivities) {
+    if (origOpenActivities && window.openActivities === wrapOpenActivities) {
       window.openActivities = origOpenActivities;
-      origOpenActivities = null;
+      origOpenActivities = wrapOpenActivities = null;
     }
     if (ageBtnEl && ageHandler) {
       ageBtnEl.removeEventListener("click", ageHandler);
@@ -19823,7 +19833,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     },
   };
 
-  window.FL_CELEB = {
+  window.FL_CELEB_LIFE = {
     version: VERSION,
     open: openCelebrityHub,
     state: celebState,
@@ -20226,7 +20236,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
                 const half = Math.round(amt / 2);
                 state.money = (state.money || 0) + half;
                 addStat("Happiness", 12);
-                if (window.FL_CELEB && state.celeb) state.celeb.love = clamp(state.celeb.love + 8);
+                if (window.FL_CELEB_LIFE && state.jkCeleb) state.jkCeleb.love = clamp(state.jkCeleb.love + 8);
                 safeSay(`I inherited ${fmtMoney(amt)} and donated half to charity.`);
                 return { title: "Generous Spirit", body: `You kept ${fmtMoney(half)} and donated the rest (+12 Happiness).` };
               },
@@ -20391,7 +20401,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       modernOnly: true,
       when: () => getFame() >= 20 && !state.prison,
       build: () => {
-        const hasBG = state.celeb && state.celeb.entourage && state.celeb.entourage.bodyguard > 0;
+        const hasBG = state.jkCeleb && state.jkCeleb.entourage && state.jkCeleb.entourage.bodyguard > 0;
         return {
           tag: "TMZ / Paparazzi",
           icon: E("1f4f8"),
@@ -20401,8 +20411,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             [
               "Smile, Wave & Sign Autographs (+Public Love)",
               () => {
-                if (window.FL_CELEB) {
-                  const c = window.FL_CELEB.state();
+                if (window.FL_CELEB_LIFE) {
+                  const c = window.FL_CELEB_LIFE.state();
                   c.love = clamp(c.love + 7);
                   c.buzz = clamp(c.buzz + 5);
                   c.fans += 25000;
@@ -20416,8 +20426,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
                   [
                     "Let Your Security Detail Clear a Path (Bodyguard Perk)",
                     () => {
-                      if (window.FL_CELEB) {
-                        const c = window.FL_CELEB.state();
+                      if (window.FL_CELEB_LIFE) {
+                        const c = window.FL_CELEB_LIFE.state();
                         c.buzz = clamp(c.buzz + 8);
                       }
                       safeSay("My executive security detail smoothly escorted me past paparazzi at Nobu.");
@@ -20429,8 +20439,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             [
               "Snap Back at a Photographer (++Buzz, -Love)",
               () => {
-                if (window.FL_CELEB) {
-                  const c = window.FL_CELEB.state();
+                if (window.FL_CELEB_LIFE) {
+                  const c = window.FL_CELEB_LIFE.state();
                   c.love = clamp(c.love - 9);
                   c.buzz = clamp(c.buzz + 14);
                 }
@@ -20456,8 +20466,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           [
             "Repost & Comment to Thank the Creator",
             () => {
-              if (window.FL_CELEB) {
-                const c = window.FL_CELEB.state();
+              if (window.FL_CELEB_LIFE) {
+                const c = window.FL_CELEB_LIFE.state();
                 c.love = clamp(c.love + 8);
                 c.buzz = clamp(c.buzz + 10);
                 c.fans += 120000;
@@ -20470,8 +20480,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           [
             "Stay Mysterious & Say Nothing",
             () => {
-              if (window.FL_CELEB) {
-                const c = window.FL_CELEB.state();
+              if (window.FL_CELEB_LIFE) {
+                const c = window.FL_CELEB_LIFE.state();
                 c.buzz = clamp(c.buzz + 5);
                 c.fans += 45000;
               }
@@ -20487,7 +20497,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       modernOnly: true,
       when: () => getFame() >= 45 && !state.prison,
       build: () => {
-        const bg = state.celeb && state.celeb.entourage ? state.celeb.entourage.bodyguard || 0 : 0;
+        const bg = state.jkCeleb && state.jkCeleb.entourage ? state.jkCeleb.entourage.bodyguard || 0 : 0;
         return {
           tag: "Security Alert",
           icon: E("1f6e1-fe0f"),
@@ -20578,9 +20588,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             () => {
               addFame(4);
               addStat("Happiness", 7);
-              if (window.FL_CELEB && state.celeb) {
-                state.celeb.love = clamp(state.celeb.love + 8);
-                state.celeb.fans += 60000;
+              if (window.FL_CELEB_LIFE && state.jkCeleb) {
+                state.jkCeleb.love = clamp(state.jkCeleb.love + 8);
+                state.jkCeleb.fans += 60000;
               }
               safeSay("I headlined a televised charity exhibition match for fans.");
               return { title: "Crowd Favorite!", body: "Highlight clips went viral (+4 Fame, +7 Happiness, +Public Love)." };
@@ -21051,9 +21061,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
             () => {
               addStat("Health", -4);
               addStat("Happiness", -4);
-              if (window.FL_CELEB && state.celeb) {
-                state.celeb.buzz = clamp(state.celeb.buzz + 10);
-                state.celeb.love = clamp(state.celeb.love - 5);
+              if (window.FL_CELEB_LIFE && state.jkCeleb) {
+                state.jkCeleb.buzz = clamp(state.jkCeleb.buzz + 10);
+                state.jkCeleb.love = clamp(state.jkCeleb.love - 5);
               }
               safeSay(`I caused a scene while security dragged me out of ${casinoName}.`);
               safeRender();
@@ -21354,6 +21364,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let active = false;
   let bootTimer = null;
   let origJCard = null;
+  let wrapJCard = null;
   let logObs = null;
   let ageBtnEl = null;
   let weekBtnEl = null;
@@ -21366,7 +21377,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     // 1. Intercept casino picker jCard to enforce active bans & remember chosen casino name
     if (typeof window.jCard === "function" && !origJCard) {
       origJCard = window.jCard;
-      window.jCard = function (cfg) {
+      wrapJCard = function (cfg) {
         try {
           if (
             active &&
@@ -21408,6 +21419,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return origJCard.call(this, cfg);
       };
+      window.jCard = wrapJCard;
     }
 
     // 2. Observe #log for newly completed casino rounds (works for both blackjack & 7 casino-games.js games)
@@ -21449,9 +21461,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function removeHooks() {
-    if (origJCard) {
+    if (origJCard && window.jCard === wrapJCard) {
       window.jCard = origJCard;
-      origJCard = null;
+      origJCard = wrapJCard = null;
     }
     if (logObs) {
       logObs.disconnect();
@@ -22114,6 +22126,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let origOpenProperties = null;
   let origOpenPropertyScreen = null;
   let origOpenAmenities = null;
+  let wrapOpenProperties = null;
+  let wrapOpenPropertyScreen = null;
+  let wrapOpenAmenities = null;
   let listObs = null;
 
   function installHooks() {
@@ -22121,7 +22136,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     if (typeof window.openProperties === "function" && !origOpenProperties) {
       origOpenProperties = window.openProperties;
-      window.openProperties = function () {
+      wrapOpenProperties = function () {
         const res = origOpenProperties.apply(this, arguments);
         if (active) {
           try {
@@ -22132,11 +22147,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openProperties = wrapOpenProperties;
     }
 
     if (typeof window.openPropertyScreen === "function" && !origOpenPropertyScreen) {
       origOpenPropertyScreen = window.openPropertyScreen;
-      window.openPropertyScreen = function (p) {
+      wrapOpenPropertyScreen = function (p) {
         activeProp = p;
         const res = origOpenPropertyScreen.apply(this, arguments);
         if (active && p && isOwned(p)) {
@@ -22159,11 +22175,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openPropertyScreen = wrapOpenPropertyScreen;
     }
 
     if (typeof window.openAmenities === "function" && !origOpenAmenities) {
       origOpenAmenities = window.openAmenities;
-      window.openAmenities = function (p) {
+      wrapOpenAmenities = function (p) {
         activeProp = p;
         const res = origOpenAmenities.apply(this, arguments);
         if (active && p) {
@@ -22175,6 +22192,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openAmenities = wrapOpenAmenities;
     }
 
     const listEl = typeof sList !== "undefined" ? sList : document.getElementById("sList");
@@ -22202,17 +22220,17 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function removeHooks() {
-    if (origOpenProperties) {
+    if (origOpenProperties && window.openProperties === wrapOpenProperties) {
       window.openProperties = origOpenProperties;
-      origOpenProperties = null;
+      origOpenProperties = wrapOpenProperties = null;
     }
-    if (origOpenPropertyScreen) {
+    if (origOpenPropertyScreen && window.openPropertyScreen === wrapOpenPropertyScreen) {
       window.openPropertyScreen = origOpenPropertyScreen;
-      origOpenPropertyScreen = null;
+      origOpenPropertyScreen = wrapOpenPropertyScreen = null;
     }
-    if (origOpenAmenities) {
+    if (origOpenAmenities && window.openAmenities === wrapOpenAmenities) {
       window.openAmenities = origOpenAmenities;
-      origOpenAmenities = null;
+      origOpenAmenities = wrapOpenAmenities = null;
     }
     if (listObs) {
       listObs.disconnect();
@@ -23161,8 +23179,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
               r.earned = (r.earned || 0) + payout;
               rx.stats.surgeEarned = (rx.stats.surgeEarned || 0) + payout;
               addPlayerFame(3);
-              if (window.FL_CELEB && typeof window.FL_CELEB.state === "function") {
-                const cs = window.FL_CELEB.state();
+              if (window.FL_CELEB_LIFE && typeof window.FL_CELEB_LIFE.state === "function") {
+                const cs = window.FL_CELEB_LIFE.state();
                 if (cs) cs.buzz = clamp((cs.buzz || 0) + 6);
               }
               safeSay(`${vip} booked a private month-long buyout at my ${bestProp.name.toLowerCase()} for ${fmtMoney(payout)}!`);
@@ -23360,6 +23378,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let origJCard = null;
   let origOpenProperties = null;
   let origOpenPropertyScreen = null;
+  let wrapJCard = null;
+  let wrapOpenProperties = null;
+  let wrapOpenPropertyScreen = null;
   let ageBtnEl = null;
   let ageHandler = null;
 
@@ -23369,7 +23390,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     // 1. Intercept rentals.js Property Damage jCard for Silent Auto File Claim -> Auto Repair
     if (typeof window.jCard === "function" && !origJCard) {
       origJCard = window.jCard;
-      window.jCard = function (cfg) {
+      wrapJCard = function (cfg) {
         try {
           if (
             active &&
@@ -23389,12 +23410,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return origJCard.call(this, cfg);
       };
+      window.jCard = wrapJCard;
     }
 
     // 2. Hook Properties -> Owned to add Rental Hub row
     if (typeof window.openProperties === "function" && !origOpenProperties) {
       origOpenProperties = window.openProperties;
-      window.openProperties = function () {
+      wrapOpenProperties = function () {
         const res = origOpenProperties.apply(this, arguments);
         if (active) {
           try {
@@ -23405,12 +23427,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openProperties = wrapOpenProperties;
     }
 
     // 3. Hook Property Screen to add Hospitality Add-ons row on listed properties
     if (typeof window.openPropertyScreen === "function" && !origOpenPropertyScreen) {
       origOpenPropertyScreen = window.openPropertyScreen;
-      window.openPropertyScreen = function (p) {
+      wrapOpenPropertyScreen = function (p) {
         const res = origOpenPropertyScreen.apply(this, arguments);
         if (active && p) {
           try {
@@ -23421,6 +23444,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         }
         return res;
       };
+      window.openPropertyScreen = wrapOpenPropertyScreen;
     }
 
     // 4. Hook Age Up (220ms so rentals.js settles at 120ms first)
@@ -23440,17 +23464,17 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function removeHooks() {
-    if (origJCard) {
+    if (origJCard && window.jCard === wrapJCard) {
       window.jCard = origJCard;
-      origJCard = null;
+      origJCard = wrapJCard = null;
     }
-    if (origOpenProperties) {
+    if (origOpenProperties && window.openProperties === wrapOpenProperties) {
       window.openProperties = origOpenProperties;
-      origOpenProperties = null;
+      origOpenProperties = wrapOpenProperties = null;
     }
-    if (origOpenPropertyScreen) {
+    if (origOpenPropertyScreen && window.openPropertyScreen === wrapOpenPropertyScreen) {
       window.openPropertyScreen = origOpenPropertyScreen;
-      origOpenPropertyScreen = null;
+      origOpenPropertyScreen = wrapOpenPropertyScreen = null;
     }
     if (ageBtnEl && ageHandler) {
       ageBtnEl.removeEventListener("click", ageHandler);
@@ -23518,7 +23542,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.5.0";
+  const VERSION = "3.6.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -23864,6 +23888,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let autoShieldTimer = null;
   let toastTimer = null;
   let mounted = false;
+  let priorModMenu;
   let styleEl = null;
   let fab = null;
   let back = null;
@@ -23950,7 +23975,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       border-radius: 0 !important;
     }
     #umFab {
-      position: fixed; z-index: 2147482990; left: 12px; bottom: 88px;
+      position: fixed; z-index: 2147482990; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
       width: 44px; height: 44px; padding: 0; margin: 0;
       background: #0c0e11; color: #eef1f6;
       border: 1.5px solid #e5e7eb;
@@ -23970,7 +23995,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     #umPanel {
       position: fixed; z-index: 2147482992; left: 50%; top: 50%;
       transform: translate(-50%, -50%);
-      width: min(410px, 96vw); height: min(760px, 88dvh); min-height: min(440px, 82vh);
+      width: min(410px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); height: min(760px, calc(88dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-height: min(440px, 82vh);
       display: none; flex-direction: column;
       background: #0c0e11; color: #eef1f6;
       border: 1px solid #3c4556;
@@ -27563,8 +27588,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         note(body, "Acting career data will initialize automatically once you open Acting.");
       }
     } else if (sub === "CELEB") {
-      const cl = window.FL_CELEB;
-      const c = cl && typeof cl.state === "function" ? cl.state() : s.celeb;
+      const cl = window.FL_CELEB_LIFE;
+      const c = cl && typeof cl.state === "function" ? cl.state() : s.jkCeleb;
       sec(body, "Celebrity Life", cl ? `v${cl.version}` : "UNAVAILABLE");
       if (cl) {
         const gl = el("div", "um-grid");
@@ -28377,13 +28402,16 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     fab.type = "button";
     fab.setAttribute("aria-label", "Mod Menu");
 
-    // Restore saved FAB position
+    // Restore saved FAB position (or offset cleanly when verified #modMenuFab exists)
     try {
       const pos = JSON.parse(localStorage.getItem(POS_KEY) || "null");
       if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
         fab.style.left = `${clamp(pos.x, 4, Math.max(4, innerWidth - 48))}px`;
         fab.style.top = `${clamp(pos.y, 4, Math.max(4, innerHeight - 48))}px`;
         fab.style.bottom = "auto";
+      } else if (document.getElementById("modMenuFab")) {
+        fab.style.left = "auto";
+        fab.style.right = "calc(12px + env(safe-area-inset-right, 0px))";
       }
     } catch {
       // ignore
@@ -28712,7 +28740,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     document.body.append(back, panel, askBack, fab);
     paintFab();
 
-    window.MOD_MENU = {
+    const api = {
       __unifiedV3: true,
       version: VERSION,
       open: openPanel,
@@ -28723,6 +28751,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       openCasino: () => openPanel("CASINO"),
       openInvest: () => openPanel("INVEST"),
     };
+    window.JK_MOD_MENU = api;
+    priorModMenu = window.MOD_MENU;
+    // Preserve verified mod-menu.js methods (addTab / ctx) so mod-menu-plus.js keeps working cleanly
+    window.MOD_MENU = priorModMenu && !priorModMenu.__unifiedV3 ? { ...priorModMenu, ...api } : api;
     window.FL_FUTBOL_CHEAT = { version: VERSION, open: () => openPanel("FOOTBALL"), close: closePanel };
     window.FL_INVEST_CHEAT = { version: VERSION, open: () => openPanel("INVEST"), close: closePanel };
     console.log(`[mod-menu-unified] v${VERSION} loaded`);
@@ -28768,7 +28800,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     [styleEl, fab, back, panel, askBack].forEach((n) => n && n.remove());
     styleEl = fab = back = panel = askBack = null;
     mounted = false;
-    if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) delete window.MOD_MENU;
+    if (window.JK_MOD_MENU && window.JK_MOD_MENU.__unifiedV3) delete window.JK_MOD_MENU;
+    if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) {
+      if (priorModMenu === undefined) delete window.MOD_MENU;
+      else window.MOD_MENU = priorModMenu;
+    }
+    priorModMenu = undefined;
     if (window.FL_FUTBOL_CHEAT && window.FL_FUTBOL_CHEAT.version === VERSION) delete window.FL_FUTBOL_CHEAT;
     if (window.FL_INVEST_CHEAT && window.FL_INVEST_CHEAT.version === VERSION) delete window.FL_INVEST_CHEAT;
   }
@@ -28821,6 +28858,7 @@ if(!jkRegister||!jkRegister({on,off})){on();}
   if (window.EXTENDED_MOD_SOURCES) return;
   const nativeSources = window.MOD_SOURCES;
   if(!nativeSources?.register||!window.MOD_SWITCH)return; // browser: use the independent adaptive importer instead
+  if(window.FL_MODS_USER&&Number(window.FL_MODS_USER.maxBytes)>=50*1024*1024)return; // live mod-workshop.js already supports 150 MB in IndexedDB
   // Unified registration already owns this source. Storage stays active until restart.
   let cache = [], db;
   const openDB = () => new Promise((resolve,reject)=>{
@@ -29156,7 +29194,7 @@ if(!jkRegister||!jkRegister({on,off})){on();}
     openMainMenu = function () {
       const r = orig.apply(this, arguments);
       try {
-        MOD_SWITCH.menuRow("extendedMsRow", 4, "Extended Mod Storage", "Import large JavaScript mods into IndexedDB", openSources);
+        MOD_SWITCH.menuRow("extendedMsRow", 9, "Extended Mod Storage", "Import large JavaScript mods into IndexedDB", openSources);
       } catch (e) {
         console.warn("[modsources] menu", e);
       }
@@ -29201,5 +29239,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Rent Out Extended v1.0, and Zero-Radius Mod Menu v3.5 UI/UX.
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Rent Out Extended v1.0, and Zero-Radius Mod Menu v3.6 Live-Compatible UI/UX.
  * ============================================================================ */
