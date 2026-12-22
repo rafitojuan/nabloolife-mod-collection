@@ -10,7 +10,7 @@
   if (window.__JK_LOADER_ACTIVE) return;
   window.__JK_LOADER_ACTIVE = true;
 
-  const LOADER_VERSION = "1.0.1";
+  const LOADER_VERSION = "1.0.2";
   const DEFAULT_MANIFEST =
     "https://raw.githubusercontent.com/rafitojuan/nabloolife-mod-collection/main/manifest.json";
   const DEFAULT_BUNDLE =
@@ -40,10 +40,10 @@
         pillEl = document.createElement("div");
         pillEl.id = "jkLoaderPill";
         pillEl.style.cssText =
-          "position:fixed;left:calc(10px + env(safe-area-inset-left, 0px));bottom:calc(10px + env(safe-area-inset-bottom, 0px));z-index:2147483600;padding:6px 10px;" +
-          "background:#0c0e11;color:#eef1f6;border:1px solid #3c4556;border-radius:0;" +
-          "font:700 10.5px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;" +
-          "letter-spacing:0.06em;text-transform:uppercase;box-shadow:2px 2px 0 #000;pointer-events:none;";
+          "position:fixed;left:calc(10px + env(safe-area-inset-left, 0px));bottom:calc(10px + env(safe-area-inset-bottom, 0px));z-index:2147483600;padding:7px 14px;" +
+          "background:#2a2c30;color:#ffffff;border:2px solid #e2401f;border-radius:999px;" +
+          "font:800 11.5px/1.2 'Avenir Next','Mulish','Nunito',system-ui,sans-serif;" +
+          "letter-spacing:0.02em;box-shadow:0 4px 14px rgba(0,0,0,0.45);pointer-events:none;";
         document.body.appendChild(pillEl);
       }
       pillEl.style.borderColor = isErr ? "#dc2626" : "#3c4556";

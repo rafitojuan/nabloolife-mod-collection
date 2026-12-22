@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.6.0 — Live NaBlooLife Compatible Edition (Conflict-Free Celebrities, Mod Menu, Storage, Safe Hooks & Native Menu Placement). */
+/* JuanKebab Modpack v3.7.0 — BitLife-Native Mod Menu UI (Dark & Light Themes) + Live NaBlooLife Compatibility. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -23530,11 +23530,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: mod-menu-unified.js (v3.5.0 - Zero-Radius Mod Menu)
+// SOURCE: mod-menu-unified.js (v3.7.0 - BitLife-Native Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* NaBlooLife Unified Mod Menu v3.2 — Zero-Radius Architectural Utility UI
+/* NaBlooLife Unified Mod Menu v3.7.0 — BitLife-Native Dark & Light UI
  * Consolidates Mod Menu Expanded + Sports (Football & NBA) + Investment + Business Empire + Casino (Always Win) + Acting Career Extended.
  * Clean {on, off} lifecycle for JuanKebab Modpack or standalone Custom Mod Sources.
  */
@@ -23542,7 +23542,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.6.0";
+  const VERSION = "3.7.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -23889,6 +23889,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let toastTimer = null;
   let mounted = false;
   let priorModMenu;
+  let themeObs = null;
+  function syncTheme() {
+    const phoneEl = document.querySelector(".phone");
+    const isLight = !!(phoneEl && !phoneEl.classList.contains("dark"));
+    if (panel) panel.classList.toggle("um-light", isLight);
+    if (askBox) askBox.classList.toggle("um-light", isLight);
+  }
   let styleEl = null;
   let fab = null;
   let back = null;
@@ -23968,98 +23975,219 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let body = null;
   let toastEl = null;
 
-  // ------------------------------------------------------------------ CSS (Zero-Radius Architectural Utility)
+  // ------------------------------------------------------------------ CSS (BitLife / NaBlooLife Native Theme — Dark & Light)
   const CSS = `
     #umFab, #umFab *, #umPanel, #umPanel *, #umBack, #umAskBack, #umAskBack * {
       box-sizing: border-box !important;
-      border-radius: 0 !important;
+      font-family: var(--fl-font, "Avenir Next", "Mulish", "Nunito", system-ui, -apple-system, sans-serif);
     }
+
+    /* Theme Tokens (Dark Mode matches BitLife/NaBlooLife .phone.dark) */
+    #umPanel, #umAskBox {
+      --um-bg: #2a2c30;
+      --um-surface: #232529;
+      --um-surface-alt: #343942;
+      --um-strip: #1f2125;
+      --um-border: #3d424b;
+      --um-text: #f1f3f5;
+      --um-muted: #b3b9c4;
+      --um-title: #4fd1e0;
+      --um-accent: #e2401f;
+      --um-accent-dark: #a9280e;
+      --um-blue: #0077d4;
+      --um-blue-top: #1895f2;
+      --um-blue-dark: #00509e;
+      --um-green: #009e24;
+      --um-green-top: #26b747;
+      --um-green-dark: #006b1c;
+      --um-orange: #fa6f00;
+      --um-orange-top: #ff9924;
+      --um-orange-dark: #bf5000;
+      --um-input-bg: #1c1f24;
+      --um-input-border: #4a505c;
+      --um-btn-bg: #3a3f48;
+      --um-btn-dark: #22252b;
+      --um-tag-grad: linear-gradient(90deg, rgba(42, 44, 48, 0) 14%, #7a3426 42%, #ea5a33 74%, #e2401f);
+      --um-chip-bg: #353942;
+      --um-sec-bg: rgba(255, 255, 255, 0.055);
+      --um-shadow: 0 12px 36px rgba(0, 0, 0, 0.62);
+    }
+
+    /* Light Mode matches classic BitLife white card */
+    #umPanel.um-light, #umAskBox.um-light {
+      --um-bg: #ffffff;
+      --um-surface: #f4f7fb;
+      --um-surface-alt: #e9eff7;
+      --um-strip: #eef3f8;
+      --um-border: #d2dbe6;
+      --um-text: #2c3138;
+      --um-muted: #606c7c;
+      --um-title: #075493;
+      --um-input-bg: #f2f8ff;
+      --um-input-border: #1a6fd1;
+      --um-btn-bg: #eff3f8;
+      --um-btn-dark: #c0cad8;
+      --um-tag-grad: linear-gradient(90deg, rgba(255, 255, 255, 0) 14%, #f6c2b2 42%, #ea5a33 74%, #e2401f);
+      --um-chip-bg: #e7edf5;
+      --um-sec-bg: rgba(0, 86, 157, 0.07);
+      --um-shadow: 0 10px 30px rgba(0, 0, 0, 0.34);
+    }
+
+    /* Floating BitLife Badge Button */
     #umFab {
-      position: fixed; z-index: 2147482990; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-      width: 44px; height: 44px; padding: 0; margin: 0;
-      background: #0c0e11; color: #eef1f6;
-      border: 1.5px solid #e5e7eb;
-      font: 800 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.08em; text-transform: uppercase;
+      position: fixed; z-index: 2147482990;
+      left: calc(12px + env(safe-area-inset-left, 0px));
+      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      width: 48px; height: 48px; padding: 0; margin: 0;
+      border-radius: 50%;
+      background: linear-gradient(160deg, #ff5d3d 0%, #e2401f 100%);
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      font-size: 11px; font-weight: 900; line-height: 1;
+      letter-spacing: 0.03em; text-transform: uppercase;
       display: flex; align-items: center; justify-content: center;
       cursor: grab; touch-action: none; user-select: none;
-      box-shadow: 2px 2px 0 #000;
+      box-shadow: 0 3px 0 #9f220d, 0 6px 16px rgba(0, 0, 0, 0.48);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
     }
-    #umFab.warn { border-color: #f59e0b; color: #f59e0b; }
-    #umFab:active { cursor: grabbing; background: #1a1e26; }
+    #umFab.warn {
+      background: linear-gradient(160deg, #ffb336 0%, #fa6f00 100%);
+      border-color: #fff6d6;
+      box-shadow: 0 3px 0 #b84b00, 0 0 0 2px rgba(255, 200, 87, 0.5), 0 6px 16px rgba(250, 111, 0, 0.42);
+    }
+    #umFab:active {
+      cursor: grabbing;
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #9f220d, 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
 
     #umBack {
       position: fixed; inset: 0; z-index: 2147482991;
-      background: rgba(0, 0, 0, 0.72); display: none;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      display: none;
     }
+
+    @keyframes umRiseIn {
+      from { transform: translate(-50%, -46%) scale(0.94); opacity: 0; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
     #umPanel {
       position: fixed; z-index: 2147482992; left: 50%; top: 50%;
       transform: translate(-50%, -50%);
-      width: min(410px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); height: min(760px, calc(88dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-height: min(440px, 82vh);
+      width: min(410px, calc(100vw - 18px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+      height: min(760px, calc(87dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+      min-height: min(440px, 80vh);
       display: none; flex-direction: column;
-      background: #0c0e11; color: #eef1f6;
-      border: 1px solid #3c4556;
-      box-shadow: 0 0 0 1px #000;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--um-bg); color: var(--um-text);
+      border: 3px solid var(--um-accent);
+      border-radius: 16px;
+      box-shadow: var(--um-shadow);
       font-variant-numeric: tabular-nums;
       text-align: left; overflow: hidden;
+      animation: umRiseIn 0.18s cubic-bezier(0.22, 0.8, 0.3, 1);
     }
-    #umPanel button { font-family: inherit; cursor: pointer; }
-    #umPanel button:disabled { opacity: 0.35; cursor: default; }
+    #umPanel button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #umPanel button:disabled { opacity: 0.4; cursor: default; transform: none !important; }
 
-    /* Header */
+    /* BitLife Signature Angled-Fade Ribbon + Header */
     #umPanel .um-head {
-      display: flex; align-items: stretch; justify-content: space-between;
-      background: #13161b; border-bottom: 1px solid #272d38; flex: none;
+      display: flex; flex-direction: column;
+      background: var(--um-bg);
+      padding: 10px 0 8px;
+      border-bottom: 1.5px solid var(--um-border);
+      flex: none;
+    }
+    #umPanel .um-tag {
+      height: 28px;
+      background: var(--um-tag-grad);
+      display: flex; align-items: center; justify-content: flex-end;
+      padding: 0 14px 0 24px;
+      color: #ffffff;
+      font-weight: 900; font-style: italic; font-size: 14.5px;
+      letter-spacing: 0.01em;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      margin-bottom: 8px;
+    }
+    #umPanel .um-head-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 0 12px;
     }
     #umPanel .um-brand {
-      flex: 1; min-width: 0; padding: 8px 10px;
+      flex: 1; min-width: 0;
       display: flex; flex-direction: column; justify-content: center; gap: 2px;
     }
     #umPanel .um-title {
-      font: 800 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.12em; text-transform: uppercase; color: #eef1f6;
+      font-size: 17px; font-weight: 900; line-height: 1.1;
+      color: var(--um-title);
+      letter-spacing: -0.01em;
     }
     #umPanel .um-status {
-      font: 500 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #8a94a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-size: 11.5px; font-weight: 700; line-height: 1.25;
+      color: var(--um-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    #umPanel .um-hacts { display: flex; align-items: stretch; flex: none; }
+    #umPanel .um-hacts { display: flex; align-items: center; gap: 6px; flex: none; }
     #umPanel .um-hbtn {
-      border: 0; border-left: 1px solid #272d38; background: transparent;
-      color: #c5ccd8; padding: 0 11px;
-      font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.06em; text-transform: uppercase;
+      border: 0; border-bottom: 2.5px solid var(--um-btn-dark);
+      border-radius: 9px;
+      background: var(--um-btn-bg); color: var(--um-text);
+      padding: 6px 10px;
+      font-size: 11px; font-weight: 800; line-height: 1;
+      transition: transform 0.08s ease;
     }
-    #umPanel .um-hbtn:hover:not(:disabled) { background: #1a1e26; color: #fff; }
-    #umPanel .um-hbtn.close { color: #eef1f6; font-size: 14px; padding: 0 13px; }
+    #umPanel .um-hbtn:active:not(:disabled) { transform: translateY(1.5px); border-bottom-width: 1px; }
+    #umPanel .um-hbtn.close {
+      width: 30px; height: 30px; padding: 0;
+      border-radius: 50%;
+      background: var(--um-bg);
+      border: 2.5px solid var(--um-accent);
+      color: var(--um-accent);
+      font-size: 18px; font-weight: 900; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    }
+    #umPanel .um-hbtn.close:active { background: var(--um-accent); color: #fff; }
 
-    /* Primary Tabs (single crisp horizontal row) */
+    /* Primary Tabs (BitLife rounded pill strip) */
     #umPanel .um-tabs {
-      display: flex; overflow-x: auto; scrollbar-width: none;
-      background: #0c0e11; border-bottom: 1px solid #272d38; flex: none;
+      display: flex; gap: 5px; padding: 8px 10px;
+      overflow-x: auto; scrollbar-width: none;
+      background: var(--um-strip);
+      border-bottom: 1px solid var(--um-border);
+      flex: none;
       touch-action: pan-x; -webkit-overflow-scrolling: touch;
       cursor: grab; user-select: none;
     }
     #umPanel .um-tabs::-webkit-scrollbar { display: none; }
     #umPanel .um-tab {
-      flex: 1 0 auto; border: 0; border-right: 1px solid #1d222b;
+      flex: 1 0 auto; border: 0;
       border-bottom: 2px solid transparent;
-      background: transparent; color: #7e889b;
-      padding: 9px 11px;
-      font: 700 10.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
-      user-select: none;
+      border-radius: 999px;
+      background: var(--um-chip-bg); color: var(--um-muted);
+      padding: 7px 12px;
+      font-size: 11.5px; font-weight: 800; line-height: 1;
+      letter-spacing: 0.01em; text-transform: capitalize;
+      white-space: nowrap; user-select: none;
+      transition: background 0.12s ease, color 0.12s ease;
     }
-    #umPanel .um-tab:last-child { border-right: 0; }
     #umPanel .um-tab.on {
-      color: #ffffff; background: #13161b; border-bottom-color: #ffffff;
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--um-blue-top), var(--um-blue));
+      border-bottom-color: var(--um-blue-dark);
+      box-shadow: 0 2px 6px rgba(0, 119, 212, 0.35);
     }
 
     /* Sub Tabs */
     #umPanel .um-subtabs {
-      display: flex; overflow-x: auto; scrollbar-width: none;
-      background: #13161b; border-bottom: 1px solid #272d38; flex: none;
+      display: flex; gap: 5px; padding: 6px 10px 7px;
+      overflow-x: auto; scrollbar-width: none;
+      background: var(--um-bg);
+      border-bottom: 1px solid var(--um-border);
+      flex: none;
       touch-action: pan-x; -webkit-overflow-scrolling: touch;
       cursor: grab; user-select: none;
     }
@@ -24069,242 +24197,358 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       cursor: grabbing !important;
     }
     #umPanel .um-subtab {
-      flex: 1 0 auto; border: 0; border-right: 1px solid #272d38;
-      background: transparent; color: #8a94a6; padding: 7px 8px;
-      font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
-      user-select: none;
+      flex: 1 0 auto; border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--um-chip-bg); color: var(--um-muted);
+      padding: 6px 10px;
+      font-size: 10.5px; font-weight: 800; line-height: 1;
+      text-transform: capitalize; white-space: nowrap; user-select: none;
     }
-    #umPanel .um-subtab:last-child { border-right: 0; }
-    #umPanel .um-subtab.on { background: #eef1f6; color: #0c0e11; }
+    #umPanel .um-subtab.on {
+      background: linear-gradient(180deg, #f3533a, var(--um-accent));
+      border-bottom-color: var(--um-accent-dark);
+      color: #ffffff;
+    }
 
     /* Mode Switcher (e.g. FOOTBALL | NBA inside SPORTS) */
     #umPanel .um-modebar {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 0;
-      margin: 0 0 8px; border: 1px solid #353d4d; background: #0c0e11;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      margin: 0 0 10px; padding: 4px;
+      border-radius: 12px;
+      background: var(--um-strip);
+      border: 1px solid var(--um-border);
     }
     #umPanel .um-modebtn {
-      border: 0; border-right: 1px solid #353d4d; background: #13161b; color: #8a94a6;
+      border: 0; border-bottom: 2px solid transparent;
+      border-radius: 8px;
+      background: transparent; color: var(--um-muted);
       padding: 8px 6px;
-      font: 800 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.08em; text-transform: uppercase;
+      font-size: 12px; font-weight: 800; line-height: 1;
+      letter-spacing: 0.02em; text-transform: uppercase;
     }
-    #umPanel .um-modebtn:last-child { border-right: 0; }
-    #umPanel .um-modebtn.on { background: #eef1f6; color: #0c0e11; }
+    #umPanel .um-modebtn.on {
+      background: linear-gradient(180deg, var(--um-blue-top), var(--um-blue));
+      border-bottom-color: var(--um-blue-dark);
+      color: #ffffff;
+    }
 
     /* Body */
     #umPanel .um-body {
-      flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 10px 14px;
-      overscroll-behavior: contain; background: #0c0e11;
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      padding: 12px 12px 16px;
+      overscroll-behavior: contain;
+      background: var(--um-bg);
       touch-action: pan-y; will-change: transform;
     }
-    #umPanel .um-body.swiping {
-      user-select: none; cursor: grabbing;
-    }
+    #umPanel .um-body.swiping { user-select: none; cursor: grabbing; }
 
-    /* Section Header */
+    /* Section Header (matches BitLife .sec pill strip) */
     #umPanel .um-sec {
       display: flex; align-items: center; justify-content: space-between;
-      margin: 12px 0 6px; padding-bottom: 4px;
-      border-bottom: 1px solid #272d38;
-      font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.1em; text-transform: uppercase; color: #7e889b;
+      margin: 12px 0 7px; padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--um-sec-bg);
+      font-size: 11.5px; font-weight: 900; line-height: 1.2;
+      letter-spacing: 0.03em; text-transform: uppercase;
+      color: var(--um-title);
     }
-    #umPanel .um-sec:first-child { margin-top: 2px; }
+    #umPanel .um-sec:first-child { margin-top: 0; }
 
-    /* Summary Strip inside tabs */
+    /* Summary Strip inside tabs (matches alternating BitLife award rows) */
     #umPanel .um-strip {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 9px; margin: 0 0 8px;
-      background: #13161b; border: 1px solid #272d38;
-      font: 500 11.5px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #c5ccd8;
+      padding: 9px 11px; margin: 0 0 9px;
+      border-radius: 10px;
+      background: var(--um-surface-alt);
+      font-size: 12.5px; font-weight: 700; line-height: 1.35;
+      color: var(--um-text);
     }
-    #umPanel .um-strip strong { color: #ffffff; }
+    #umPanel .um-strip strong { color: var(--um-title); font-weight: 900; }
 
     /* Note & Warn */
     #umPanel .um-note {
-      font-size: 11.5px; line-height: 1.45; color: #8a94a6; margin: 4px 0 8px;
+      font-size: 12px; font-weight: 600; line-height: 1.45;
+      color: var(--um-muted); margin: 4px 2px 9px;
     }
     #umPanel .um-warn {
-      padding: 9px 10px; margin: 4px 0 8px;
-      background: #171410; border: 1px solid #6b4e16; border-left: 3px solid #f59e0b;
-      font-size: 12px; line-height: 1.45; color: #e5d5b5;
+      padding: 10px 12px; margin: 4px 0 9px;
+      border-radius: 10px;
+      background: rgba(250, 111, 0, 0.14);
+      border: 1.5px solid var(--um-orange);
+      font-size: 12px; font-weight: 700; line-height: 1.45;
+      color: var(--um-text);
     }
 
-    /* Buttons & Grids */
-    #umPanel .um-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 0 0 6px; }
-    #umPanel .um-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 0 0 6px; }
-    #umPanel .um-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 0 0 6px; }
+    /* BitLife 3D Glossy Buttons & Grids */
+    #umPanel .um-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 0 7px; }
+    #umPanel .um-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 7px; }
+    #umPanel .um-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 0 0 7px; }
     #umPanel .um-btn {
-      display: block; width: 100%; margin: 0 0 5px; padding: 9px 10px;
-      background: #161a21; color: #eef1f6; border: 1px solid #2c3340;
-      font-size: 12px; font-weight: 600; text-align: left; line-height: 1.25;
+      display: block; width: 100%; margin: 0 0 7px; padding: 11px 12px;
+      border: 0; border-bottom: 3px solid var(--um-btn-dark);
+      border-radius: 10px;
+      background: var(--um-btn-bg); color: var(--um-text);
+      font-size: 13px; font-weight: 800; text-align: left; line-height: 1.25;
+      transition: transform 0.08s ease, filter 0.1s ease;
     }
     #umPanel .um-grid .um-btn, #umPanel .um-grid-3 .um-btn, #umPanel .um-grid-4 .um-btn {
-      margin: 0; text-align: center; padding: 8px 6px;
+      margin: 0; text-align: center; padding: 10px 6px; font-size: 12px;
     }
     #umPanel .um-btn.wide { grid-column: 1 / -1; }
-    #umPanel .um-btn:hover:not(:disabled) { background: #1e242e; border-color: #4b5568; }
-    #umPanel .um-btn.primary { background: #eef1f6; color: #0c0e11; border-color: #eef1f6; font-weight: 700; }
-    #umPanel .um-btn.primary:hover:not(:disabled) { background: #ffffff; }
-    #umPanel .um-btn.on { background: #112418; color: #4ade80; border-color: #22c55e; }
-    #umPanel .um-btn.warn { background: #231a0c; color: #fbbf24; border-color: #d97706; }
-    #umPanel .um-btn.danger { background: #241113; color: #f87171; border-color: #dc2626; }
+    #umPanel .um-btn:hover:not(:disabled) { filter: brightness(1.06); }
+    #umPanel .um-btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 1px; }
+    #umPanel .um-btn.primary {
+      background: linear-gradient(180deg, var(--um-blue-top), var(--um-blue));
+      color: #ffffff;
+      border-bottom: 3px solid var(--um-blue-dark);
+      font-weight: 800;
+    }
+    #umPanel .um-btn.on {
+      background: linear-gradient(180deg, var(--um-green-top), var(--um-green));
+      color: #ffffff;
+      border-bottom: 3px solid var(--um-green-dark);
+    }
+    #umPanel .um-btn.warn {
+      background: linear-gradient(180deg, var(--um-orange-top), var(--um-orange));
+      color: #ffffff;
+      border-bottom: 3px solid var(--um-orange-dark);
+    }
+    #umPanel .um-btn.danger {
+      background: linear-gradient(180deg, #f3533a, var(--um-accent));
+      color: #ffffff;
+      border-bottom: 3px solid var(--um-accent-dark);
+    }
 
     #umPanel .um-mini {
-      border: 1px solid #3c4556; background: #1a1e26; color: #eef1f6;
-      padding: 5px 8px;
-      font: 700 10.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase; letter-spacing: 0.05em; flex: none;
+      border: 0; border-bottom: 2px solid var(--um-btn-dark);
+      border-radius: 8px;
+      background: var(--um-btn-bg); color: var(--um-text);
+      padding: 6px 9px;
+      font-size: 10.5px; font-weight: 800; line-height: 1;
+      text-transform: uppercase; letter-spacing: 0.03em; flex: none;
     }
-    #umPanel .um-mini:hover:not(:disabled) { background: #262c38; }
-    #umPanel .um-mini.on { background: #112418; color: #4ade80; border-color: #22c55e; }
+    #umPanel .um-mini:active:not(:disabled) { transform: translateY(1px); border-bottom-width: 1px; }
+    #umPanel .um-mini.on {
+      background: linear-gradient(180deg, var(--um-green-top), var(--um-green));
+      border-bottom-color: var(--um-green-dark);
+      color: #ffffff;
+    }
 
     /* Collapsible Group */
-    #umPanel .um-group { margin: 0 0 6px; border: 1px solid #272d38; background: #111419; }
+    #umPanel .um-group {
+      margin: 0 0 8px;
+      border: 1.5px solid var(--um-border);
+      border-radius: 12px;
+      background: var(--um-surface);
+      overflow: hidden;
+    }
     #umPanel .um-group-hd {
       display: flex; align-items: center; justify-content: space-between;
-      width: 100%; padding: 8px 10px; border: 0; background: #161a21;
-      color: #eef1f6; font-size: 12px; font-weight: 700; text-align: left;
+      width: 100%; padding: 10px 12px; border: 0;
+      background: var(--um-surface-alt);
+      color: var(--um-text); font-size: 13px; font-weight: 800; text-align: left;
     }
-    #umPanel .um-group-hd:hover { background: #1d222c; }
-    #umPanel .um-group-in { padding: 6px 8px; border-top: 1px solid #222731; }
+    #umPanel .um-group-in { padding: 8px 10px; border-top: 1px solid var(--um-border); }
 
-    /* Key-Value & Stepper Rows */
+    /* Key-Value & Stepper Rows (alternating crisp BitLife strips) */
     #umPanel .um-row {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 6px 0; border-bottom: 1px solid #1e232c;
+      padding: 7px 8px;
+      border-radius: 7px;
+      font-size: 12.5px;
     }
-    #umPanel .um-row:last-child { border-bottom: 0; }
-    #umPanel .um-lbl { flex: 1; min-width: 0; font-size: 12px; color: #d6dce6; overflow-wrap: anywhere; }
-    #umPanel .um-sublbl { font-size: 10.5px; color: #7e889b; margin-top: 2px; }
+    #umPanel .um-row:nth-child(odd) { background: rgba(128, 138, 154, 0.12); }
+    #umPanel .um-lbl { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--um-text); overflow-wrap: anywhere; }
+    #umPanel .um-sublbl { font-size: 11px; font-weight: 600; color: var(--um-muted); margin-top: 2px; }
     #umPanel .um-in {
-      width: 112px; padding: 6px 7px;
-      background: #090b0e; color: #ffffff; border: 1px solid #353d4d;
-      font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      width: 112px; padding: 7px 9px;
+      background: var(--um-input-bg); color: var(--um-text);
+      border: 1.5px solid var(--um-input-border);
+      border-radius: 8px;
+      font-size: 13px; font-weight: 800; line-height: 1.2;
       text-align: right;
     }
     #umPanel .um-in:focus, #umPanel .um-search:focus, #umPanel .um-select:focus {
-      outline: none; border-color: #eef1f6;
+      outline: none; border-color: var(--um-blue-top);
+      box-shadow: 0 0 0 2px rgba(24, 149, 242, 0.22);
     }
     #umPanel .um-search, #umPanel .um-select {
-      width: 100%; padding: 8px 9px; margin: 0 0 6px;
-      background: #090b0e; color: #eef1f6; border: 1px solid #353d4d;
-      font-size: 12.5px;
+      width: 100%; padding: 9px 11px; margin: 0 0 8px;
+      background: var(--um-input-bg); color: var(--um-text);
+      border: 1.5px solid var(--um-input-border);
+      border-radius: 10px;
+      font-size: 14px; font-weight: 700;
     }
 
     /* Stepper */
-    #umPanel .um-step { display: flex; align-items: stretch; gap: 0; flex: none; }
+    #umPanel .um-step { display: flex; align-items: center; gap: 3px; flex: none; }
     #umPanel .um-step button {
-      border: 1px solid #353d4d; background: #161a21; color: #eef1f6;
-      padding: 5px 8px; min-width: 30px;
-      font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      border: 0; border-bottom: 2px solid var(--um-btn-dark);
+      border-radius: 7px;
+      background: var(--um-btn-bg); color: var(--um-text);
+      padding: 6px 8px; min-width: 30px;
+      font-size: 11.5px; font-weight: 800; line-height: 1;
     }
-    #umPanel .um-step button + button, #umPanel .um-step button + .um-val, #umPanel .um-step .um-val + button {
-      margin-left: -1px;
-    }
-    #umPanel .um-step button:hover { background: #232936; z-index: 1; }
+    #umPanel .um-step button:active { transform: translateY(1px); border-bottom-width: 1px; }
     #umPanel .um-step .um-val {
-      min-width: 44px; padding: 5px 6px; text-align: center;
-      background: #090b0e; color: #ffffff; border: 1px solid #353d4d;
-      font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      min-width: 44px; padding: 6px 7px; text-align: center;
+      background: var(--um-input-bg); color: var(--um-text);
+      border: 1.5px solid var(--um-input-border);
+      border-radius: 7px;
+      font-size: 12.5px; font-weight: 800;
       cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
 
     /* Chips */
-    #umPanel .um-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 7px; }
+    #umPanel .um-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
     #umPanel .um-chip {
-      border: 1px solid #2c3340; background: #13161b; color: #8a94a6;
-      padding: 5px 8px;
-      font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase; letter-spacing: 0.05em;
+      border: 0; border-radius: 999px;
+      background: var(--um-chip-bg); color: var(--um-muted);
+      padding: 6px 10px;
+      font-size: 11px; font-weight: 800; line-height: 1;
     }
-    #umPanel .um-chip.on { background: #eef1f6; color: #0c0e11; border-color: #eef1f6; }
+    #umPanel .um-chip.on {
+      background: linear-gradient(180deg, var(--um-blue-top), var(--um-blue));
+      color: #ffffff;
+    }
 
     /* List Boxes (Clubs, Assets, Holdings) */
-    #umPanel .um-list { border: 1px solid #272d38; background: #111419; margin: 0 0 8px; }
-    #umPanel .um-list.scroll { max-height: 210px; overflow-y: auto; }
+    #umPanel .um-list {
+      border: 1.5px solid var(--um-border);
+      border-radius: 12px;
+      background: var(--um-surface);
+      margin: 0 0 9px; overflow: hidden;
+    }
+    #umPanel .um-list.scroll { max-height: 220px; overflow-y: auto; }
     #umPanel .um-item {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 9px; border-bottom: 1px solid #1e232c; font-size: 12px;
+      padding: 8px 11px; font-size: 12.5px; font-weight: 700;
+      border-bottom: 1px solid var(--um-border);
     }
+    #umPanel .um-item:nth-child(odd) { background: rgba(128, 138, 154, 0.08); }
     #umPanel .um-item:last-child { border-bottom: 0; }
     #umPanel .um-item.pick { cursor: pointer; }
-    #umPanel .um-item.pick:hover { background: #191e27; }
-    #umPanel .um-item.sel { background: #1b222e; border-left: 3px solid #eef1f6; padding-left: 6px; }
-    #umPanel .um-item.warn-hold { border-left: 3px solid #ef4444; background: #1a1113; }
+    #umPanel .um-item.pick:hover { background: rgba(24, 149, 242, 0.14); }
+    #umPanel .um-item.sel {
+      background: rgba(24, 149, 242, 0.22);
+      border-left: 4px solid var(--um-blue-top);
+      padding-left: 8px;
+    }
+    #umPanel .um-item.warn-hold {
+      border-left: 4px solid var(--um-accent);
+      background: rgba(226, 64, 31, 0.16);
+    }
     #umPanel .um-meta {
-      font: 500 10.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #7e889b; margin-top: 2px;
+      font-size: 11px; font-weight: 600; line-height: 1.3;
+      color: var(--um-muted); margin-top: 2px;
     }
     #umPanel .um-right { display: flex; align-items: center; gap: 6px; flex: none; }
     #umPanel .um-badge {
-      padding: 3px 6px; border: 1px solid #353d4d; background: #0c0e11; color: #c5ccd8;
-      font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase;
+      padding: 3px 7px; border-radius: 999px;
+      background: var(--um-chip-bg); color: var(--um-text);
+      font-size: 10px; font-weight: 800; text-transform: uppercase;
     }
     #umPanel .um-pct {
-      font: 700 11.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      padding: 3px 5px; border: 1px solid transparent;
+      font-size: 11.5px; font-weight: 800;
+      padding: 3px 7px; border-radius: 999px;
     }
-    #umPanel .um-pct.pos { color: #4ade80; border-color: #1c4a2b; background: #0e1d13; }
-    #umPanel .um-pct.neg { color: #f87171; border-color: #5c1f22; background: #1f1012; }
+    #umPanel .um-pct.pos { color: #fff; background: var(--um-green); }
+    #umPanel .um-pct.neg { color: #fff; background: var(--um-accent); }
 
     /* Card */
     #umPanel .um-card {
-      padding: 9px; margin: 0 0 8px;
-      background: #13161b; border: 1px solid #353d4d;
+      padding: 11px 12px; margin: 0 0 9px;
+      border-radius: 12px;
+      background: var(--um-surface-alt);
+      border: 1.5px solid var(--um-border);
     }
 
     /* License Tag */
     #umPanel .um-tag {
-      width: 42px; height: 28px; flex: none;
-      display: flex; align-items: center; justify-content: center;
-      border: 1px solid #353d4d; background: #0c0e11; color: #8a94a6;
-      font: 800 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex; align-items: center;
     }
-    #umPanel .um-tag.held { border-color: #22c55e; color: #4ade80; background: #0e1d13; }
+    #umPanel .um-card .um-tag, #umPanel .um-item .um-tag, #umPanel .um-row .um-tag {
+      width: 44px; height: 28px; flex: none;
+      margin: 0; padding: 0;
+      border-radius: 7px;
+      justify-content: center;
+      background: var(--um-chip-bg); color: var(--um-muted);
+      border: 1.5px solid var(--um-border);
+      font-size: 10px; font-weight: 900; font-style: normal;
+      text-shadow: none;
+    }
+    #umPanel .um-card .um-tag.held, #umPanel .um-item .um-tag.held, #umPanel .um-row .um-tag.held {
+      border-color: var(--um-green);
+      color: #ffffff;
+      background: var(--um-green);
+    }
 
     /* Bottom Toast */
     #umPanel .um-toast {
-      flex: none; min-height: 28px; padding: 6px 10px;
-      background: #13161b; border-top: 1px solid #272d38;
-      font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #8a94a6; display: flex; align-items: center;
+      flex: none; min-height: 32px; padding: 7px 12px;
+      background: var(--um-strip);
+      border-top: 1px solid var(--um-border);
+      font-size: 11.5px; font-weight: 800; line-height: 1.3;
+      color: var(--um-muted);
+      display: flex; align-items: center;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    #umPanel .um-toast.live { color: #4ade80; background: #0e1812; border-top-color: #22c55e; }
+    #umPanel .um-toast.live {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--um-green-top), var(--um-green));
+      border-top-color: var(--um-green-dark);
+    }
 
-    /* Custom Prompt Modal */
+    /* Custom Prompt Modal (BitLife Card Dialog) */
     #umAskBack {
       position: fixed; inset: 0; z-index: 2147482999;
-      background: rgba(0, 0, 0, 0.78); display: none;
-      align-items: center; justify-content: center; padding: 16px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(2px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
     }
     #umAskBack.open { display: flex; }
     #umAskBox {
-      width: min(330px, 92vw); background: #13161b; color: #eef1f6;
-      border: 1px solid #eef1f6; padding: 12px;
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      width: min(336px, 92vw);
+      background: var(--um-bg); color: var(--um-text);
+      border: 3px solid var(--um-accent);
+      border-radius: 16px;
+      padding: 14px 16px 16px;
+      box-shadow: var(--um-shadow);
     }
     #umAskTitle {
-      font: 700 11.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase; letter-spacing: 0.06em; color: #eef1f6; margin: 0 0 8px;
+      margin: 0 -16px 12px;
+      height: 28px;
+      padding: 0 14px;
+      background: var(--um-tag-grad);
+      display: flex; align-items: center; justify-content: flex-end;
+      font-size: 14px; font-weight: 900; font-style: italic;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     }
     #umAskInput {
-      width: 100%; padding: 9px; margin: 0 0 10px;
-      background: #090b0e; color: #fff; border: 1px solid #3c4556;
-      font: 700 14px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      width: 100%; padding: 11px 12px; margin: 0 0 12px;
+      background: var(--um-input-bg); color: var(--um-text);
+      border: 2px solid var(--um-input-border);
+      border-radius: 10px;
+      font-size: 16px; font-weight: 800; line-height: 1.2;
+      text-align: center;
     }
-    #umAskInput:focus { outline: none; border-color: #ffffff; }
-    #umAskActs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    #umAskInput:focus { outline: none; border-color: var(--um-blue-top); }
+    #umAskActs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     #umAskActs button {
-      padding: 8px; border: 1px solid #3c4556; background: #1a1e26; color: #eef1f6;
-      font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      text-transform: uppercase; cursor: pointer;
+      padding: 11px; border: 0; border-bottom: 3px solid var(--um-btn-dark);
+      border-radius: 10px;
+      background: var(--um-btn-bg); color: var(--um-text);
+      font-size: 13px; font-weight: 800; line-height: 1;
+      cursor: pointer;
     }
-    #umAskActs button.ok { background: #eef1f6; color: #0c0e11; border-color: #eef1f6; }
+    #umAskActs button:active { transform: translateY(2px); border-bottom-width: 1px; }
+    #umAskActs button.ok {
+      background: linear-gradient(180deg, var(--um-blue-top), var(--um-blue));
+      color: #ffffff;
+      border-bottom: 3px solid var(--um-blue-dark);
+    }
   `;
 
   // ------------------------------------------------------------------ Save / Undo engine
@@ -28106,6 +28350,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function paintFab() {
+    syncTheme();
     if (!fab) return;
     const taxZero = window.INVEST && window.INVEST.CFG && window.INVEST.CFG.taxRate === 0;
     const anyOn =
@@ -28199,6 +28444,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     }
     const sk = currentSubKey();
     if (sub && SUB_TAB_MAP[sk] && SUB_TAB_MAP[sk].includes(sub)) subTabs[sk] = sub;
+    syncTheme();
     back.style.display = "block";
     panel.style.display = "flex";
     body.scrollTop = 0;
@@ -28423,23 +28669,27 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     panel = el("div");
     panel.id = "umPanel";
 
-    // Header
+    // Header (BitLife angled-fade ribbon + title row)
     const head = el("div", "um-head");
+    const ribbon = el("div", "um-tag", `JuanKebab v${VERSION}`);
+    const headRow = el("div", "um-head-row");
     const brand = el("div", "um-brand");
-    brand.appendChild(el("div", "um-title", "JUANKEBAB MODPACK"));
-    statusStrip = el("div", "um-status", "READY");
+    brand.appendChild(el("div", "um-title", "Mod Menu"));
+    statusStrip = el("div", "um-status", "Ready");
     brand.appendChild(statusStrip);
 
     const hacts = el("div", "um-hacts");
-    undoBtn = el("button", "um-hbtn", "UNDO");
-    redoBtn = el("button", "um-hbtn", "REDO");
+    undoBtn = el("button", "um-hbtn", "Undo");
+    redoBtn = el("button", "um-hbtn", "Redo");
     const closeBtn = el("button", "um-hbtn close", "×");
     undoBtn.type = redoBtn.type = closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close Mod Menu");
     undoBtn.addEventListener("click", () => replay(true));
     redoBtn.addEventListener("click", () => replay(false));
     closeBtn.addEventListener("click", closePanel);
     hacts.append(undoBtn, redoBtn, closeBtn);
-    head.append(brand, hacts);
+    headRow.append(brand, hacts);
+    head.append(ribbon, headRow);
 
     // Primary tabs
     tabsBar = el("div", "um-tabs");
@@ -28641,8 +28891,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     askInput.type = "text";
     const askActs = el("div");
     askActs.id = "umAskActs";
-    const askCancel = el("button", "", "CANCEL");
-    const askOk = el("button", "ok", "APPLY");
+    const askCancel = el("button", "", "Cancel");
+    const askOk = el("button", "ok", "Apply");
     askCancel.type = askOk.type = "button";
     askCancel.addEventListener("click", () => closeAsk(null));
     askOk.addEventListener("click", () => closeAsk(askInput.value));
@@ -28738,6 +28988,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     installGameHooks();
     document.body.append(back, panel, askBack, fab);
+    const phoneEl = document.querySelector(".phone");
+    if (phoneEl && typeof MutationObserver === "function") {
+      themeObs = new MutationObserver(syncTheme);
+      themeObs.observe(phoneEl, { attributes: true, attributeFilter: ["class"] });
+    }
     paintFab();
 
     const api = {
@@ -28772,6 +29027,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (logObs) {
       logObs.disconnect();
       logObs = null;
+    }
+    if (themeObs) {
+      themeObs.disconnect();
+      themeObs = null;
     }
     applyNekoState(false);
     if (docClickHandler) {
@@ -29239,5 +29498,5 @@ if(!jkRegister||!jkRegister({on,off})){on();}
  *    Cartel & Local Mafia Localization, and Extended Mod Storage bootstrap).
  * - Faker person locale datasets: Copyright (c) 2012 Daniele Faraglia (MIT).
  * - JuanKebab Modpack additions, bugfixes, Relationship Extended v2.1,
- *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Rent Out Extended v1.0, and Zero-Radius Mod Menu v3.6 Live-Compatible UI/UX.
+ *   Football & Investment suite integration, and Acting Career Extended v1.1, Celebrity Life v1.0, Extended Weekly/Yearly Events v1.0, and Property Utilities v1.0, Casino Consequences v1.0, and Rent Out Extended v1.0, and BitLife-Native Mod Menu v3.7 UI/UX.
  * ============================================================================ */
