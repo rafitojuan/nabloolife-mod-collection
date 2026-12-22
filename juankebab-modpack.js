@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.9.1 — Titan Empire Cheats in Mod Menu + In-Game Settings Toggles + BitLife-Native UI. */
+/* JuanKebab Modpack v3.11.0 — Titan Empire Annual Event Cards (18 Events) + CEO Career + BitLife UI. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -23530,11 +23530,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: titan-empire.js (v1.0.0 - Titan Empire)
+// SOURCE: titan-empire.js (v1.2.0 - Titan Empire)
 currentModule='titan-empire.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* NaBlooLife — Titan Empire v1.0.0 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.2.0 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates inspired by Tony Stark, Elon Musk, Jeff Bezos, Mark Zuckerberg & Steve Jobs.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -23543,7 +23543,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.2.0";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -24000,11 +24000,212 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         background: rgba(128,128,128,0.28); overflow: hidden; vertical-align: middle;
       }
       .jk-te-bar u { display: block; height: 100%; border-radius: 99px; text-decoration: none; }
+      .jk-te-in {
+        display: block; width: 100%; height: 44px; box-sizing: border-box;
+        margin: 6px 0 4px; padding: 0 12px;
+        border: 1.5px solid #1a6fd1; border-radius: 10px;
+        background: #f2f8ff; color: #222;
+        font: inherit; font-size: 16px; font-weight: 700; text-align: center;
+      }
+      .jk-te-in:focus { outline: none; border-width: 2px; box-shadow: 0 0 0 3px rgba(26,111,209,0.18); }
+      .phone.dark .jk-te-in { background: #36393e; color: #f1f2f4; border-color: #4a9eff; }
+      .phone.dark .jk-te-in:focus { box-shadow: 0 0 0 3px rgba(74,158,255,0.22); }
+      .jk-te-err {
+        min-height: 18px; margin: 2px 0 8px;
+        color: #e2401f; font-size: 13px; font-weight: 800; text-align: center;
+      }
+      .jk-te-cancel { margin-top: 8px; }
     `;
     document.head.appendChild(st);
   }
   const barHtml = (lbl, val, col = "#279b3b") =>
     `<span class="jk-te-bar">${esc(lbl)} <i><u style="width:${Math.max(2, clampN(val))}%;background:${col}"></u></i> ${Math.round(clampN(val))}</span>`;
+
+  const CLOSE_X_SVG =
+    '<svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="#e2401f" stroke-width="2.6" stroke-linecap="round"/></svg>';
+
+  // ------------------------------------------------------------------ BitLife-Native Input Modal
+  let escPromptHandler = null;
+  function bitlifePrompt(opts) {
+    const o = opts || {};
+    const evEl = typeof ev !== "undefined" && ev ? ev : document.getElementById("ev");
+    const wrapEl = typeof evWrap !== "undefined" && evWrap ? evWrap : document.getElementById("evWrap");
+    if (!evEl || !wrapEl) {
+      const fallback = String(o.value || o.placeholder || "").trim();
+      if (fallback && typeof o.onOk === "function") o.onOk(fallback);
+      return;
+    }
+    injectStyles();
+    if (escPromptHandler) {
+      document.removeEventListener("keydown", escPromptHandler);
+      escPromptHandler = null;
+    }
+    const maxLen = Math.max(1, Number(o.maxLen) || 36);
+    const closeCard = (cancelled) => {
+      if (escPromptHandler) {
+        document.removeEventListener("keydown", escPromptHandler);
+        escPromptHandler = null;
+      }
+      wrapEl.classList.remove("open");
+      if (evEl.style) evEl.style.overflow = "";
+      if (cancelled) {
+        safePlay("dismiss");
+        if (typeof o.onCancel === "function") o.onCancel();
+      }
+    };
+
+    evEl.classList.remove("death18");
+    evEl.innerHTML =
+      `<div class="jcw">` +
+      `<div class="jm-x" id="jkTeX" style="left:-14px;top:-14px">${CLOSE_X_SVG}</div>` +
+      `<div class="jm-tag" style="margin-top:12px">${esc(o.tag || "Titan Empire")}</div>` +
+      `<h4>${o.iconSrc ? `<img src="${esc(o.iconSrc)}" alt="">` : ""}<span>${esc(o.title || "Enter Name")}</span></h4>` +
+      (o.lead ? `<div class="lead">${o.lead}</div>` : "") +
+      `<label class="hr-lab" for="jkTeIn">${esc(o.label || "Name:")}</label>` +
+      `<input class="jk-te-in" id="jkTeIn" type="text" autocomplete="off" spellcheck="false" maxlength="${maxLen}" value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}">` +
+      `<div class="jk-te-err" id="jkTeErr"></div>` +
+      `<button type="button" class="jm-apply ev-btn" id="jkTeOk">${esc(o.btn || "Confirm")}</button>` +
+      `<button type="button" class="jm-apply ev-btn gy jk-te-cancel" id="jkTeCancel">${esc(o.cancelBtn || "Cancel")}</button>` +
+      `</div>`;
+    if (evEl.style) evEl.style.overflow = "visible";
+
+    const inp = document.getElementById("jkTeIn");
+    const err = document.getElementById("jkTeErr");
+    const okBtn = document.getElementById("jkTeOk");
+    const cancelBtn = document.getElementById("jkTeCancel");
+    const xBtn = document.getElementById("jkTeX");
+
+    const submit = () => {
+      const val = String((inp && inp.value) || "").trim().slice(0, maxLen);
+      if (!val) {
+        if (err) err.textContent = o.emptyMsg || "Please enter a name.";
+        if (inp && typeof inp.focus === "function") inp.focus();
+        return;
+      }
+      safePlay("choice");
+      closeCard(false);
+      if (typeof o.onOk === "function") o.onOk(val);
+    };
+
+    if (inp) {
+      inp.oninput = () => { if (err) err.textContent = ""; };
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submit();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closeCard(true);
+        }
+      };
+    }
+    if (okBtn) okBtn.onclick = submit;
+    if (cancelBtn) cancelBtn.onclick = () => closeCard(true);
+    if (xBtn) xBtn.onclick = () => closeCard(true);
+
+    escPromptHandler = (e) => {
+      if (e.key === "Escape" && wrapEl.classList.contains("open")) {
+        e.preventDefault();
+        closeCard(true);
+      }
+    };
+    document.addEventListener("keydown", escPromptHandler);
+
+    wrapEl.classList.add("open");
+    setTimeout(() => {
+      if (inp && document.body && document.body.contains && document.body.contains(inp)) {
+        try { inp.focus(); inp.select(); } catch {}
+      } else if (inp && typeof inp.focus === "function") {
+        try { inp.focus(); if (typeof inp.select === "function") inp.select(); } catch {}
+      }
+    }, 150);
+  }
+
+  // ------------------------------------------------------------------ Titan CEO Career Sync
+  let syncingJob = false;
+
+  function activeTitanCompanies() {
+    const t = tState();
+    if (!t || !Array.isArray(t.companies)) return [];
+    return t.companies.filter((c) => c && !c.ousted);
+  }
+
+  function primaryTitanCompany() {
+    const list = activeTitanCompanies();
+    if (!list.length) return null;
+    return list.slice().sort((a, b) => (Number(b.valuation) || 0) - (Number(a.valuation) || 0))[0];
+  }
+
+  function calcCeoSalary(c) {
+    const base = scaleCash(120000) + (Number(c && c.stage) || 0) * scaleCash(250000);
+    const bonus = Math.max(0, Number(c && c.lastProfit) || 0) * 0.015;
+    return Math.min(scaleCash(25e6), Math.max(scaleCash(120000), Math.round(base + bonus)));
+  }
+
+  function syncTitanJob(quiet) {
+    if (syncingJob || !hasState() || state.dead) return null;
+    syncingJob = true;
+    try {
+      const prev = state.job;
+      const co = active ? primaryTitanCompany() : null;
+      let changed = false;
+
+      if (co) {
+        const sec = SECTOR_BY_ID[co.sector] || SECTORS[0];
+        const title = `CEO of ${co.name}`;
+        const pay = calcCeoSalary(co);
+        const perf = Math.round(clampN(co.boardTrust));
+        const yrs = Math.max(0, yearNow() - (co.foundedYear || yearNow()));
+        const same = prev && prev.titan && prev.titanId === co.id;
+        const payYears = same ? (Number(prev.payYears) || 0) : 0;
+        const startMonths = same && prev.startMonths ? prev.startMonths : rint(1, 12);
+
+        if (
+          !same ||
+          prev.t !== title ||
+          prev.c !== co.name ||
+          prev.pay !== pay ||
+          prev.icon !== sec.icon ||
+          prev.perf !== perf ||
+          prev.yrs !== yrs
+        ) {
+          changed = true;
+        }
+
+        state.retired = false;
+        state.job = {
+          t: title,
+          c: co.name,
+          pay,
+          emp: co.name,
+          icon: sec.icon,
+          perf,
+          yrs,
+          payYears,
+          startMonths,
+          kind: "titan",
+          titan: true,
+          titanId: co.id,
+        };
+      } else if (prev && prev.titan) {
+        state.job = null;
+        changed = true;
+      }
+
+      if (!quiet && changed) {
+        try {
+          const fn = origRenderJobLine || (typeof window.renderJobLine === "function" ? window.renderJobLine : null);
+          if (fn) fn();
+        } catch {}
+        try {
+          if (typeof syncProfile === "function") syncProfile();
+        } catch {}
+      }
+      return state.job;
+    } finally {
+      syncingJob = false;
+    }
+  }
 
   function setScreen(title, backFn, html, nosort = true) {
     if (typeof sProfile !== "undefined" && sProfile && sProfile.replaceChildren) sProfile.replaceChildren();
@@ -24035,6 +24236,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (state.dead) return safeNotice("Titan Empire", "Your empire rests in history.");
     if (state.age < 18) return safeNotice("Titan Empire", "You must be at least 18 to found a Titan conglomerate.");
     injectStyles();
+    syncTitanJob(true);
     const t = tState();
     const worth = playerTitanWorth();
     const labCount = Object.values(t.lab.projects).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -24163,52 +24365,99 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function promptCreateCompany(sec, cost) {
+    const old = isOldEraNow();
+    const secName = old ? sec.oldName : sec.name;
     const suggested = pick(sec.names);
-    const name = typeof prompt === "function"
-      ? (prompt(`Name your ${isOldEraNow() ? sec.oldName : sec.name} company:`, suggested) || "").trim()
-      : suggested;
-    if (!name) return;
-    if ((state.money || 0) < cost) return safeNotice("Insufficient Funds", `You need ${fmtMoney(cost)}.`);
-    const t = tState();
-    state.money -= cost;
-    const co = {
-      id: `titan_${t.seq++}_${Date.now().toString(36)}`,
-      name: name.slice(0, 36),
-      ticker: makeTicker(name),
-      sector: sec.id,
-      founder: ceoName(),
-      foundedYear: yearNow(),
-      stage: 0,
-      equity: 100,
-      revenue: Math.round(scaleCash(sec.baseRev) * 0.35),
-      lastProfit: 0,
-      cash: Math.round(cost * 0.55),
-      valuation: Math.round(cost * 1.4),
-      effectiveMargin: sec.margin,
-      rdBudgetPct: 20,
-      rdProgress: 0,
-      techs: {},
-      hype: 52,
-      boardTrust: 82,
-      heat: 6,
-      metric: sec.id === "social" ? 120000 : 1,
-      products: [],
-      execs: {},
-      dividendPct: 0,
-      sharesTotal: 0,
-      sharePrice: 0,
-      ousted: false,
-      did: { age: state.age, launch: 0, sig: 0, pr: 0, lobby: 0 },
-      history: [{ year: yearNow(), rev: Math.round(scaleCash(sec.baseRev) * 0.35), profit: 0, val: Math.round(cost * 1.4), note: "Incorporated from garage" }],
-      lastReport: null,
-    };
-    recalcCompany(co);
-    t.companies.push(co);
-    addPlayerFame(3);
-    safeSay(`I founded ${co.name} (${isOldEraNow() ? sec.oldName : sec.name}) with ${fmtMoney(cost)}.`);
-    safeRenderStats();
-    safeSave();
-    safeNotice("Company Founded!", `<b>${esc(co.name)}</b> is live! Launch products, invest in R&amp;D, hire executives, and scale all the way to IPO.`, () => openCompany(co.id));
+    bitlifePrompt({
+      tag: "New Venture",
+      iconSrc: sec.icon,
+      title: secName,
+      lead: `Incorporate your flagship company for <b>${fmtMoney(cost)}</b>. Running a Titan company becomes your full-time CEO career.`,
+      label: "Company name:",
+      value: suggested,
+      placeholder: suggested,
+      btn: `Found Company (${fmtMoney(cost)})`,
+      cancelBtn: "Cancel",
+      maxLen: 36,
+      emptyMsg: "Please enter a company name.",
+      onOk: (rawName) => {
+        const name = String(rawName || "").trim().slice(0, 36);
+        if (!name) return;
+        if ((state.money || 0) < cost) return safeNotice("Insufficient Funds", `You need ${fmtMoney(cost)}.`);
+
+        const doCreate = () => {
+          if ((state.money || 0) < cost) return safeNotice("Insufficient Funds", `You need ${fmtMoney(cost)}.`);
+          const t = tState();
+          state.money -= cost;
+          const co = {
+            id: `titan_${t.seq++}_${Date.now().toString(36)}`,
+            name,
+            ticker: makeTicker(name),
+            sector: sec.id,
+            founder: ceoName(),
+            foundedYear: yearNow(),
+            stage: 0,
+            equity: 100,
+            revenue: Math.round(scaleCash(sec.baseRev) * 0.35),
+            lastProfit: 0,
+            cash: Math.round(cost * 0.55),
+            valuation: Math.round(cost * 1.4),
+            effectiveMargin: sec.margin,
+            rdBudgetPct: 20,
+            rdProgress: 0,
+            techs: {},
+            hype: 52,
+            boardTrust: 82,
+            heat: 6,
+            metric: sec.id === "social" ? 120000 : 1,
+            products: [],
+            execs: {},
+            dividendPct: 0,
+            sharesTotal: 0,
+            sharePrice: 0,
+            ousted: false,
+            did: { age: state.age, launch: 0, sig: 0, pr: 0, lobby: 0 },
+            history: [{ year: yearNow(), rev: Math.round(scaleCash(sec.baseRev) * 0.35), profit: 0, val: Math.round(cost * 1.4), note: "Incorporated from garage" }],
+            lastReport: null,
+          };
+          recalcCompany(co);
+          t.companies.push(co);
+          addPlayerFame(3);
+          syncTitanJob(false);
+          safeSay(`I founded ${co.name} (${secName}) with ${fmtMoney(cost)} and became its CEO.`);
+          safeRenderStats();
+          safeSave();
+          safeNotice(
+            "Company Founded!",
+            `<b>${esc(co.name)}</b> is live! You are now listed as <b>CEO of ${esc(co.name)}</b> in Occupation and your Profile.`,
+            () => openCompany(co.id),
+          );
+        };
+
+        const curJob = state.job && !state.job.titan ? state.job : null;
+        const curPart = state.partJob || null;
+        if (curJob || curPart) {
+          const jobs = [curJob && curJob.t, curPart && `${curPart.t} (part-time)`].filter(Boolean).join(" and ");
+          safeConfirm(
+            "Leave Current Job?",
+            `Founding ${name} makes you a full-time CEO. You must leave your job as ${jobs} first. Continue?`,
+            () => {
+              if (curJob) {
+                safeSay(`I quit my job as ${curJob.t} to become CEO of ${name}.`);
+                state.job = null;
+              }
+              if (curPart) {
+                safeSay(`I quit my part-time job as ${curPart.t}.`);
+                state.partJob = null;
+              }
+              doCreate();
+            },
+          );
+        } else {
+          doCreate();
+        }
+      },
+    });
   }
 
   // ------------------------------------------------------------------ Screen: Company Dashboard
@@ -24223,6 +24472,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!c) return openHub();
     recalcCompany(c);
     ensureDid(c);
+    syncTitanJob(true);
     const sec = SECTOR_BY_ID[c.sector] || SECTORS[0];
     const stage = STAGES[c.stage] || STAGES[0];
     const unlockedCnt = techCount(c);
@@ -24347,79 +24597,97 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     ensureDid(c);
     if (c.did.launch >= 1) return safeNotice("Product Launch", "You already held your flagship keynote this year. Age up to ship next year's lineup.");
     const sec = SECTOR_BY_ID[c.sector] || SECTORS[0];
+    const secName = isOldEraNow() ? sec.oldName : sec.name;
     const sugg = pick(isOldEraNow() ? sec.oldProducts : sec.products);
-    const pName = typeof prompt === "function" ? (prompt(`Name your new ${sec.name} product:`, sugg) || "").trim() : sugg;
-    if (!pName) return;
     const cost = Math.max(scaleCash(100000), Math.round(c.revenue * 0.08));
-    if (c.cash < cost && (state.money || 0) < cost) {
-      return safeNotice("Budget Short", `Launching <b>${esc(pName)}</b> needs ${fmtMoney(cost)} in company cash or personal funds.`);
-    }
 
-    const doLaunch = (strategy) => {
-      if (c.cash >= cost) c.cash -= cost;
-      else state.money -= cost;
-      c.did.launch++;
-      const smarts = clampN(Number(state.stats && state.stats.Smarts) || 50);
-      const cto = execSkill(c, "cto");
-      const techBonus = techCount(c) * 5;
-      const aiBonus = labBonus("ai_assist") * 4;
-      let qBase = 48 + smarts * 0.16 + cto * 0.18 + techBonus + aiBonus + rint(-12, 16);
-      let hypeD = 4, revMult = 1.12, marginD = 0, recallRisk = 0.08;
-      if (strategy === "keynote") { hypeD = 14; revMult = 1.24; recallRisk = 0.12; }
-      else if (strategy === "premium") { revMult = 1.16; marginD = 0.04; qBase += 5; recallRisk = 0.06; }
-      else if (strategy === "disrupt") { hypeD = 9; revMult = 1.32; marginD = -0.02; recallRisk = 0.1; }
-      else if (strategy === "early") { hypeD = 6; revMult = 1.18; qBase -= 10; recallRisk = 0.28; }
-      else if (strategy === "polish") { qBase += 14; revMult = 1.14; recallRisk = 0.03; }
-
-      const score = Math.round(clampN(qBase, 15, 100));
-      const recalled = chance(recallRisk) && score < 72;
-      const finalMult = recalled ? 0.92 : revMult + (score - 60) * 0.006;
-      c.revenue = Math.max(scaleCash(150000), Math.round(c.revenue * finalMult));
-      c.hype = clampN(c.hype + (recalled ? -12 : hypeD + (score >= 82 ? 7 : 0)));
-      c.boardTrust = clampN(c.boardTrust + (recalled ? -10 : score >= 75 ? 6 : 1));
-      if (c.sector === "social") c.metric = Math.round(c.metric * (recalled ? 0.95 : 1.18 + score / 400));
-      const popProfit = Math.round(c.revenue * (c.effectiveMargin + marginD) * (recalled ? -0.18 : 0.25));
-      c.cash += popProfit;
-      c.products.push({ name: pName.slice(0, 36), year: yearNow(), score, recalled });
-      recalcCompany(c);
-      addPlayerFame(score >= 85 ? 5 : recalled ? 2 : 3);
-      addPublicLove(recalled ? -5 : score >= 80 ? 4 : 1);
-      safeSay(`I unveiled ${pName} at ${c.name}'s keynote (Score: ${score}/100${recalled ? ", recalled!" : ""}).`);
-      safeRenderStats();
-      safeSave();
-      safeCard({
-        tag: recalled ? "Launch Crisis" : "Keynote Result",
-        iconSrc: sec.icon,
-        title: `${esc(pName)}: ${score}/100`,
-        lead: recalled
-          ? `Early units suffered defects and forced a costly recall! Critics slammed ${esc(c.name)} despite strong initial buzz.`
-          : score >= 85
-            ? `Standing ovation! ${esc(pName)} broke pre-order records and sent analysts upgrading ${esc(c.name)}.`
-            : `Solid reception. Press praised the ambition behind ${esc(pName)}.`,
-        rows: [
-          ["Launch Cost", fmtMoney(cost)],
-          ["Review Score", `${score} / 100`],
-          ["Cash Impact", fmtMoney(popProfit)],
-          ["New Valuation", fmtMoney(c.valuation)],
-        ],
-        choices: [["Back to Company", () => openCompany(c.id), recalled ? "gray" : "green"]],
-        close: true,
-      });
-    };
-
-    safeCard({
+    bitlifePrompt({
       tag: "Product Launch",
-      iconSrc: E("1f680"),
-      title: esc(pName),
-      lead: `Choose launch strategy for ${esc(c.name)}'s new flagship (Cost: ${fmtMoney(cost)}):`,
-      choices: [
-        ["Hype Keynote (+Big Buzz)", () => doLaunch("keynote"), "green"],
-        ["Premium Margin (+Profit)", () => doLaunch("premium")],
-        ["Disrupt Price (+Growth)", () => doLaunch("disrupt")],
-        ["Ship Early (Recall Risk)", () => doLaunch("early"), "dark"],
-        ["Polish & QA (+High Score)", () => doLaunch("polish"), "gray"],
-      ],
-      close: true,
+      iconSrc: sec.icon,
+      title: `Launch at ${c.name}`,
+      lead: `Name your new <b>${esc(secName)}</b> flagship product. Estimated launch budget: <b>${fmtMoney(cost)}</b>.`,
+      label: "Product name:",
+      value: sugg,
+      placeholder: sugg,
+      btn: "Continue to Strategy",
+      cancelBtn: "Cancel",
+      maxLen: 36,
+      emptyMsg: "Please enter a product name.",
+      onOk: (rawName) => {
+        const pName = String(rawName || "").trim().slice(0, 36);
+        if (!pName) return;
+        if (c.cash < cost && (state.money || 0) < cost) {
+          return safeNotice("Budget Short", `Launching <b>${esc(pName)}</b> needs ${fmtMoney(cost)} in company cash or personal funds.`);
+        }
+
+        const doLaunch = (strategy) => {
+          if (c.cash >= cost) c.cash -= cost;
+          else state.money -= cost;
+          c.did.launch++;
+          const smarts = clampN(Number(state.stats && state.stats.Smarts) || 50);
+          const cto = execSkill(c, "cto");
+          const techBonus = techCount(c) * 5;
+          const aiBonus = labBonus("ai_assist") * 4;
+          let qBase = 48 + smarts * 0.16 + cto * 0.18 + techBonus + aiBonus + rint(-12, 16);
+          let hypeD = 4, revMult = 1.12, marginD = 0, recallRisk = 0.08;
+          if (strategy === "keynote") { hypeD = 14; revMult = 1.24; recallRisk = 0.12; }
+          else if (strategy === "premium") { revMult = 1.16; marginD = 0.04; qBase += 5; recallRisk = 0.06; }
+          else if (strategy === "disrupt") { hypeD = 9; revMult = 1.32; marginD = -0.02; recallRisk = 0.1; }
+          else if (strategy === "early") { hypeD = 6; revMult = 1.18; qBase -= 10; recallRisk = 0.28; }
+          else if (strategy === "polish") { qBase += 14; revMult = 1.14; recallRisk = 0.03; }
+
+          const score = Math.round(clampN(qBase, 15, 100));
+          const recalled = chance(recallRisk) && score < 72;
+          const finalMult = recalled ? 0.92 : revMult + (score - 60) * 0.006;
+          c.revenue = Math.max(scaleCash(150000), Math.round(c.revenue * finalMult));
+          c.hype = clampN(c.hype + (recalled ? -12 : hypeD + (score >= 82 ? 7 : 0)));
+          c.boardTrust = clampN(c.boardTrust + (recalled ? -10 : score >= 75 ? 6 : 1));
+          if (c.sector === "social") c.metric = Math.round(c.metric * (recalled ? 0.95 : 1.18 + score / 400));
+          const popProfit = Math.round(c.revenue * (c.effectiveMargin + marginD) * (recalled ? -0.18 : 0.25));
+          c.cash += popProfit;
+          c.products.push({ name: pName, year: yearNow(), score, recalled });
+          recalcCompany(c);
+          syncTitanJob(false);
+          addPlayerFame(score >= 85 ? 5 : recalled ? 2 : 3);
+          addPublicLove(recalled ? -5 : score >= 80 ? 4 : 1);
+          safeSay(`I unveiled ${pName} at ${c.name}'s keynote (Score: ${score}/100${recalled ? ", recalled!" : ""}).`);
+          safeRenderStats();
+          safeSave();
+          safeCard({
+            tag: recalled ? "Launch Crisis" : "Keynote Result",
+            iconSrc: sec.icon,
+            title: `${esc(pName)}: ${score}/100`,
+            lead: recalled
+              ? `Early units suffered defects and forced a costly recall! Critics slammed ${esc(c.name)} despite strong initial buzz.`
+              : score >= 85
+                ? `Standing ovation! ${esc(pName)} broke pre-order records and sent analysts upgrading ${esc(c.name)}.`
+                : `Solid reception. Press praised the ambition behind ${esc(pName)}.`,
+            rows: [
+              ["Launch Cost", fmtMoney(cost)],
+              ["Review Score", `${score} / 100`],
+              ["Cash Impact", fmtMoney(popProfit)],
+              ["New Valuation", fmtMoney(c.valuation)],
+            ],
+            choices: [["Back to Company", () => openCompany(c.id), recalled ? "gray" : "green"]],
+            close: true,
+          });
+        };
+
+        safeCard({
+          tag: "Product Launch",
+          iconSrc: E("1f680"),
+          title: esc(pName),
+          lead: `Choose launch strategy for ${esc(c.name)}'s new flagship (Cost: ${fmtMoney(cost)}):`,
+          choices: [
+            ["Hype Keynote (+Big Buzz)", () => doLaunch("keynote"), "green"],
+            ["Premium Margin (+Profit)", () => doLaunch("premium")],
+            ["Disrupt Price (+Growth)", () => doLaunch("disrupt")],
+            ["Ship Early (Recall Risk)", () => doLaunch("early"), "dark"],
+            ["Polish & QA (+High Score)", () => doLaunch("polish"), "gray"],
+          ],
+          close: true,
+        });
+      },
     });
   }
 
@@ -24796,7 +25064,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       if ((state.money || 0) < cost) return safeNotice("Take Private", `Buying out remaining ${remPct.toFixed(1)}% shareholders costs ${fmtMoney(cost)} (15% premium).`);
       safeConfirm("Take Company Private", `Pay ${fmtMoney(cost)} to take ${c.name} 100% private?`, () => {
         state.money -= cost; c.equity = 100; c.stage = 4; c.boardTrust = 100; c.ousted = false;
-        recalcCompany(c); safeRenderStats(); safeSave();
+        recalcCompany(c); syncTitanJob(false); safeRenderStats(); safeSave();
         safeNotice("Taken Private!", `You now own 100% of <b>${esc(c.name)}</b>.`, () => openCompany(c.id));
       });
     });
@@ -24929,6 +25197,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       state.money -= cost;
       if (chance(0.58 + (c.equity > 30 ? 0.2 : 0))) {
         c.ousted = false; c.boardTrust = 76; c.hype = clampN(c.hype + 10);
+        syncTitanJob(false);
         addPlayerFame(5); safeSay(`I won the proxy fight and reclaimed ${c.name}!`);
         safeNotice("CEO Reinstated!", `You are back in charge of <b>${esc(c.name)}</b>!`, () => openCompany(c.id));
       } else {
@@ -24962,6 +25231,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     state.money = (state.money || 0) + payout;
     t.companies = t.companies.filter((x) => x.id !== c.id);
     t.exited.push({ name: c.name, sector: c.sector, peakVal: c.valuation, payout, year: yearNow(), reason });
+    syncTitanJob(false);
     addPlayerFame(8); addPublicLove(4);
     safeSay(`I sold ${c.name} for ${fmtMoney(payout)} (${reason}).`);
     safeRenderStats(); safeSave();
@@ -25051,65 +25321,800 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     });
   }
 
-  // ------------------------------------------------------------------ Annual Simulation & Random Events
-  function maybeTriggerEvent(c) {
-    if (!chance(0.42)) return;
-    const pool = [
-      () => ({
-        tag: "Congress Hearing",
+  // ------------------------------------------------------------------ Annual Simulation & Event Card Queue (18 Events)
+  const eventQueue = [];
+  let eventShowing = false;
+  let eventTimer = null;
+
+  function clearEventQueue() {
+    eventQueue.length = 0;
+    eventShowing = false;
+    if (eventTimer) {
+      clearTimeout(eventTimer);
+      eventTimer = null;
+    }
+  }
+
+  function uiOverlayBusy() {
+    try {
+      const wrapEl = typeof evWrap !== "undefined" && evWrap ? evWrap : document.getElementById("evWrap");
+      if (wrapEl && wrapEl.classList && wrapEl.classList.contains("open")) return true;
+      if (typeof document.querySelector === "function" && document.querySelector(".notice-wrap")) return true;
+    } catch {}
+    return false;
+  }
+
+  function pumpEventQueue(delayMs = 300, waitStart = 0) {
+    if (!active || !hasState() || state.dead) return clearEventQueue();
+    if (eventShowing || !eventQueue.length) return;
+    if (eventTimer) {
+      clearTimeout(eventTimer);
+      eventTimer = null;
+    }
+    const started = waitStart || Date.now();
+    eventTimer = setTimeout(() => {
+      eventTimer = null;
+      if (!active || !hasState() || state.dead) return clearEventQueue();
+      if (eventShowing || !eventQueue.length) return;
+      if (uiOverlayBusy() && Date.now() - started < 60000) {
+        return pumpEventQueue(350, started);
+      }
+      const nextItem = eventQueue.shift();
+      if (!nextItem) return;
+      eventShowing = true;
+      showQueuedEvent(nextItem);
+    }, delayMs);
+  }
+
+  function showQueuedEvent(item) {
+    let advanced = false;
+    const finishCard = (waitMs = 350) => {
+      if (advanced) return;
+      advanced = true;
+      eventShowing = false;
+      recalcCompany(item.co);
+      syncTitanJob(false);
+      safeRenderStats();
+      safeSave();
+      if (eventQueue.length) pumpEventQueue(waitMs);
+    };
+
+    const raw = item.build(item.co, finishCard);
+    if (!raw || !Array.isArray(raw.choices) || !raw.choices.length) {
+      return finishCard(150);
+    }
+
+    const wrappedChoices = raw.choices.map(([label, fn, style]) => [
+      label,
+      () => {
+        let deferred = false;
+        const holdForNotice = () => { deferred = true; };
+        try {
+          if (typeof fn === "function") fn(holdForNotice);
+        } catch (err) {
+          console.warn("[titan-empire] event choice error", err);
+        }
+        if (!deferred) finishCard(350);
+      },
+      style,
+    ]);
+
+    safeCard({
+      tag: raw.tag,
+      iconSrc: raw.iconSrc,
+      title: raw.title,
+      lead: raw.lead,
+      rows: raw.rows || [
+        ["Company", esc(item.co.name)],
+        ["Valuation", fmtMoney(item.co.valuation)],
+        ["Treasury", fmtMoney(item.co.cash)],
+      ],
+      choices: wrappedChoices,
+      surprise: wrappedChoices.length > 1,
+      close: () => finishCard(250),
+    });
+  }
+
+  const coSpend = (c, amt) => {
+    const pay = Math.max(0, Math.round(amt));
+    if (c.cash >= pay) { c.cash -= pay; return "company"; }
+    state.money = Math.max(0, (state.money || 0) - pay);
+    return "personal";
+  };
+
+  const EVENT_POOL = [
+    // --- 12 Corporate & CEO Events ---
+    {
+      id: "antitrust_hearing",
+      when: () => true,
+      build: (c, done) => ({
+        tag: isOldEraNow() ? "Senate Inquiry" : "Congress Hearing",
         iconSrc: E("1f3db-fe0f"),
         title: "Antitrust Subpoena",
-        lead: `Lawmakers summoned ${esc(c.name)} to testify on market dominance (Heat: ${Math.round(c.heat)}).`,
+        lead: `Lawmakers summoned <b>${esc(c.name)}</b> to testify over market dominance and pricing power.`,
+        rows: [
+          ["Company", esc(c.name)],
+          ["Regulatory Heat", `${Math.round(c.heat)} / 100`],
+          ["Defense Fee", fmtMoney(Math.round(c.revenue * 0.05))],
+        ],
         choices: [
-          ["Hire Elite Defense Team", () => {
+          ["Hire Elite Defense Team", (hold) => {
+            hold();
             const fee = Math.round(c.revenue * 0.05);
-            c.cash = Math.max(0, c.cash - fee); c.heat = clampN(c.heat - 18);
-            safeNotice("Hearing Cleared", `Legal settled cleanly (-${fmtMoney(fee)}, -18 Heat).`);
+            coSpend(c, fee);
+            c.heat = clampN(c.heat - 20);
+            c.boardTrust = clampN(c.boardTrust + 4);
+            safeSay(`My legal team settled ${c.name}'s antitrust inquiry for ${fmtMoney(fee)}.`);
+            safeNotice("Hearing Cleared", `Settled cleanly for <b>${fmtMoney(fee)}</b> (-20 Heat, +4 Board Trust).`, () => done(350));
           }, "green"],
-          ["Defy Lawmakers Live", () => {
-            c.hype = clampN(c.hype + 12); c.heat = clampN(c.heat + 12); addPlayerFame(4);
-            safeNotice("Headline Storm", "Fans cheered your bold defiance (+12 Hype, +12 Heat).");
-          }],
+          ["Defy Lawmakers Live", (hold) => {
+            hold();
+            c.hype = clampN(c.hype + 14);
+            c.heat = clampN(c.heat + 12);
+            addPlayerFame(5);
+            addPublicLove(2);
+            safeSay(`I fired back at lawmakers during ${c.name}'s hearing and went viral.`);
+            safeNotice("Headline Storm", "Fans cheered your bold defiance (+14 Hype, +5 Fame, +12 Heat).", () => done(350));
+          }, "dark"],
+          ["Blame Competitors", (hold) => {
+            hold();
+            const ok = chance(0.55 + execSkill(c, "legal") * 0.002);
+            c.heat = clampN(c.heat + (ok ? -10 : 9));
+            c.boardTrust = clampN(c.boardTrust + (ok ? 3 : -4));
+            safeNotice(ok ? "Deflection Worked" : "Backfired", ok ? "Inspectors shifted focus onto rivals (-10 Heat)." : "The committee was unimpressed (+9 Heat).", () => done(350));
+          }, "gray"],
         ],
       }),
-      () => ({
-        tag: "Sovereign Wealth Fund",
-        iconSrc: E("1f4b0"),
-        title: "Surprise Mega-Investment",
-        lead: `A global fund wants to inject ${fmtMoney(Math.round(c.valuation * 0.1))} into ${esc(c.name)} for 4% equity.`,
-        choices: [
-          ["Accept Capital", () => {
-            c.cash += Math.round(c.valuation * 0.1);
-            c.equity = Math.max(5, +(c.equity * 0.96).toFixed(1));
-            c.hype = clampN(c.hype + 8); recalcCompany(c); safeSave();
-          }, "green"],
-          ["Decline Offer", () => {} , "gray"],
-        ],
-      }),
-      () => ({
-        tag: "Talent Poaching",
-        iconSrc: E("1f525"),
-        title: "Rival Targets Your Staff",
-        lead: `Competitors are offering double pay to ${esc(c.name)}'s senior engineers!`,
-        choices: [
-          ["Match Offers (Retention Bonus)", () => {
-            const cost = Math.round(c.revenue * 0.04);
-            c.cash = Math.max(0, c.cash - cost); c.rdProgress += 10; c.boardTrust = clampN(c.boardTrust + 5);
-          }, "green"],
-          ["Let Them Leave", () => { c.hype = clampN(c.hype - 5); c.rdProgress = Math.max(0, c.rdProgress - 10); }, "gray"],
-        ],
-      }),
-      () => ({
+    },
+    {
+      id: "swf_invest",
+      when: () => true,
+      build: (c, done) => {
+        const offer = Math.round(c.valuation * 0.1);
+        return {
+          tag: "Mega Investment",
+          iconSrc: E("1f4b0"),
+          title: "Sovereign Wealth Fund Offer",
+          lead: `A global wealth fund wants to inject <b>${fmtMoney(offer)}</b> into <b>${esc(c.name)}</b> for 4% equity.`,
+          rows: [
+            ["Offer Cash", fmtMoney(offer)],
+            ["Equity Asked", "4.0%"],
+            ["Your Stake", `${c.equity.toFixed(1)}%`],
+          ],
+          choices: [
+            ["Accept Capital", (hold) => {
+              hold();
+              c.cash += offer;
+              c.equity = Math.max(5, +(c.equity * 0.96).toFixed(1));
+              c.hype = clampN(c.hype + 9);
+              c.boardTrust = clampN(c.boardTrust + 5);
+              safeSay(`${c.name} accepted ${fmtMoney(offer)} from a sovereign wealth fund.`);
+              safeNotice("Capital Wired!", `<b>${fmtMoney(offer)}</b> added to ${esc(c.name)}'s treasury (+9 Hype).`, () => done(350));
+            }, "green"],
+            ["Counter for 2% Equity", (hold) => {
+              hold();
+              if (chance(0.45 + execSkill(c, "cfo") * 0.0025)) {
+                c.cash += offer;
+                c.equity = Math.max(5, +(c.equity * 0.98).toFixed(1));
+                c.hype = clampN(c.hype + 12);
+                safeNotice("Master Negotiator!", `They agreed to only 2% equity for <b>${fmtMoney(offer)}</b>!`, () => done(350));
+              } else {
+                safeNotice("Offer Withdrawn", "The fund walked away from your aggressive counteroffer.", () => done(350));
+              }
+            }, "gold"],
+            ["Decline Offer", (hold) => {
+              hold();
+              c.boardTrust = clampN(c.boardTrust + 2);
+              safeNotice("Stay Independent", "You kept full control of your equity.", () => done(350));
+            }, "gray"],
+          ],
+        };
+      },
+    },
+    {
+      id: "talent_poach",
+      when: () => true,
+      build: (c, done) => {
+        const bonus = Math.round(c.revenue * 0.04);
+        return {
+          tag: "Talent Poaching",
+          iconSrc: E("1f525"),
+          title: "Rival Targets Your Engineers",
+          lead: `A deep-pocketed competitor is offering double pay to <b>${esc(c.name)}</b>'s core R&amp;D team!`,
+          rows: [
+            ["Company", esc(c.name)],
+            ["Retention Cost", fmtMoney(bonus)],
+            ["R&D Progress", `${Math.round(c.rdProgress)} pts`],
+          ],
+          choices: [
+            ["Match Offers + Stock Grants", (hold) => {
+              hold();
+              coSpend(c, bonus);
+              c.rdProgress += 14;
+              c.boardTrust = clampN(c.boardTrust + 6);
+              safeNotice("Team Retained!", `Top engineers stayed and momentum jumped (+14 R&amp;D).`, () => done(350));
+            }, "green"],
+            ["Promote Internal Leads", (hold) => {
+              hold();
+              c.rdProgress += 6;
+              c.hype = clampN(c.hype + 3);
+              safeNotice("Fresh Leadership", "Rising stars stepped up into key engineering roles (+6 R&amp;D).", () => done(350));
+            }],
+            ["Let Them Leave", (hold) => {
+              hold();
+              c.hype = clampN(c.hype - 6);
+              c.rdProgress = Math.max(0, c.rdProgress - 12);
+              safeNotice("Brain Drain", "Key architects departed for a rival (-6 Hype, -12 R&amp;D).", () => done(350));
+            }, "gray"],
+          ],
+        };
+      },
+    },
+    {
+      id: "innovator_cover",
+      when: () => true,
+      build: (c, done) => ({
         tag: "Tech Press",
         iconSrc: E("1f3c6"),
         title: "Innovator of the Year!",
-        lead: `A major magazine put you on the cover for ${esc(c.name)}'s momentum!`,
+        lead: `A major business magazine put you on the cover for <b>${esc(c.name)}</b>'s breakthroughs!`,
         choices: [
-          ["Thank the Team", () => { c.hype = clampN(c.hype + 10); addPublicLove(6); addPlayerFame(6); recalcCompany(c); safeSave(); }, "green"],
+          ["Thank Your Team Humbly", (hold) => {
+            hold();
+            c.hype = clampN(c.hype + 10);
+            addPublicLove(8);
+            addPlayerFame(6);
+            safeSay(`I was named Innovator of the Year for leading ${c.name}.`);
+            safeNotice("Cover Hit!", "Readers loved your leadership (+10 Hype, +8 Public Love, +6 Fame).", () => done(350));
+          }, "green"],
+          ["Tease Next Big Product", (hold) => {
+            hold();
+            c.hype = clampN(c.hype + 16);
+            c.revenue = Math.round(c.revenue * 1.05);
+            addPlayerFame(8);
+            safeNotice("Pre-Order Frenzy!", "Analysts raised price targets immediately (+16 Hype, +5% Rev).", () => done(350));
+          }, "gold"],
         ],
       }),
-    ];
-    safeCard({ ...pick(pool)(), close: true });
+    },
+    {
+      id: "supply_crunch",
+      when: () => true,
+      build: (c, done) => {
+        const fee = Math.round(c.revenue * 0.045);
+        return {
+          tag: "Supply Crisis",
+          iconSrc: E("2699-fe0f"),
+          title: "Global Bottleneck Hits",
+          lead: `Port delays and component shortages threaten <b>${esc(c.name)}</b>'s delivery schedule this year.`,
+          rows: [
+            ["Company", esc(c.name)],
+            ["Expedite Cost", fmtMoney(fee)],
+            ["Est. Revenue", fmtMoney(c.revenue)],
+          ],
+          choices: [
+            ["Charter Air Freight", (hold) => {
+              hold();
+              coSpend(c, fee);
+              c.hype = clampN(c.hype + 6);
+              c.boardTrust = clampN(c.boardTrust + 5);
+              safeNotice("Deliveries Saved", `Customers got orders on time (-${fmtMoney(fee)}, +6 Hype).`, () => done(350));
+            }, "green"],
+            ["Localize Suppliers", (hold) => {
+              hold();
+              coSpend(c, Math.round(fee * 0.6));
+              c.rdProgress += 8;
+              c.revenue = Math.round(c.revenue * 0.96);
+              safeNotice("Resilient Shift", "Minor delay now, stronger supply chain long-term (+8 R&amp;D).", () => done(350));
+            }],
+            ["Absorb Shipping Delays", (hold) => {
+              hold();
+              c.revenue = Math.round(c.revenue * 0.91);
+              c.hype = clampN(c.hype - 9);
+              safeNotice("Backorder Anger", "Delayed shipments frustrated buyers (-9% Rev, -9 Hype).", () => done(350));
+            }, "gray"],
+          ],
+        };
+      },
+    },
+    {
+      id: "cyber_breach",
+      when: () => true,
+      build: (c, done) => {
+        const cost = Math.round(c.revenue * 0.035);
+        return {
+          tag: "Security Alert",
+          iconSrc: E("1f6e1-fe0f"),
+          title: "Major Cyberattack!",
+          lead: `Hackers breached <b>${esc(c.name)}</b>'s internal servers and are demanding a steep payout!`,
+          rows: [
+            ["Company", esc(c.name)],
+            ["Patch & Audit", fmtMoney(cost)],
+            ["Heat", `${Math.round(c.heat)} / 100`],
+          ],
+          choices: [
+            ["Full Transparency & Patch", (hold) => {
+              hold();
+              coSpend(c, cost);
+              c.heat = clampN(c.heat + 3);
+              c.boardTrust = clampN(c.boardTrust + 5);
+              addPublicLove(4);
+              safeNotice("Integrity Praised", `Swift disclosure earned user trust (-${fmtMoney(cost)}, +4 Public Love).`, () => done(350));
+            }, "green"],
+            ["Pay Quiet Bug Bounty", (hold) => {
+              hold();
+              coSpend(c, Math.round(cost * 1.4));
+              c.heat = clampN(c.heat - 3);
+              const leaked = chance(0.32);
+              if (leaked) c.heat = clampN(c.heat + 15);
+              safeNotice(leaked ? "Cover-Up Leaked!" : "Kept Quiet", leaked ? "Press exposed the quiet payout (+15 Heat)!" : "Data was scrubbed with no public fallout.", () => done(350));
+            }, "dark"],
+            ["Refuse & Recover Slowly", (hold) => {
+              hold();
+              c.hype = clampN(c.hype - 11);
+              c.heat = clampN(c.heat + 9);
+              c.revenue = Math.round(c.revenue * 0.94);
+              safeNotice("Outage Fallout", "Downtime rattled enterprise clients (-11 Hype, -6% Rev).", () => done(350));
+            }, "tred"],
+          ],
+        };
+      },
+    },
+    {
+      id: "whistleblower",
+      when: () => true,
+      build: (c, done) => ({
+        tag: "Internal Crisis",
+        iconSrc: E("2696-fe0f"),
+        title: "Ex-Exec Whistleblower",
+        lead: `A former VP at <b>${esc(c.name)}</b> leaked internal memos criticizing aggressive growth targets.`,
+        choices: [
+          ["Launch Independent Audit", (hold) => {
+            hold();
+            coSpend(c, Math.round(c.revenue * 0.03));
+            c.heat = clampN(c.heat - 10);
+            c.boardTrust = clampN(c.boardTrust + 6);
+            addPublicLove(5);
+            safeNotice("Clean Bill of Health", "Audit reassured investors and regulators (-10 Heat, +6 Board).", () => done(350));
+          }, "green"],
+          ["Sue Over NDA Violation", (hold) => {
+            hold();
+            c.heat = clampN(c.heat + 10);
+            c.hype = clampN(c.hype - 4);
+            addPublicLove(-5);
+            safeNotice("Harsh Crackdown", "Critics called the lawsuit intimidation (+10 Heat, -5 Love).", () => done(350));
+          }, "dark"],
+          ["Promise Cultural Reform", (hold) => {
+            hold();
+            c.hype = clampN(c.hype + 4);
+            c.boardTrust = clampN(c.boardTrust + 2);
+            safeNotice("Damage Contained", "The story cooled after your town-hall apology.", () => done(350));
+          }, "gray"],
+        ],
+      }),
+    },
+    {
+      id: "activist_investor",
+      when: (c) => c.stage >= 2 || c.equity < 88,
+      build: (c, done) => ({
+        tag: "Boardroom Drama",
+        iconSrc: E("1f4ca"),
+        title: "Activist Investor Attack",
+        lead: `An aggressive hedge fund bought shares in <b>${esc(c.name)}</b> and is demanding immediate cost cuts!`,
+        rows: [
+          ["Your Equity", `${c.equity.toFixed(1)}%`],
+          ["Board Trust", `${Math.round(c.boardTrust)} / 100`],
+          ["Valuation", fmtMoney(c.valuation)],
+        ],
+        choices: [
+          ["Cut Burn & Boost Profit", (hold) => {
+            hold();
+            c.cash += Math.round(c.revenue * 0.07);
+            c.boardTrust = clampN(c.boardTrust + 10);
+            c.rdProgress = Math.max(0, c.rdProgress - 10);
+            safeNotice("Wall Street Cheered", "Higher margins pleased the board (+10 Board, -10 R&amp;D).", () => done(350));
+          }, "green"],
+          ["Fight Them Publicly", (hold) => {
+            hold();
+            const win = chance(0.5 + (c.equity >= 50 ? 0.25 : 0) + execSkill(c, "cfo") * 0.002);
+            c.hype = clampN(c.hype + (win ? 11 : -8));
+            c.boardTrust = clampN(c.boardTrust + (win ? 8 : -10));
+            safeNotice(win ? "Activist Crushed!" : "Bruising Fight", win ? "Shareholders backed your long-term vision!" : "The hedge fund shook investor confidence (-10 Board).", () => done(350));
+          }, "dark"],
+          ["Promise Special Dividend", (hold) => {
+            hold();
+            if (c.stage >= 5 && c.dividendPct < 15) c.dividendPct = 15;
+            c.boardTrust = clampN(c.boardTrust + 6);
+            c.cash = Math.max(0, c.cash - Math.round(c.revenue * 0.03));
+            safeNotice("Truce Signed", "Shareholders accepted higher returns (+6 Board).", () => done(350));
+          }, "gold"],
+        ],
+      }),
+    },
+    {
+      id: "viral_meme",
+      when: () => true,
+      build: (c, done) => ({
+        tag: isOldEraNow() ? "Public Spotlight" : "Internet Frenzy",
+        iconSrc: E("1f4e2"),
+        title: isOldEraNow() ? "Headline Quote Goes Wild" : "Viral CEO Moment",
+        lead: `A candid clip of you talking about <b>${esc(c.name)}</b> exploded across the news overnight!`,
+        choices: [
+          ["Lean Into the Hype", (hold) => {
+            hold();
+            const hit = chance(0.7);
+            c.hype = clampN(c.hype + (hit ? 14 : -7));
+            addPlayerFame(hit ? 6 : 3);
+            addPublicLove(hit ? 4 : -4);
+            safeNotice(hit ? "Pop-Culture Icon!" : "Cringe Backlash", hit ? "Merch and sign-ups surged (+14 Hype, +6 Fame)." : "The joke fell flat (-7 Hype, -4 Public Love).", () => done(350));
+          }, "green"],
+          ["Turn Attention to Charity", (hold) => {
+            hold();
+            const gift = Math.min(Math.round(c.cash * 0.03), scaleCash(2e6));
+            if (gift > 0) c.cash -= gift;
+            addPublicLove(10);
+            c.heat = clampN(c.heat - 8);
+            safeNotice("Golden PR", "Your generosity dominated headlines (+10 Public Love, -8 Heat).", () => done(350));
+          }, "gold"],
+          ["Ignore & Keep Building", (hold) => {
+            hold();
+            c.rdProgress += 6;
+            safeNotice("Laser Focused", "No distractions — engineering stayed on track (+6 R&amp;D).", () => done(350));
+          }, "gray"],
+        ],
+      }),
+    },
+    {
+      id: "strike_threat",
+      when: () => true,
+      build: (c, done) => {
+        const raiseCost = Math.round(c.revenue * 0.04);
+        return {
+          tag: "Workforce Unrest",
+          iconSrc: E("1f4bc"),
+          title: "Walkout Threat!",
+          lead: `Operations staff at <b>${esc(c.name)}</b> are threatening to strike over pay and long hours.`,
+          rows: [
+            ["Company", esc(c.name)],
+            ["Wage Package", fmtMoney(raiseCost)],
+            ["Public Impact", "High"],
+          ],
+          choices: [
+            ["Approve Raise & Benefits", (hold) => {
+              hold();
+              coSpend(c, raiseCost);
+              addPublicLove(8);
+              c.boardTrust = clampN(c.boardTrust + 4);
+              c.heat = clampN(c.heat - 5);
+              safeNotice("Deal Celebrated", `Morale soared and hiring boomed (+8 Public Love, -5 Heat).`, () => done(350));
+            }, "green"],
+            ["Accelerate Automation", (hold) => {
+              hold();
+              c.rdProgress += 12;
+              c.heat = clampN(c.heat + 9);
+              addPublicLove(-6);
+              safeNotice("Bot Push", "Efficiency rose, though critics blasted the move (+12 R&amp;D, -6 Love).", () => done(350));
+            }, "dark"],
+            ["Negotiate Compromise", (hold) => {
+              hold();
+              coSpend(c, Math.round(raiseCost * 0.5));
+              addPublicLove(3);
+              safeNotice("Strike Averted", "Operations resumed smoothly with partial bonuses.", () => done(350));
+            }, "gray"],
+          ],
+        };
+      },
+    },
+    {
+      id: "patent_war",
+      when: () => true,
+      build: (c, done) => ({
+        tag: "IP Battle",
+        iconSrc: E("1f52c"),
+        title: "Rival Copies Your Tech!",
+        lead: `A competitor launched a blatant clone of <b>${esc(c.name)}</b>'s core technology.`,
+        choices: [
+          ["Sue for Damages", (hold) => {
+            hold();
+            const win = chance(0.58 + execSkill(c, "legal") * 0.0025);
+            if (win) {
+              const award = Math.round(c.revenue * 0.14);
+              c.cash += award;
+              c.hype = clampN(c.hype + 8);
+              safeNotice("Victory in Court!", `Won <b>${fmtMoney(award)}</b> in patent damages (+8 Hype)!`, () => done(350));
+            } else {
+              const fee = Math.round(c.revenue * 0.03);
+              coSpend(c, fee);
+              safeNotice("Case Dismissed", `Lost legal fees (-${fmtMoney(fee)}) with no injunction.`, () => done(350));
+            }
+          }, "green"],
+          ["Cross-License Deal", (hold) => {
+            hold();
+            const royalty = Math.round(c.revenue * 0.06);
+            c.cash += royalty;
+            c.rdProgress += 10;
+            safeNotice("Win-Win Royalty", `Collected <b>${fmtMoney(royalty)}</b> and shared patents (+10 R&amp;D).`, () => done(350));
+          }, "gold"],
+          ["Out-Innovate Them", (hold) => {
+            hold();
+            c.rdProgress += 16;
+            c.hype = clampN(c.hype + 5);
+            safeNotice("Faster Roadmap", "Engineers pushed hard to leave the clone obsolete (+16 R&amp;D).", () => done(350));
+          }, "gray"],
+        ],
+      }),
+    },
+    {
+      id: "recession_shock",
+      when: () => true,
+      build: (c, done) => ({
+        tag: "Macro Economy",
+        iconSrc: E("1f4c9"),
+        title: "Market Downturn!",
+        lead: `Higher interest rates cooled spending across the market. How should <b>${esc(c.name)}</b> respond?`,
+        rows: [
+          ["Company", esc(c.name)],
+          ["Treasury", fmtMoney(c.cash)],
+          ["Revenue", fmtMoney(c.revenue)],
+        ],
+        choices: [
+          ["Double Down on R&D", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 0.94);
+            c.rdProgress += 22;
+            c.hype = clampN(c.hype + 6);
+            safeNotice("Bold Bet", "Short-term dip, huge lead coming out of the slump (+22 R&amp;D).", () => done(350));
+          }, "green"],
+          ["Freeze Hiring & Cut Burn", (hold) => {
+            hold();
+            c.cash += Math.round(c.revenue * 0.08);
+            c.boardTrust = clampN(c.boardTrust + 7);
+            addPublicLove(-3);
+            safeNotice("Disciplined Move", "Fortress balance sheet impressed investors (+7 Board).", () => done(350));
+          }],
+          ["Cut Prices to Grab Share", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 1.12);
+            c.hype = clampN(c.hype + 8);
+            c.cash = Math.max(0, c.cash - Math.round(c.revenue * 0.04));
+            safeNotice("Market Share Surge", "Rivals buckled under your price war (+12% Rev, +8 Hype).", () => done(350));
+          }, "gold"],
+        ],
+      }),
+    },
+
+    // --- 6 Sector-Specific Signature Events ---
+    {
+      id: "sec_aerospace",
+      when: (c) => c.sector === "aerospace",
+      build: (c, done) => ({
+        tag: "Aerospace Crisis",
+        iconSrc: E("1f680"),
+        title: "Emergency Orbital Rescue",
+        lead: `A stranded crewed capsule needs an emergency resupply launch from <b>${esc(c.name)}</b> within 48 hours!`,
+        choices: [
+          ["Launch Rescue Free (Hero PR)", (hold) => {
+            hold();
+            coSpend(c, Math.round(c.revenue * 0.04));
+            c.hype = clampN(c.hype + 18);
+            addPlayerFame(10);
+            addPublicLove(14);
+            c.heat = clampN(c.heat - 10);
+            safeSay(`${c.name} flew a daring orbital rescue mission and saved the crew!`);
+            safeNotice("Global Heroes!", "World leaders praised you (+18 Hype, +14 Love, +10 Fame, -10 Heat)!", () => done(350));
+          }, "green"],
+          ["Charge Priority Gov Rate", (hold) => {
+            hold();
+            const fee = Math.round(c.revenue * 0.16);
+            c.cash += fee;
+            c.revenue = Math.round(c.revenue * 1.07);
+            safeNotice("Lucrative Mission", `Rescue succeeded and netted <b>${fmtMoney(fee)}</b>!`, () => done(350));
+          }, "gold"],
+        ],
+      }),
+    },
+    {
+      id: "sec_ev",
+      when: (c) => c.sector === "ev",
+      build: (c, done) => ({
+        tag: "EV & Robotics",
+        iconSrc: E("26a1"),
+        title: "Battery Firmware Glitch",
+        lead: `Owners reported rare charging stalls across <b>${esc(c.name)}</b>'s latest flagship fleet.`,
+        choices: [
+          ["Over-the-Air Fix + Free Check", (hold) => {
+            hold();
+            coSpend(c, Math.round(c.revenue * 0.03));
+            c.hype = clampN(c.hype + 6);
+            addPublicLove(6);
+            safeNotice("Smooth Recovery", "Drivers praised the instant software patch (+6 Hype, +6 Love).", () => done(350));
+          }, "green"],
+          ["Full Hardware Swap", (hold) => {
+            hold();
+            coSpend(c, Math.round(c.revenue * 0.06));
+            c.boardTrust = clampN(c.boardTrust + 5);
+            c.heat = clampN(c.heat - 8);
+            safeNotice("Zero Compromises", "Safety regulators applauded your proactive recall (-8 Heat).", () => done(350));
+          }],
+          ["Downplay Reports", (hold) => {
+            hold();
+            c.heat = clampN(c.heat + 14);
+            c.hype = clampN(c.hype - 10);
+            safeNotice("Viral Backlash", "Owners posted stall videos everywhere (+14 Heat, -10 Hype).", () => done(350));
+          }, "tred"],
+        ],
+      }),
+    },
+    {
+      id: "sec_social",
+      when: (c) => c.sector === "social",
+      build: (c, done) => ({
+        tag: "Platform War",
+        iconSrc: E("1f4f1"),
+        title: "Moderation Showdown",
+        lead: `Advertisers are threatening a boycott unless <b>${esc(c.name)}</b> overhauls feed moderation.`,
+        choices: [
+          ["Tighten Safety Filters", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 1.09);
+            c.heat = clampN(c.heat - 12);
+            c.hype = clampN(c.hype - 3);
+            safeNotice("Advertisers Returned", "Blue-chip ad budgets surged (+9% Rev, -12 Heat).", () => done(350));
+          }, "green"],
+          ["Launch Creator Fund", (hold) => {
+            hold();
+            coSpend(c, Math.round(c.revenue * 0.04));
+            c.metric = Math.round(c.metric * 1.18);
+            c.hype = clampN(c.hype + 11);
+            safeNotice("Creator Boom!", `Active users jumped to <b>${fmtUsers(c.metric)}</b> (+11 Hype)!`, () => done(350));
+          }, "gold"],
+          ["Stand Firm on Open Feed", (hold) => {
+            hold();
+            c.metric = Math.round(c.metric * 1.12);
+            c.heat = clampN(c.heat + 10);
+            addPlayerFame(4);
+            safeNotice("Divided Response", "Engagement spiked while regulators warned you (+10 Heat).", () => done(350));
+          }, "dark"],
+        ],
+      }),
+    },
+    {
+      id: "sec_cloud_ai",
+      when: (c) => c.sector === "cloud_ai",
+      build: (c, done) => ({
+        tag: "Frontier AI",
+        iconSrc: E("1f916"),
+        title: "Model Capability Leap!",
+        lead: `<b>${esc(c.name)}</b>'s internal lab trained a surprise model far ahead of expectations — with weird edge behaviors.`,
+        choices: [
+          ["Safety Audit Before Launch", (hold) => {
+            hold();
+            c.rdProgress += 15;
+            c.heat = clampN(c.heat - 10);
+            c.boardTrust = clampN(c.boardTrust + 6);
+            safeNotice("Responsible Lead", "Enterprise buyers signed massive contracts (-10 Heat, +15 R&amp;D).", () => done(350));
+          }, "green"],
+          ["Ship Immediately for Lead", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 1.18);
+            c.hype = clampN(c.hype + 15);
+            c.heat = clampN(c.heat + 14);
+            addPlayerFame(6);
+            safeNotice("Global Craze!", "Sign-ups broke every record (+18% Rev, +15 Hype, +14 Heat)!", () => done(350));
+          }, "gold"],
+          ["Open-Source the Weights", (hold) => {
+            hold();
+            addPublicLove(12);
+            c.rdProgress += 20;
+            c.revenue = Math.round(c.revenue * 1.04);
+            safeNotice("Developer Hero!", "The entire tech community rallied around your platform (+20 R&amp;D).", () => done(350));
+          }, "dark"],
+        ],
+      }),
+    },
+    {
+      id: "sec_biotech",
+      when: (c) => c.sector === "biotech",
+      build: (c, done) => ({
+        tag: "Global Health",
+        iconSrc: E("1f9ec"),
+        title: "Breakthrough Drug Pricing",
+        lead: `<b>${esc(c.name)}</b>'s top therapy just gained international demand. How will you price it?`,
+        choices: [
+          ["Tiered Affordable Pricing", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 1.07);
+            addPublicLove(15);
+            c.heat = clampN(c.heat - 12);
+            addPlayerFame(6);
+            safeNotice("Global Acclaim!", "Millions got access and governments hailed you (+15 Love, -12 Heat).", () => done(350));
+          }, "green"],
+          ["Premium Patent Pricing", (hold) => {
+            hold();
+            const bonus = Math.round(c.revenue * 0.18);
+            c.cash += bonus;
+            c.heat = clampN(c.heat + 14);
+            addPublicLove(-8);
+            safeNotice("Massive Margins", `Added <b>${fmtMoney(bonus)}</b> profit (+14 Heat, -8 Love).`, () => done(350));
+          }, "gold"],
+          ["License to Global Partners", (hold) => {
+            hold();
+            c.cash += Math.round(c.revenue * 0.11);
+            c.boardTrust = clampN(c.boardTrust + 7);
+            safeNotice("Scale Worldwide", "Royalties rolled in from every continent (+7 Board).", () => done(350));
+          }],
+        ],
+      }),
+    },
+    {
+      id: "sec_hardware",
+      when: (c) => c.sector === "hardware",
+      build: (c, done) => ({
+        tag: "Supply Leak",
+        iconSrc: E("1f4bb"),
+        title: "Prototype Leaked Online!",
+        lead: `Blurry factory photos of <b>${esc(c.name)}</b>'s next-gen device hit every tech blog overnight.`,
+        choices: [
+          ["Drop Slick Official Teaser", (hold) => {
+            hold();
+            c.hype = clampN(c.hype + 14);
+            addPlayerFame(4);
+            safeNotice("Owned the Cycle!", "Your teaser turned leaks into record pre-order buzz (+14 Hype).", () => done(350));
+          }, "green"],
+          ["Crack Down on Leakers", (hold) => {
+            hold();
+            c.boardTrust = clampN(c.boardTrust + 6);
+            c.heat = clampN(c.heat + 4);
+            safeNotice("Tight Security", "Supply partners tightened NDA enforcement (+6 Board).", () => done(350));
+          }, "dark"],
+          ["Fast-Track Release", (hold) => {
+            hold();
+            c.revenue = Math.round(c.revenue * 1.13);
+            c.cash = Math.max(0, c.cash - Math.round(c.revenue * 0.04));
+            safeNotice("Surprise Drop!", "Buyers rushed stores weeks ahead of schedule (+13% Rev).", () => done(350));
+          }, "gold"],
+        ],
+      }),
+    },
+  ];
+
+  function pickAnnualEvents(t, activeCos) {
+    if (!activeCos.length) return [];
+    const targetCount = activeCos.length >= 2 || chance(0.35) ? 3 : 2;
+    const recent = new Set(Array.isArray(t.lastEventIds) ? t.lastEventIds : []);
+    const pickedIds = new Set();
+    const out = [];
+
+    for (let i = 0; i < targetCount; i++) {
+      const co = activeCos[i % activeCos.length];
+      const eligible = EVENT_POOL.filter((ev) => !pickedIds.has(ev.id) && ev.when(co));
+      const fresh = eligible.filter((ev) => !recent.has(ev.id));
+      const sectorFav = (fresh.length ? fresh : eligible).filter((ev) => ev.id.startsWith("sec_"));
+      const choicePool = i === 0 && sectorFav.length && chance(0.65)
+        ? sectorFav
+        : (fresh.length ? fresh : eligible);
+      if (!choicePool.length) break;
+      const chosen = pick(choicePool);
+      pickedIds.add(chosen.id);
+      out.push({ id: chosen.id, co, build: chosen.build });
+    }
+
+    t.lastEventIds = [...pickedIds, ...Array.from(recent)].slice(0, 6);
+    return out;
+  }
+
+  function triggerAnnualEvents(forceCount) {
+    if (!active || !hasState() || state.dead) return 0;
+    const t = tState();
+    const activeCos = activeTitanCompanies();
+    if (!t || !activeCos.length) return 0;
+    let items = pickAnnualEvents(t, activeCos);
+    if (Number.isFinite(forceCount) && forceCount > 0 && items.length > forceCount) {
+      items = items.slice(0, forceCount);
+    }
+    items.forEach((it) => eventQueue.push(it));
+    pumpEventQueue(250);
+    return items.length;
   }
 
   function onAgeUpTick() {
@@ -25167,9 +26172,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       safeNotice("Secret Lab Unlocked!", "Your empire wealth unlocked an underground <b>Secret Lab</b> inside Titan Empire!");
     }
 
-    // Trigger 1 random event for flagship company
-    const activeCos = t.companies.filter((c) => !c.ousted);
-    if (activeCos.length) maybeTriggerEvent(pick(activeCos));
+    // Sync CEO job (handles boardroom coups, pay, board trust perf, and tenure)
+    syncTitanJob(false);
+
+    // Queue 2-3 annual BitLife event cards for active companies
+    triggerAnnualEvents();
     safeRenderStats();
     safeSave();
   }
@@ -25179,6 +26186,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let bootTimer = null;
   let origOpenBiz = null, wrapOpenBiz = null;
   let origOpenSpec = null, wrapOpenSpec = null;
+  let origHireJob = null, wrapHireJob = null;
+  let origOpenOcc = null, wrapOpenOcc = null;
+  let origOpenJobScreen = null, wrapOpenJobScreen = null;
+  let origRenderJobLine = null, wrapRenderJobLine = null;
+  let origOpenProfile = null, wrapOpenProfile = null;
   let ageBtnEl = null, ageHandler = null;
 
   function injectBusinessRow() {
@@ -25205,6 +26217,18 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (el) el.onclick = () => { safePlay("choice"); openHub(); };
   }
 
+  function injectProfileOccupation() {
+    if (!active || !hasState() || !state.job || !state.job.titan) return;
+    const evEl = typeof ev !== "undefined" && ev ? ev : document.getElementById("ev");
+    if (!evEl || typeof evEl.querySelector !== "function") return;
+    const tbody = evEl.querySelector(".prof tbody");
+    if (!tbody || tbody.querySelector('[data-jk-titan-prof="1"]')) return;
+    const row = `<tr data-jk-titan-prof="1"><td><b>Occupation:</b> ${esc(state.job.t)}</td></tr>`;
+    if (typeof tbody.insertAdjacentHTML === "function") {
+      tbody.insertAdjacentHTML("beforeend", row);
+    }
+  }
+
   function installHooks() {
     injectStyles();
     if (typeof window.openBusiness === "function" && !origOpenBiz) {
@@ -25229,17 +26253,87 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       };
       window.openSpecialCareers = wrapOpenSpec;
     }
+    if (typeof window.hireJob === "function" && !origHireJob) {
+      origHireJob = window.hireJob;
+      wrapHireJob = function (...args) {
+        if (active && hasState() && !state.dead) {
+          const co = primaryTitanCompany();
+          if (co) {
+            safeNotice(
+              "Already a CEO",
+              `You are currently running <b>${esc(co.name)}</b> as CEO. Sell or exit your Titan company before taking another job.`,
+            );
+            return;
+          }
+        }
+        return origHireJob.apply(this, args);
+      };
+      window.hireJob = wrapHireJob;
+    }
+    if (typeof window.openOccupation === "function" && !origOpenOcc) {
+      origOpenOcc = window.openOccupation;
+      wrapOpenOcc = function (...args) {
+        if (active) {
+          try { syncTitanJob(true); } catch (e) { console.warn("[titan-empire] openOccupation", e); }
+        }
+        return origOpenOcc.apply(this, args);
+      };
+      window.openOccupation = wrapOpenOcc;
+    }
+    if (typeof window.openJobScreen === "function" && !origOpenJobScreen) {
+      origOpenJobScreen = window.openJobScreen;
+      wrapOpenJobScreen = function (...args) {
+        if (active && hasState() && state.job && state.job.titan) {
+          const t = tState();
+          const target = (t && t.companies.find((x) => x.id === state.job.titanId && !x.ousted)) || primaryTitanCompany();
+          if (target) return openCompany(target.id);
+          return openHub();
+        }
+        return origOpenJobScreen.apply(this, args);
+      };
+      window.openJobScreen = wrapOpenJobScreen;
+    }
+    if (typeof window.renderJobLine === "function" && !origRenderJobLine) {
+      origRenderJobLine = window.renderJobLine;
+      wrapRenderJobLine = function (...args) {
+        if (active && !syncingJob) {
+          try { syncTitanJob(true); } catch (e) { console.warn("[titan-empire] renderJobLine", e); }
+        }
+        return origRenderJobLine.apply(this, args);
+      };
+      window.renderJobLine = wrapRenderJobLine;
+    }
+    if (typeof window.openProfile === "function" && !origOpenProfile) {
+      origOpenProfile = window.openProfile;
+      wrapOpenProfile = function (...args) {
+        if (active) {
+          try { syncTitanJob(true); } catch (e) { console.warn("[titan-empire] openProfile sync", e); }
+        }
+        const r = origOpenProfile.apply(this, args);
+        if (active) {
+          try { injectProfileOccupation(); } catch (e) { console.warn("[titan-empire] openProfile inject", e); }
+        }
+        return r;
+      };
+      window.openProfile = wrapOpenProfile;
+    }
     ageBtnEl = document.getElementById("ageBtn");
     if (ageBtnEl && !ageHandler) {
       ageHandler = () => setTimeout(() => onAgeUpTick(), 180);
       ageBtnEl.addEventListener("click", ageHandler);
+    }
+    if (hasState()) {
+      try { syncTitanJob(false); } catch {}
     }
   }
 
   function bootInstall(attempt = 0) {
     if (!active) return;
     installHooks();
-    if ((!origOpenBiz || !ageBtnEl) && attempt < 30) {
+    if (
+      (!origOpenBiz || !origHireJob || !origOpenOcc || !origOpenJobScreen || !origRenderJobLine || !origOpenProfile || !ageBtnEl) &&
+      attempt < 30
+    ) {
       bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
     }
   }
@@ -25247,6 +26341,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   function removeHooks() {
     clearTimeout(bootTimer);
     bootTimer = null;
+    clearEventQueue();
+    if (escPromptHandler) {
+      document.removeEventListener("keydown", escPromptHandler);
+      escPromptHandler = null;
+    }
     if (origOpenBiz && window.openBusiness === wrapOpenBiz) {
       window.openBusiness = origOpenBiz;
       origOpenBiz = wrapOpenBiz = null;
@@ -25255,11 +26354,31 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       window.openSpecialCareers = origOpenSpec;
       origOpenSpec = wrapOpenSpec = null;
     }
+    if (origHireJob && window.hireJob === wrapHireJob) {
+      window.hireJob = origHireJob;
+      origHireJob = wrapHireJob = null;
+    }
+    if (origOpenOcc && window.openOccupation === wrapOpenOcc) {
+      window.openOccupation = origOpenOcc;
+      origOpenOcc = wrapOpenOcc = null;
+    }
+    if (origOpenJobScreen && window.openJobScreen === wrapOpenJobScreen) {
+      window.openJobScreen = origOpenJobScreen;
+      origOpenJobScreen = wrapOpenJobScreen = null;
+    }
+    if (origRenderJobLine && window.renderJobLine === wrapRenderJobLine) {
+      window.renderJobLine = origRenderJobLine;
+      origRenderJobLine = wrapRenderJobLine = null;
+    }
+    if (origOpenProfile && window.openProfile === wrapOpenProfile) {
+      window.openProfile = origOpenProfile;
+      origOpenProfile = wrapOpenProfile = null;
+    }
     if (ageBtnEl && ageHandler) {
       ageBtnEl.removeEventListener("click", ageHandler);
       ageHandler = ageBtnEl = null;
     }
-    document.querySelectorAll("[data-jk-titan]").forEach((el) => el.remove());
+    document.querySelectorAll("[data-jk-titan], [data-jk-titan-prof]").forEach((el) => el.remove());
     document.getElementById(STYLE_ID)?.remove();
   }
 
@@ -25292,6 +26411,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     netEquity: playerTitanWorth,
     recalc: recalcCompany,
     refreshMarket: refreshAcquisitionMarket,
+    syncJob: syncTitanJob,
+    activeCompanies: activeTitanCompanies,
+    primaryCompany: primaryTitanCompany,
+    prompt: bitlifePrompt,
+    triggerEvents: triggerAnnualEvents,
+    eventCount: () => EVENT_POOL.length,
     tick: onAgeUpTick,
     SECTORS,
     LAB_PROJECTS,
@@ -25321,7 +26446,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.9.1";
+  const VERSION = "3.11.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -29120,6 +30245,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         });
         c.did = { age: s.age, launch: 0, sig: 0, pr: 0, lobby: 0 };
         recalc(c);
+        if (typeof tf.syncJob === "function") tf.syncJob();
       };
 
       sec(body, "Titan Bulk Cheats");
@@ -29161,6 +30287,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       mkBtn(gt, "CLEAR HEAT & REINSTATE", () => {
         if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
         tcos.forEach((c) => { c.heat = 0; c.boardTrust = 100; c.ousted = false; recalc(c); });
+        if (typeof tf.syncJob === "function") tf.syncJob();
         refreshGame();
         render();
         toast("HEAT 0, BOARD 100 & ALL REINSTATED");
@@ -29168,6 +30295,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       mkBtn(gt, "RECLAIM 100% EQUITY", () => {
         if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
         tcos.forEach((c) => { c.equity = 100; c.ousted = false; recalc(c); });
+        if (typeof tf.syncJob === "function") tf.syncJob();
         refreshGame();
         render();
         toast("100% EQUITY RESTORED");
@@ -31447,7 +32575,7 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.9.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.11.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
