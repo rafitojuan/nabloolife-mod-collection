@@ -1,8 +1,8 @@
 {
-    "version": "3.9.0",
+    "version": "3.9.1",
     "name": "JuanKebab Modpack",
-    "updatedAt": "2026-12-23T00:36:53+07:00",
-    "sha256": "92ecb516e92079cba88198baa69c4a2734c1d107ab3b936669adb6794761115a",
+    "updatedAt": "2026-12-23T01:01:35+07:00",
+    "sha256": "268d74e90b9e8a96255029d0e3b1fdc7b18fa01aeac7969d659124e75bdbbf06",
     "url": "https://raw.githubusercontent.com/rafitojuan/nabloolife-mod-collection/main/juankebab-modpack.js",
-    "size": 35692662
+    "size": 35702849
 }

@@ -1754,6 +1754,8 @@
     openSecretLab,
     openFoundation,
     netEquity: playerTitanWorth,
+    recalc: recalcCompany,
+    refreshMarket: refreshAcquisitionMarket,
     tick: onAgeUpTick,
     SECTORS,
     LAB_PROJECTS,

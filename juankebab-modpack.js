@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.9.0 — Titan Empire v1.0 + In-Game Settings Mod Toggles + BitLife-Native Mod Menu UI. */
+/* JuanKebab Modpack v3.9.1 — Titan Empire Cheats in Mod Menu + In-Game Settings Toggles + BitLife-Native UI. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -25290,6 +25290,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     openSecretLab,
     openFoundation,
     netEquity: playerTitanWorth,
+    recalc: recalcCompany,
+    refreshMarket: refreshAcquisitionMarket,
     tick: onAgeUpTick,
     SECTORS,
     LAB_PROJECTS,
@@ -25319,7 +25321,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.9.0";
+  const VERSION = "3.9.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -28802,15 +28804,33 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const totalStake = cos.reduce((acc, c) => acc + bizCoValue(c), 0);
     const ecoVal = e && typeof e.eco === "number" ? e.eco : 1;
     const strip = el("div", "um-strip");
-    strip.innerHTML = `<span><strong>${cos.length} CO</strong> · STAKE ${fmtShort(totalStake)} · ECO ${ecoVal.toFixed(2)}X${bizEcoLock !== null ? " [LOCK]" : ""}</span>`;
-    if (window.FL_EMP && typeof window.FL_EMP.open === "function") {
-      const ob = el("button", "um-mini", "OPEN");
-      ob.type = "button";
-      ob.addEventListener("click", () => {
-        closePanel();
-        window.FL_EMP.open();
-      });
-      strip.appendChild(ob);
+    if (sub === "TITAN") {
+      const tf = window.FL_TITAN;
+      const ts = tf && typeof tf.state === "function" ? tf.state() : s.jkTitan;
+      const tcos = ts && Array.isArray(ts.companies) ? ts.companies : [];
+      const eq = tf && typeof tf.netEquity === "function" ? tf.netEquity() : tcos.reduce((a, c) => a + (Number(c.valuation) || 0) * ((Number(c.equity) || 0) / 100), 0);
+      const labLv = ts && ts.lab && ts.lab.projects ? Object.values(ts.lab.projects).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+      strip.innerHTML = `<span><strong>${tcos.length} TITAN</strong> · EQ ${fmtShort(eq)} · LAB LV ${labLv}</span>`;
+      if (tf && typeof tf.open === "function") {
+        const ob = el("button", "um-mini", "OPEN");
+        ob.type = "button";
+        ob.addEventListener("click", () => {
+          closePanel();
+          tf.open();
+        });
+        strip.appendChild(ob);
+      }
+    } else {
+      strip.innerHTML = `<span><strong>${cos.length} CO</strong> · STAKE ${fmtShort(totalStake)} · ECO ${ecoVal.toFixed(2)}X${bizEcoLock !== null ? " [LOCK]" : ""}</span>`;
+      if (window.FL_EMP && typeof window.FL_EMP.open === "function") {
+        const ob = el("button", "um-mini", "OPEN");
+        ob.type = "button";
+        ob.addEventListener("click", () => {
+          closePanel();
+          window.FL_EMP.open();
+        });
+        strip.appendChild(ob);
+      }
     }
     body.appendChild(strip);
 
@@ -29063,6 +29083,241 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
       const mList = e && Array.isArray(e.market) ? e.market : [];
       note(body, `Market listings currently available: ${mList.length}. Discounting clears lawsuits/hidden debts and sets seller motive to eager.`);
+    } else if (sub === "TITAN") {
+      const tf = window.FL_TITAN;
+      if (!tf || typeof tf.state !== "function") {
+        return warn(body, "Titan Empire module is disabled or unavailable. Enable it in Settings → Mods → JuanKebab Modpack.");
+      }
+      const ts = tf.state();
+      const tcos = ts && Array.isArray(ts.companies) ? ts.companies : [];
+      const recalc = (c) => {
+        if (typeof tf.recalc === "function") tf.recalc(c);
+      };
+      const godTitanCo = (c) => {
+        const sec = (tf.SECTORS || []).find((x) => x.id === c.sector);
+        c.hype = 100;
+        c.boardTrust = 100;
+        c.heat = 0;
+        c.equity = 100;
+        c.ousted = false;
+        c.cash = Math.max(Number(c.cash) || 0, 10e9);
+        c.revenue = Math.max(Number(c.revenue) || 0, 25e9);
+        c.stage = 5;
+        if (!c.ticker) c.ticker = String(c.name || "TTN").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TTN";
+        c.techs = c.techs || {};
+        if (sec && Array.isArray(sec.techs)) sec.techs.forEach((tx) => { c.techs[tx.id] = true; });
+        c.execs = c.execs || {};
+        [
+          ["cto", "JARVIS Tech"],
+          ["coo", "Alex Ops"],
+          ["cfo", "Morgan Capital"],
+          ["legal", "Claire Shield"],
+        ].forEach(([rk, nm]) => {
+          c.execs[rk] = c.execs[rk] || { name: nm, salary: 1 };
+          c.execs[rk].skill = 99;
+          c.execs[rk].loyalty = 100;
+          c.execs[rk].salary = 1;
+        });
+        c.did = { age: s.age, launch: 0, sig: 0, pr: 0, lobby: 0 };
+        recalc(c);
+      };
+
+      sec(body, "Titan Bulk Cheats");
+      const gt = el("div", "um-grid");
+      mkBtn(
+        gt,
+        "GOD ALL TITANS",
+        () => {
+          if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+          tcos.forEach(godTitanCo);
+          refreshGame();
+          render();
+          toast(`GOD MODE APPLIED TO ${tcos.length} TITAN${tcos.length === 1 ? "" : "S"}`);
+        },
+        "primary",
+      );
+      mkBtn(
+        gt,
+        "UNLOCK ALL R&D",
+        () => {
+          if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+          let cnt = 0;
+          tcos.forEach((c) => {
+            const secObj = (tf.SECTORS || []).find((x) => x.id === c.sector);
+            c.techs = c.techs || {};
+            if (secObj && Array.isArray(secObj.techs)) {
+              secObj.techs.forEach((tx) => {
+                if (!c.techs[tx.id]) { c.techs[tx.id] = true; cnt++; }
+              });
+            }
+            recalc(c);
+          });
+          refreshGame();
+          render();
+          toast(`UNLOCKED ${cnt} R&D BREAKTHROUGH${cnt === 1 ? "" : "S"}`);
+        },
+        "on",
+      );
+      mkBtn(gt, "CLEAR HEAT & REINSTATE", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.heat = 0; c.boardTrust = 100; c.ousted = false; recalc(c); });
+        refreshGame();
+        render();
+        toast("HEAT 0, BOARD 100 & ALL REINSTATED");
+      });
+      mkBtn(gt, "RECLAIM 100% EQUITY", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.equity = 100; c.ousted = false; recalc(c); });
+        refreshGame();
+        render();
+        toast("100% EQUITY RESTORED");
+      });
+      body.appendChild(gt);
+
+      sec(body, "Cash, Valuation & IPO");
+      const gm2 = el("div", "um-grid");
+      mkBtn(gm2, "+$10B CO CASH", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.cash = (Number(c.cash) || 0) + 10e9; });
+        refreshGame();
+        render();
+        toast("+$10B ADDED TO ALL TITAN TREASURIES");
+      });
+      mkBtn(gm2, "+$100B CO CASH", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.cash = (Number(c.cash) || 0) + 100e9; });
+        refreshGame();
+        render();
+        toast("+$100B ADDED TO ALL TITAN TREASURIES");
+      });
+      mkBtn(gm2, "REVENUE ×10", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.revenue = Math.round((Number(c.revenue) || 1e6) * 10); recalc(c); });
+        refreshGame();
+        render();
+        toast("REVENUE MULTIPLIED ×10");
+      }, "warn");
+      mkBtn(gm2, "INSTANT IPO ALL", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => {
+          c.stage = 5;
+          if (!c.ticker) c.ticker = String(c.name || "TTN").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TTN";
+          c.hype = Math.max(c.hype || 0, 85);
+          recalc(c);
+        });
+        refreshGame();
+        render();
+        toast("ALL TITAN COMPANIES ARE NOW PUBLIC (IPO)");
+      }, "primary");
+      mkBtn(gm2, "RESET COOLDOWNS", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => { c.did = { age: s.age, launch: 0, sig: 0, pr: 0, lobby: 0 }; });
+        refreshGame();
+        render();
+        toast("ALL YEARLY LAUNCH / OPS / PR COOLDOWNS RESET");
+      });
+      mkBtn(gm2, "FORCE YEAR TICK", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        ts.lastAge = -999;
+        if (typeof tf.tick === "function") tf.tick();
+        refreshGame();
+        render();
+        toast("TITAN ANNUAL SIMULATION TICKED");
+      });
+      body.appendChild(gm2);
+
+      sec(body, "C-Suite, Secret Lab & M&A");
+      const gs = el("div", "um-grid");
+      mkBtn(gs, "MAX C-SUITE (ALL 99)", () => {
+        if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
+        tcos.forEach((c) => {
+          c.execs = c.execs || {};
+          [
+            ["cto", "JARVIS Tech"],
+            ["coo", "Alex Ops"],
+            ["cfo", "Morgan Capital"],
+            ["legal", "Claire Shield"],
+          ].forEach(([rk, nm]) => {
+            c.execs[rk] = c.execs[rk] || { name: nm };
+            c.execs[rk].skill = 99;
+            c.execs[rk].loyalty = 100;
+            c.execs[rk].salary = 1;
+          });
+          recalc(c);
+        });
+        refreshGame();
+        render();
+        toast("ALL C-SUITE ROLES MAXED ($1/YR SALARY)");
+      });
+      mkBtn(
+        gs,
+        "MAX SECRET LAB",
+        () => {
+          ts.lab = ts.lab || { unlocked: true, projects: {} };
+          ts.lab.unlocked = true;
+          ts.lab.projects = ts.lab.projects || {};
+          (tf.LAB_PROJECTS || []).forEach((p) => { ts.lab.projects[p.id] = p.maxLv || 3; });
+          tcos.forEach(recalc);
+          if (s.stats) {
+            s.stats.Smarts = 100;
+            s.stats.Health = 100;
+            s.stats.Happiness = 100;
+          }
+          refreshGame();
+          render();
+          toast("SECRET LAB UNLOCKED & ALL 5 PROJECTS MAXED");
+        },
+        "on",
+      );
+      mkBtn(gs, "+$100M FOUNDATION", () => {
+        ts.foundation = ts.foundation || { name: "", donated: 0, grants: 0, lastAge: -1 };
+        ts.foundation.donated = (Number(ts.foundation.donated) || 0) + 100e6;
+        ts.foundation.grants = (Number(ts.foundation.grants) || 0) + 1;
+        tcos.forEach((c) => { c.heat = 0; recalc(c); });
+        refreshGame();
+        render();
+        toast("+$100M PHILANTHROPY CREDIT ADDED");
+      });
+      mkBtn(gs, "M&A DEALS TO $1", () => {
+        if (typeof tf.refreshMarket === "function") tf.refreshMarket(false);
+        const mk = Array.isArray(ts.market) ? ts.market : [];
+        mk.forEach((m) => { m.price = 1; m.antitrust = 0; });
+        refreshGame();
+        render();
+        toast(`DISCOUNTED ${mk.length} M&A TARGET${mk.length === 1 ? "" : "S"} TO $1`);
+      }, "warn");
+      body.appendChild(gs);
+
+      if (tcos.length) {
+        sec(body, "Your Titan Companies");
+        const list = el("div", "um-list");
+        tcos.forEach((c) => {
+          const item = el("div", "um-item");
+          const left = el("div");
+          left.innerHTML = `<strong>${esc(c.name)}</strong> ${c.stage >= 5 ? `<span class="um-badge">${esc(c.ticker || "IPO")}</span>` : ""}<div class="um-meta">Val ${fmtShort(c.valuation)} · Eq ${(Number(c.equity) || 0).toFixed(1)}% · Heat ${Math.round(c.heat || 0)}${c.ousted ? " · OUSTED" : ""}</div>`;
+          const right = el("div", "um-right");
+          const gb = el("button", "um-mini on", "GOD");
+          gb.type = "button";
+          gb.addEventListener("click", () => {
+            godTitanCo(c);
+            refreshGame();
+            render();
+            toast(`GOD MODE: ${c.name}`);
+          });
+          const ob = el("button", "um-mini", "OPEN");
+          ob.type = "button";
+          ob.addEventListener("click", () => {
+            closePanel();
+            tf.openCompany(c.id);
+          });
+          right.append(gb, ob);
+          item.append(left, right);
+          list.appendChild(item);
+        });
+        body.appendChild(list);
+      } else {
+        note(body, "No Titan companies founded yet. Tap OPEN above to launch one in Aerospace, EV, Social, Cloud & AI, Biotech, or Hardware.");
+      }
     }
   }
 
@@ -30105,7 +30360,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     FOOTBALL: ["STATS", "MATCH", "CLUB", "CAREER"],
     NBA: ["STATS", "TEAM & DEAL", "TROPHIES"],
     INVEST: ["INSIDER", "MARKET", "SHIELD"],
-    BIZ: ["EMPIRE", "MARKET"],
+    BIZ: ["EMPIRE", "MARKET", "TITAN"],
     LIFE: ["CHAR", "PEOPLE", "ACTING", "CELEB", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
     RULES: ["ODDS", "HIRING", "EVENTS"],
     DATA: ["SEARCH", "SAVES"],
@@ -30780,6 +31035,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       openFootball: () => openPanel("FOOTBALL"),
       openNBA: () => openPanel("NBA"),
       openBiz: () => openPanel("BIZ"),
+      openTitan: () => openPanel("BIZ", "TITAN"),
       openCasino: () => openPanel("CASINO"),
       openInvest: () => openPanel("INVEST"),
     };
@@ -31191,7 +31447,7 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.9.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.9.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
