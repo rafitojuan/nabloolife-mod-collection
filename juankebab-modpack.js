@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.12.1 — Acting Active Productions Max Cheat + NaBlooLife 2026-12-28 Compatibility. */
+/* JuanKebab Modpack v3.13.0 — Fame -> Luxury Social Media Synergy (IG/TikTok/Snapchat/FB) + v3.12 Compatibility. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -18753,7 +18753,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: celebrity-life.js (v1.0.0 - Celebrity Life Real-World Edition)
+// SOURCE: celebrity-life.js (v1.1.0 - Celebrity Life + Fame -> Luxury Social Synergy)
 currentModule='celebrity-life.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -18773,7 +18773,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkCelebLifeInit) return;
   window.__jkCelebLifeInit = true;
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
   const STYLE_ID = "jkCelebCss";
   const E = (code) => `emoji/${code}.png`;
 
@@ -19747,6 +19747,239 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let wrapOpenActivities = null;
   let ageBtnEl = null;
   let ageHandler = null;
+  let luxAgeTimer = null;
+  let luxObs = null;
+  let luxObsTarget = null;
+  let luxBoosting = false;
+  let origLuxObj = null;
+  let origLuxQuality = null, wrapLuxQuality = null;
+  let origLuxPublish = null, wrapLuxPublish = null;
+  let origLuxYearly = null, wrapLuxYearly = null;
+
+  // ------------------------------------------------------------------ Fame -> Luxury Social Media Synergy (IG, TikTok, Snapchat, FB)
+  const LUX_SOC_PLATFORMS = ["instagram", "tiktok", "snapchat", "facebook"];
+  const luxAppToSocKey = (app) => (app === "tt" ? "tiktok" : app === "fb" ? "facebook" : app === "sc" ? "snapchat" : "instagram");
+  const fmtLux = (n) => {
+    const v = Math.max(0, Math.round(Number(n) || 0));
+    if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+    if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+    if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+    return String(v);
+  };
+
+  function calcFameQualityBonus(fame) {
+    return fame >= 10 ? Math.round(fame * 0.42) : 0;
+  }
+
+  function boostQualityWithFame(rawQ, fame) {
+    const f = clamp(Number(fame) || 0);
+    if (f < 10) return clamp(Math.round(Number(rawQ) || 0));
+    const bonus = calcFameQualityBonus(f);
+    const floor = f >= 15 ? Math.min(100, Math.round(35 + f * 0.45)) : 0;
+    return clamp(Math.max(floor, Math.round((Number(rawQ) || 0) + bonus)), 0, 100);
+  }
+
+  function seedExistingLuxPosts() {
+    if (!hasState() || !state.luxSocial || !Array.isArray(state.luxSocial.posts)) return;
+    state.luxSocial.posts.forEach((p) => {
+      if (p && p.mine && p.__jkFameBoosted == null) p.__jkFameBoosted = true;
+    });
+  }
+
+  function boostSingleLuxPost(p, ls, fame) {
+    if (!p || !p.mine || p.__jkFameBoosted) return false;
+    p.__jkFameBoosted = true;
+    if (fame < 10) return false;
+    const oldQ = clamp(Number(p.quality) || 0);
+    const newQ = boostQualityWithFame(oldQ, fame);
+    if (newQ <= oldQ && fame < 15) return false;
+
+    const c = state.jkCeleb || null;
+    const sm = c && c.entourage ? Number(c.entourage.socialMgr) || 0 : 0;
+    const cancelled = !!(c && c.cancelled);
+    const reachMul = 1 + (fame / 100) * 1.4 + sm * 0.15;
+    const gainMul = (cancelled ? 0.4 : 1) * (1 + (fame / 100) * 1.6 + sm * 0.2);
+
+    const oldViews = Math.max(0, Number(p.views) || 0);
+    const oldLikes = Math.max(0, Number(p.likes) || 0);
+    const oldReposts = Math.max(0, Number(p.reposts) || 0);
+    const oldGain = Math.max(0, Number(p.followersGained) || 0);
+    const oldLost = Math.max(0, Number(p.followersLost) || 0);
+
+    const newViews = Math.round(oldViews * reachMul);
+    const newLikes = Math.round(oldLikes * reachMul);
+    const newReposts = Math.round(oldReposts * reachMul);
+    const newComments = Math.max(Number(p.commentTotal) || 0, Math.round(newLikes * 0.035));
+    const qGainBase = Math.max(oldGain, newQ >= 45 ? Math.round(250 + fame * 45 + newViews * 0.015) : 0);
+    const newGain = newQ >= 45 ? Math.round(qGainBase * gainMul) : oldGain;
+    const newLost = newQ >= 45 ? 0 : oldLost;
+
+    const dViews = Math.max(0, newViews - oldViews);
+    const dLikes = Math.max(0, newLikes - oldLikes);
+    const dReposts = Math.max(0, newReposts - oldReposts);
+    const dGain = Math.max(0, newGain - oldGain);
+    const dLost = oldLost - newLost;
+
+    p.quality = newQ;
+    p.views = newViews;
+    p.likes = newLikes;
+    p.reposts = newReposts;
+    p.shares = newReposts;
+    p.commentTotal = newComments;
+    p.followersGained = newGain;
+    p.followersLost = newLost;
+    p.engagement = Math.round(clamp((Number(p.engagement) || 2) * (1 + (fame / 250)), 0.6, 35) * 100) / 100;
+    p.__jkFameBonus = newQ - oldQ;
+
+    if (ls) {
+      ls.followers = Math.max(0, (Number(ls.followers) || 0) + dGain + dLost);
+      ls.followersGained = (Number(ls.followersGained) || 0) + dGain;
+      ls.followersLost = Math.max(0, (Number(ls.followersLost) || 0) - dLost);
+      ls.likes = (Number(ls.likes) || 0) + dLikes;
+      ls.shares = (Number(ls.shares) || 0) + dReposts;
+      ls.celebrity = Math.max(Number(ls.celebrity) || 0, Math.round(fame * 0.9));
+      ls.popularity = Math.max(Number(ls.popularity) || 0, Math.round(fame * 0.72));
+      if (Array.isArray(ls.notes)) {
+        const capPrefix = `You posted: ${String(p.caption || "").slice(0, 40)}`;
+        const note = ls.notes.find((n) => n && typeof n.text === "string" && n.text.startsWith(capPrefix));
+        if (note) note.text = `${capPrefix} (${fmtLux(newLikes)} likes, quality ${newQ} · ★Fame)`;
+      }
+    }
+
+    const socKey = luxAppToSocKey(p.app);
+    try {
+      if (state.social && state.social[socKey] && !state.social[socKey].banned) {
+        state.social[socKey].subs = Math.max(0, (Number(state.social[socKey].subs) || 0) + dGain + dLost);
+        state.social[socKey].views = (Number(state.social[socKey].views) || 0) + dViews;
+      }
+    } catch {}
+    return true;
+  }
+
+  function boostLuxSocialPosts(forceRender) {
+    if (luxBoosting || !active || !hasState() || state.dead) return 0;
+    const ls = state.luxSocial;
+    if (!ls || !Array.isArray(ls.posts) || !ls.posts.length) return 0;
+    const fame = getFame();
+    luxBoosting = true;
+    let count = 0;
+    try {
+      for (let i = ls.posts.length - 1; i >= Math.max(0, ls.posts.length - 8); i--) {
+        if (boostSingleLuxPost(ls.posts[i], ls, fame)) count++;
+      }
+      if (count > 0) {
+        safeSave();
+        if (forceRender && window.FL_LUX_SOCIAL && typeof window.FL_LUX_SOCIAL.render === "function") {
+          try { window.FL_LUX_SOCIAL.render(); } catch {}
+        }
+      }
+    } finally {
+      luxBoosting = false;
+    }
+    return count;
+  }
+
+  function applyLuxSocialFame(force) {
+    if (!active || !hasState() || state.dead) return 0;
+    const ls = state.luxSocial;
+    if (!ls || typeof ls !== "object") return 0;
+    const fame = getFame();
+    if (fame < 10) return 0;
+    if (!force && ls.__jkFameAge === state.age) return 0;
+    ls.__jkFameAge = state.age;
+
+    const c = celebState();
+    const sm = c && c.entourage ? Number(c.entourage.socialMgr) || 0 : 0;
+    const cancelled = !!(c && c.cancelled);
+    const curFollowers = Math.max(0, Number(ls.followers) || 0);
+    const flat = fame * fame * 18 + fame * 400;
+    const compound = curFollowers * (fame / 100) * 0.22;
+    const gain = Math.round((flat + compound) * (1 + sm * 0.25) * (0.85 + Math.random() * 0.3) * (cancelled ? 0.3 : 1));
+    if (gain <= 0) return 0;
+
+    ls.followers = curFollowers + gain;
+    ls.followersGained = (Number(ls.followersGained) || 0) + gain;
+    ls.celebrity = Math.max(Number(ls.celebrity) || 0, Math.round(fame * 0.9));
+    ls.popularity = Math.max(Number(ls.popularity) || 0, Math.round(fame * 0.72));
+    ls.influence = Math.max(Number(ls.influence) || 0, Math.round(fame * 0.65));
+    ls.brand = Math.max(Number(ls.brand) || 0, Math.round(fame * 0.6));
+
+    // Sync follower boost into native Instagram, TikTok, Snapchat & Facebook accounts if active
+    const splitGain = Math.max(1, Math.round(gain * 0.35));
+    if (state.social && typeof state.social === "object") {
+      LUX_SOC_PLATFORMS.forEach((k) => {
+        const acct = state.social[k];
+        if (acct && !acct.banned) {
+          acct.subs = Math.max(0, (Number(acct.subs) || 0) + splitGain);
+        }
+      });
+    }
+
+    if (!Array.isArray(ls.notes)) ls.notes = [];
+    ls.notes.unshift({
+      icon: E("2b50"),
+      text: `Fame (${fame}) boosted your socials: +${fmtLux(gain)} followers!`,
+      year: typeof state.birthYear === "number" ? state.birthYear + state.age : 2026,
+    });
+    if (ls.notes.length > 50) ls.notes.length = 50;
+
+    safeSave();
+    return gain;
+  }
+
+  function installLuxSocialHooks() {
+    seedExistingLuxPosts();
+    const L = window.FL_LUX_SOCIAL;
+    if (L && typeof L === "object") {
+      if (typeof L.postQuality === "function" && !origLuxQuality) {
+        origLuxObj = L;
+        origLuxQuality = L.postQuality;
+        wrapLuxQuality = function (...args) {
+          const base = origLuxQuality.apply(this, args);
+          return active ? boostQualityWithFame(base, getFame()) : base;
+        };
+        L.postQuality = wrapLuxQuality;
+      }
+      if (typeof L.publishPost === "function" && !origLuxPublish) {
+        origLuxObj = L;
+        origLuxPublish = L.publishPost;
+        wrapLuxPublish = function (...args) {
+          const p = origLuxPublish.apply(this, args);
+          if (active && p && hasState() && state.luxSocial) {
+            try { boostSingleLuxPost(p, state.luxSocial, getFame()); safeSave(); } catch {}
+          }
+          return p;
+        };
+        L.publishPost = wrapLuxPublish;
+      }
+      if (typeof L.yearlySocial === "function" && !origLuxYearly) {
+        origLuxObj = L;
+        origLuxYearly = L.yearlySocial;
+        wrapLuxYearly = function (...args) {
+          const r = origLuxYearly.apply(this, args);
+          if (active) {
+            try { applyLuxSocialFame(false); } catch {}
+          }
+          return r;
+        };
+        L.yearlySocial = wrapLuxYearly;
+      }
+    }
+    const listEl = typeof sList !== "undefined" && sList ? sList : document.getElementById("sList");
+    if (listEl && !luxObs && typeof MutationObserver === "function") {
+      luxObsTarget = listEl;
+      luxObs = new MutationObserver(() => {
+        if (!active || luxBoosting || !hasState() || !state.luxSocial) return;
+        const posts = state.luxSocial.posts;
+        if (!Array.isArray(posts) || !posts.length) return;
+        const last = posts[posts.length - 1];
+        if (last && last.mine && !last.__jkFameBoosted) {
+          boostLuxSocialPosts(true);
+        }
+      });
+      luxObs.observe(listEl, { childList: true });
+    }
+  }
 
   function installHooks() {
     injectStyles();
@@ -19781,9 +20014,16 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       window.openActivities = wrapOpenActivities;
     }
 
+    installLuxSocialHooks();
+
     ageBtnEl = document.getElementById("ageBtn");
     if (ageBtnEl && !ageHandler) {
-      ageHandler = () => setTimeout(() => onAgeUpTick(), 60);
+      ageHandler = () => {
+        setTimeout(() => onAgeUpTick(), 60);
+        if (luxAgeTimer) clearTimeout(luxAgeTimer);
+        // Runs after luxury-social.js yearlySocial() (+1100ms) so Fame offsets decay & compounds followers
+        luxAgeTimer = setTimeout(() => { luxAgeTimer = null; applyLuxSocialFame(false); }, 1250);
+      };
       ageBtnEl.addEventListener("click", ageHandler);
     }
   }
@@ -19791,12 +20031,31 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   function bootInstall(attempt = 0) {
     if (!active) return;
     installHooks();
-    if ((!origOpenActivities || !ageBtnEl) && attempt < 25) {
+    if ((!origOpenActivities || !ageBtnEl || !origLuxQuality) && attempt < 30) {
       bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
     }
   }
 
   function removeHooks() {
+    if (luxAgeTimer) {
+      clearTimeout(luxAgeTimer);
+      luxAgeTimer = null;
+    }
+    if (luxObs) {
+      luxObs.disconnect();
+      luxObs = null;
+      luxObsTarget = null;
+    }
+    if (origLuxObj && origLuxQuality && origLuxObj.postQuality === wrapLuxQuality) {
+      origLuxObj.postQuality = origLuxQuality;
+    }
+    if (origLuxObj && origLuxPublish && origLuxObj.publishPost === wrapLuxPublish) {
+      origLuxObj.publishPost = origLuxPublish;
+    }
+    if (origLuxObj && origLuxYearly && origLuxObj.yearlySocial === wrapLuxYearly) {
+      origLuxObj.yearlySocial = origLuxYearly;
+    }
+    origLuxObj = origLuxQuality = wrapLuxQuality = origLuxPublish = wrapLuxPublish = origLuxYearly = wrapLuxYearly = null;
     if (origOpenActivities && window.openActivities === wrapOpenActivities) {
       window.openActivities = origOpenActivities;
       origOpenActivities = wrapOpenActivities = null;
@@ -19861,6 +20120,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     openCharityScreen,
     openMilestonesScreen,
     godModeCelebrity,
+    applyLuxSocialFame,
+    boostLuxSocialPosts,
+    boostQualityWithFame,
     onAgeUpTick,
     on: mod.on,
     off: mod.off,
@@ -26512,7 +26774,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.12.1";
+  const VERSION = "3.13.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -32701,8 +32963,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.12.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.12.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.13.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.13.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
