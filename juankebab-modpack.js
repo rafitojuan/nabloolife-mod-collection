@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.11.0 — Titan Empire Annual Event Cards (18 Events) + CEO Career + BitLife UI. */
+/* JuanKebab Modpack v3.12.0 — NaBlooLife 2026-12-28 Compatibility (Engine.Storage, FL_CAREERS, acting v26, v24 Themes). */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -1514,6 +1514,7 @@ function finish(life,from,before){
  const names=new Set();
  for(const key of ['school','uni','job','partJob','appr']){
   const old=before[key]; if(!old)continue;
+  if(key==='job'&&old.titan)continue;
   if(state[key]===old){
    state[key]=null;
    const name=old.name||old.t||old.trade||key;
@@ -1523,7 +1524,7 @@ function finish(life,from,before){
  if(before.job?.music&&state.music)Object.assign(state.music,{signed:false,band:null,former:true});
  if(typeof jobBoard==='function')state.jobBoard=jobBoard();
  for(const fn of [typeof renderJobLine==='function'?renderJobLine:null,typeof updateDockTab==='function'?updateDockTab:null,typeof renderAvatar==='function'?renderAvatar:null,typeof renderStats==='function'?renderStats:null]){try{fn?.();}catch(e){console.warn('Emigration Career Fix UI',e);}}
- if(typeof saveLife==='function')saveLife();
+ try{window.Engine?.Storage?.markDirty?.('emigration-fix');}catch{} if(typeof window.blSaveLife==='function')window.blSaveLife(true);else if(typeof saveLife==='function')saveLife(true);
 }
 const mod={on(){if(active)return;if(typeof leaveCountry!=='function')throw Error('Native emigration unavailable');active=true;original=leaveCountry;const prior=original;wrapped=function(...args){const life=state,from=life.country,before={};for(const key of ['school','uni','job','partJob','appr'])before[key]=life[key];const result=prior.apply(this,args);queueMicrotask(()=>finish(life,from,before));return result;};leaveCountry=wrapped;},off(){active=false;if(leaveCountry===wrapped)leaveCountry=original;}};
 if(!(collector&&collector.register(mod)))mod.on();
@@ -8409,7 +8410,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const country=()=>typeof COUNTRIES==='object'?COUNTRIES[S()?.country]?.[0]||'Nation':'Nation';
 const surname=()=>typeof SURNAME==='string'?SURNAME:S()?.last||'';
 let enabled=false, observer=null, ageTimer=null, undos=[], rendering=false, pending=false;
-function save(){try{if(typeof window.blSaveLife==='function')window.blSaveLife();else if(typeof saveLife==='function')saveLife();}catch(e){console.warn('Dictatorship save',e);}}
+function save(){try{window.Engine?.Storage?.markDirty?.('dictatorship');}catch{}try{if(typeof window.blSaveLife==='function')window.blSaveLife(true);else if(typeof saveLife==='function')saveLife(true);}catch(e){console.warn('Dictatorship save',e);}}
 function refresh(){for(const f of [typeof renderStats==='function'?renderStats:null,typeof renderJobLine==='function'?renderJobLine:null,typeof renderAvatar==='function'?renderAvatar:null])try{f?.();}catch(e){console.warn('Dictatorship refresh',e);}}
 function read(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback;}catch{return fallback;}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Dictatorship storage',e);return false;}}
@@ -8971,7 +8972,7 @@ try {
   const askLabel = x => x.g === "m" ? "Ask Him Out" : x.g === "f" ? "Ask Her Out" : "Ask Them Out";
   const type = x => x.formerHookupV6 ? 'Fling' : x.wasMarried ? (x.g === 'm'?'Ex-Husband':'Ex-Wife') : x.bride ? (x.g === 'm'?'Ex-Fiancé':'Ex-Fiancée') : (x.g === 'm'?'Ex-Boyfriend':'Ex-Girlfriend');
   const exes = () => Array.isArray(state.exes) ? state.exes : [];
-  const save = () => { if (typeof window.blSaveLife === 'function') window.blSaveLife(); };
+  const save = () => { try { window.Engine?.Storage?.markDirty?.('exes-ext'); } catch {} if (typeof window.blSaveLife === 'function') window.blSaveLife(true); };
   const diary = msg => { if (typeof say === 'function') say(esc(msg)); };
   const popup = (title, msg) => notice(title, esc(msg), null, true);
   const roll = p => typeof chance === 'function' ? chance(p) : Math.random()<p;
@@ -12479,7 +12480,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const saveGame = () => {
     try {
-      if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("relationship-ext"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
       else if (typeof save === "function") save();
     } catch {
       // ignore
@@ -15600,7 +15601,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("acting-ext"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRenderStats = () => {
@@ -15763,6 +15764,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         aud: { age: -1, n: 0 },
         board: null,
         seq: 0,
+        rep: 20,
+        lastGoodAge: -1,
+        pub: null,
+        coach: null,
+        stageName: null,
       };
     }
     const a = state.acting;
@@ -15772,6 +15778,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!a.did || typeof a.did !== "object") a.did = {};
     if (!a.aud || typeof a.aud !== "object") a.aud = { age: -1, n: 0 };
     if (typeof a.seq !== "number") a.seq = a.films.length;
+    if (typeof a.rep !== "number") a.rep = 20;
+    if (typeof a.lastGoodAge !== "number") a.lastGoodAge = -1;
+    if (!("pub" in a)) a.pub = null;
+    if (!("coach" in a)) a.coach = null;
+    if (!("stageName" in a)) a.stageName = null;
     return a;
   }
 
@@ -16808,6 +16819,9 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         a.did.practice === state.age,
       ) +
       row("classes", "mind/acting.png", "Acting Classes", "<span>Take professional acting lessons</span>", chevHtml()) +
+      (typeof origActingOpen === "function"
+        ? row("classic_v26", E("1f31f"), "Classic Acting v26 (Opportunities &amp; Dev)", "<span>Celebrity World, Opportunities, Publicity, Coach, Publicist &amp; Production Company</span>", chevHtml())
+        : "") +
       row(
         "filmo",
         E("1f3a5"),
@@ -16849,6 +16863,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           if (typeof MB_DO !== "undefined" && MB_DO && typeof MB_DO.acting === "function") MB_DO.acting();
           else notice("Acting Classes", "Acting classes are currently unavailable.", openActingExt, true);
         } else if (k === "filmo") openFilmographyScreen();
+        else if (k === "classic_v26" && typeof origActingOpen === "function") origActingOpen();
         else if (k === "co") openCoworkersScreen();
         else if (k === "quit") doQuitActing();
       };
@@ -18818,7 +18833,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("celebrity-life"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRenderStats = () => {
@@ -19924,7 +19939,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("events-ext"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRender = () => {
@@ -20865,7 +20880,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("casino-cons"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRender = () => {
@@ -21586,8 +21601,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof window.blSaveLife === "function") window.blSaveLife();
-      else if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("property-ext"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRenderStats = () => {
@@ -22376,8 +22390,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof window.blSaveLife === "function") window.blSaveLife();
-      else if (typeof saveLife === "function") saveLife();
+      try { window.Engine?.Storage?.markDirty?.("rental-ext"); } catch {} if (typeof window.blSaveLife === "function") window.blSaveLife(true); else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeRenderStats = () => {
@@ -23530,11 +23543,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: titan-empire.js (v1.2.0 - Titan Empire)
+// SOURCE: titan-empire.js (v1.3.0 - Titan Empire)
 currentModule='titan-empire.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* NaBlooLife — Titan Empire v1.2.0 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.3.0 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates inspired by Tony Stark, Elon Musk, Jeff Bezos, Mark Zuckerberg & Steve Jobs.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -23543,7 +23556,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.2.0";
+  const VERSION = "1.3.0";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -23581,8 +23594,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   };
   const safeSave = () => {
     try {
-      if (typeof window.blSaveLife === "function") window.blSaveLife();
-      else if (typeof saveLife === "function") saveLife();
+      if (window.Engine && window.Engine.Storage && typeof window.Engine.Storage.markDirty === "function") {
+        window.Engine.Storage.markDirty("titan-empire");
+      }
+    } catch {}
+    try {
+      if (typeof window.blSaveLife === "function") window.blSaveLife(true);
+      else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeNotice = (title, body, cb) => {
@@ -24365,6 +24383,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 
   function promptCreateCompany(sec, cost) {
+    // Respect NaBlooLife base "One career at a time" rule for special careers (Actor, Director, Politician, etc.)
+    if (!primaryTitanCompany() && window.FL_CAREERS && typeof window.FL_CAREERS.canStart === "function") {
+      try {
+        if (!window.FL_CAREERS.canStart("Titan CEO")) return;
+      } catch {}
+    }
     const old = isOldEraNow();
     const secName = old ? sec.oldName : sec.name;
     const suggested = pick(sec.names);
@@ -26191,6 +26215,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   let origOpenJobScreen = null, wrapOpenJobScreen = null;
   let origRenderJobLine = null, wrapRenderJobLine = null;
   let origOpenProfile = null, wrapOpenProfile = null;
+  let origCareersObj = null, origCareersList = null, wrapCareersList = null;
+  let origCareersCanStart = null, wrapCareersCanStart = null;
   let ageBtnEl = null, ageHandler = null;
 
   function injectBusinessRow() {
@@ -26211,7 +26237,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   function injectSpecialRow() {
     if (!active || !hasState() || state.dead || state.age < 18 || typeof sList === "undefined" || !sList) return;
     if (sList.querySelector('[data-jk-titan="sp"]')) return;
-    const elHtml = rowHtml('data-jk-titan="sp"', E("1f680"), "Titan CEO", "Aerospace, EV, Social, AI, Biotech &amp; Secret Lab");
+    const elHtml = rowHtml('data-jk-titan="sp" data-pack="titan-empire"', E("1f680"), "Titan CEO", "Aerospace, EV, Social, AI, Biotech &amp; Secret Lab");
     sList.insertAdjacentHTML("beforeend", elHtml);
     const el = sList.querySelector('[data-jk-titan="sp"]');
     if (el) el.onclick = () => { safePlay("choice"); openHub(); };
@@ -26269,6 +26295,39 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         return origHireJob.apply(this, args);
       };
       window.hireJob = wrapHireJob;
+    }
+    if (window.FL_CAREERS && typeof window.FL_CAREERS === "object") {
+      if (typeof window.FL_CAREERS.list === "function" && !origCareersList) {
+        origCareersObj = window.FL_CAREERS;
+        origCareersList = window.FL_CAREERS.list;
+        wrapCareersList = function (...args) {
+          const out = origCareersList.apply(this, args);
+          const list = Array.isArray(out) ? out.slice() : [];
+          if (active && hasState() && !state.dead && primaryTitanCompany() && !list.includes("Titan CEO")) {
+            list.push("Titan CEO");
+          }
+          return list;
+        };
+        window.FL_CAREERS.list = wrapCareersList;
+      }
+      if (typeof window.FL_CAREERS.canStart === "function" && !origCareersCanStart) {
+        origCareersObj = window.FL_CAREERS;
+        origCareersCanStart = window.FL_CAREERS.canStart;
+        wrapCareersCanStart = function (name, ...rest) {
+          if (active && hasState() && !state.dead && name !== "Titan CEO") {
+            const co = primaryTitanCompany();
+            if (co) {
+              safeNotice(
+                "One career at a time",
+                `You are already CEO of <b>${esc(co.name)}</b>. Sell or exit your Titan company before starting a new career.`,
+              );
+              return false;
+            }
+          }
+          return origCareersCanStart.call(this, name, ...rest);
+        };
+        window.FL_CAREERS.canStart = wrapCareersCanStart;
+      }
     }
     if (typeof window.openOccupation === "function" && !origOpenOcc) {
       origOpenOcc = window.openOccupation;
@@ -26331,7 +26390,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!active) return;
     installHooks();
     if (
-      (!origOpenBiz || !origHireJob || !origOpenOcc || !origOpenJobScreen || !origRenderJobLine || !origOpenProfile || !ageBtnEl) &&
+      (!origOpenBiz || !origHireJob || !origOpenOcc || !origOpenJobScreen || !origRenderJobLine || !origOpenProfile || !origCareersCanStart || !ageBtnEl) &&
       attempt < 30
     ) {
       bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
@@ -26358,6 +26417,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       window.hireJob = origHireJob;
       origHireJob = wrapHireJob = null;
     }
+    if (origCareersObj && origCareersList && origCareersObj.list === wrapCareersList) {
+      origCareersObj.list = origCareersList;
+    }
+    if (origCareersObj && origCareersCanStart && origCareersObj.canStart === wrapCareersCanStart) {
+      origCareersObj.canStart = origCareersCanStart;
+    }
+    origCareersObj = origCareersList = wrapCareersList = origCareersCanStart = wrapCareersCanStart = null;
     if (origOpenOcc && window.openOccupation === wrapOpenOcc) {
       window.openOccupation = origOpenOcc;
       origOpenOcc = wrapOpenOcc = null;
@@ -26446,7 +26512,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.11.0";
+  const VERSION = "3.12.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -26797,8 +26863,16 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   function syncTheme() {
     const phoneEl = document.querySelector(".phone");
     const isLight = !!(phoneEl && !phoneEl.classList.contains("dark"));
-    if (panel) panel.classList.toggle("um-light", isLight);
-    if (askBox) askBox.classList.toggle("um-light", isLight);
+    const isLux = !!(phoneEl && phoneEl.classList.contains("luxury"));
+    const isAlt = !!(phoneEl && phoneEl.classList.contains("theme-alt"));
+    const isXmas = !!(document.documentElement && document.documentElement.classList.contains("xmas-theme")) && !isLux && !isAlt;
+    [panel, askBox].forEach((node) => {
+      if (!node) return;
+      node.classList.toggle("um-light", isLight);
+      node.classList.toggle("um-luxury", isLux);
+      node.classList.toggle("um-alt", isAlt);
+      node.classList.toggle("um-xmas", isXmas);
+    });
   }
   let styleEl = null;
   let fab = null;
@@ -26935,6 +27009,24 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       --um-chip-bg: #e7edf5;
       --um-sec-bg: rgba(0, 86, 157, 0.07);
       --um-shadow: 0 10px 30px rgba(0, 0, 0, 0.34);
+    }
+
+    /* NaBlooLife v24 Theme Compatibility (Luxury Gold, Theme-Alt, Auto-December Xmas) */
+    #umPanel.um-luxury, #umAskBox.um-luxury {
+      --um-accent: #d4af37;
+      --um-accent-dark: #8c6d1f;
+      --um-title: #d4af37;
+      --um-tag-grad: linear-gradient(90deg, rgba(20, 20, 20, 0) 10%, #2a2314 45%, #b38b46 80%, #d4af37);
+    }
+    #umPanel.um-alt, #umAskBox.um-alt {
+      --um-accent: var(--t-pri, #e2401f);
+      --um-title: var(--t-pri, #4fd1e0);
+      --um-tag-grad: linear-gradient(90deg, rgba(0, 0, 0, 0) 8%, var(--t-panel, #2a2c30) 42%, var(--t-sec, #ea5a33) 78%, var(--t-pri, #e2401f));
+    }
+    #umPanel.um-xmas, #umAskBox.um-xmas {
+      --um-accent: #c02424;
+      --um-accent-dark: #7d1515;
+      --um-tag-grad: linear-gradient(90deg, rgba(0, 0, 0, 0) 10%, #5c1616 42%, #b02222 76%, #d4af37);
     }
 
     /* Floating BitLife Badge Button */
@@ -32149,9 +32241,10 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     installGameHooks();
     document.body.append(back, panel, askBack, fab);
     const phoneEl = document.querySelector(".phone");
-    if (phoneEl && typeof MutationObserver === "function") {
+    if (typeof MutationObserver === "function") {
       themeObs = new MutationObserver(syncTheme);
-      themeObs.observe(phoneEl, { attributes: true, attributeFilter: ["class"] });
+      if (phoneEl) themeObs.observe(phoneEl, { attributes: true, attributeFilter: ["class"] });
+      if (document.documentElement) themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     }
     paintFab();
 
@@ -32575,7 +32668,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.11.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.12.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.12.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 

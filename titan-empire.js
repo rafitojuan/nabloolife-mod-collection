@@ -1,4 +1,4 @@
-/* NaBlooLife — Titan Empire v1.2.0 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.3.0 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates inspired by Tony Stark, Elon Musk, Jeff Bezos, Mark Zuckerberg & Steve Jobs.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -7,7 +7,7 @@
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.2.0";
+  const VERSION = "1.3.0";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -45,8 +45,13 @@
   };
   const safeSave = () => {
     try {
-      if (typeof window.blSaveLife === "function") window.blSaveLife();
-      else if (typeof saveLife === "function") saveLife();
+      if (window.Engine && window.Engine.Storage && typeof window.Engine.Storage.markDirty === "function") {
+        window.Engine.Storage.markDirty("titan-empire");
+      }
+    } catch {}
+    try {
+      if (typeof window.blSaveLife === "function") window.blSaveLife(true);
+      else if (typeof saveLife === "function") saveLife(true);
     } catch {}
   };
   const safeNotice = (title, body, cb) => {
@@ -829,6 +834,12 @@
   }
 
   function promptCreateCompany(sec, cost) {
+    // Respect NaBlooLife base "One career at a time" rule for special careers (Actor, Director, Politician, etc.)
+    if (!primaryTitanCompany() && window.FL_CAREERS && typeof window.FL_CAREERS.canStart === "function") {
+      try {
+        if (!window.FL_CAREERS.canStart("Titan CEO")) return;
+      } catch {}
+    }
     const old = isOldEraNow();
     const secName = old ? sec.oldName : sec.name;
     const suggested = pick(sec.names);
@@ -2655,6 +2666,8 @@
   let origOpenJobScreen = null, wrapOpenJobScreen = null;
   let origRenderJobLine = null, wrapRenderJobLine = null;
   let origOpenProfile = null, wrapOpenProfile = null;
+  let origCareersObj = null, origCareersList = null, wrapCareersList = null;
+  let origCareersCanStart = null, wrapCareersCanStart = null;
   let ageBtnEl = null, ageHandler = null;
 
   function injectBusinessRow() {
@@ -2675,7 +2688,7 @@
   function injectSpecialRow() {
     if (!active || !hasState() || state.dead || state.age < 18 || typeof sList === "undefined" || !sList) return;
     if (sList.querySelector('[data-jk-titan="sp"]')) return;
-    const elHtml = rowHtml('data-jk-titan="sp"', E("1f680"), "Titan CEO", "Aerospace, EV, Social, AI, Biotech &amp; Secret Lab");
+    const elHtml = rowHtml('data-jk-titan="sp" data-pack="titan-empire"', E("1f680"), "Titan CEO", "Aerospace, EV, Social, AI, Biotech &amp; Secret Lab");
     sList.insertAdjacentHTML("beforeend", elHtml);
     const el = sList.querySelector('[data-jk-titan="sp"]');
     if (el) el.onclick = () => { safePlay("choice"); openHub(); };
@@ -2733,6 +2746,39 @@
         return origHireJob.apply(this, args);
       };
       window.hireJob = wrapHireJob;
+    }
+    if (window.FL_CAREERS && typeof window.FL_CAREERS === "object") {
+      if (typeof window.FL_CAREERS.list === "function" && !origCareersList) {
+        origCareersObj = window.FL_CAREERS;
+        origCareersList = window.FL_CAREERS.list;
+        wrapCareersList = function (...args) {
+          const out = origCareersList.apply(this, args);
+          const list = Array.isArray(out) ? out.slice() : [];
+          if (active && hasState() && !state.dead && primaryTitanCompany() && !list.includes("Titan CEO")) {
+            list.push("Titan CEO");
+          }
+          return list;
+        };
+        window.FL_CAREERS.list = wrapCareersList;
+      }
+      if (typeof window.FL_CAREERS.canStart === "function" && !origCareersCanStart) {
+        origCareersObj = window.FL_CAREERS;
+        origCareersCanStart = window.FL_CAREERS.canStart;
+        wrapCareersCanStart = function (name, ...rest) {
+          if (active && hasState() && !state.dead && name !== "Titan CEO") {
+            const co = primaryTitanCompany();
+            if (co) {
+              safeNotice(
+                "One career at a time",
+                `You are already CEO of <b>${esc(co.name)}</b>. Sell or exit your Titan company before starting a new career.`,
+              );
+              return false;
+            }
+          }
+          return origCareersCanStart.call(this, name, ...rest);
+        };
+        window.FL_CAREERS.canStart = wrapCareersCanStart;
+      }
     }
     if (typeof window.openOccupation === "function" && !origOpenOcc) {
       origOpenOcc = window.openOccupation;
@@ -2795,7 +2841,7 @@
     if (!active) return;
     installHooks();
     if (
-      (!origOpenBiz || !origHireJob || !origOpenOcc || !origOpenJobScreen || !origRenderJobLine || !origOpenProfile || !ageBtnEl) &&
+      (!origOpenBiz || !origHireJob || !origOpenOcc || !origOpenJobScreen || !origRenderJobLine || !origOpenProfile || !origCareersCanStart || !ageBtnEl) &&
       attempt < 30
     ) {
       bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
@@ -2822,6 +2868,13 @@
       window.hireJob = origHireJob;
       origHireJob = wrapHireJob = null;
     }
+    if (origCareersObj && origCareersList && origCareersObj.list === wrapCareersList) {
+      origCareersObj.list = origCareersList;
+    }
+    if (origCareersObj && origCareersCanStart && origCareersObj.canStart === wrapCareersCanStart) {
+      origCareersObj.canStart = origCareersCanStart;
+    }
+    origCareersObj = origCareersList = wrapCareersList = origCareersCanStart = wrapCareersCanStart = null;
     if (origOpenOcc && window.openOccupation === wrapOpenOcc) {
       window.openOccupation = origOpenOcc;
       origOpenOcc = wrapOpenOcc = null;
