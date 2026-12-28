@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.13.0 — Fame -> Luxury Social Media Synergy (IG/TikTok/Snapchat/FB) + v3.12 Compatibility. */
+/* JuanKebab Modpack v3.14.0 — Auto-Sort All Shops Highest Price First + Fame -> Luxury Social + v3.12 Compat. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -26762,6 +26762,292 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
 
+// SOURCE: price-sort-desc.js (v1.0.0 - Auto-Sort Shops Highest Price First)
+currentModule='price-sort-desc.js';
+try {
+window.__JK_REGISTER_HELPER = (m) => collector.register(m);
+/* NaBlooLife — Auto-Sort Shops (Highest Price First) v1.0.0
+ * Automatically sorts items in shops, dealers, real estate, markets, auctions,
+ * jewelry, islands, luxury catalogs, and mod marketplaces from most expensive to cheapest.
+ * Safe DOM reordering: preserves all click listeners, dataset indices, and .sec groupings.
+ */
+(() => {
+  "use strict";
+  if (window.JK_PRICE_SORT && window.JK_PRICE_SORT.__v1) return;
+
+  const VERSION = "1.0.0";
+  const DENY_TITLE_RE = /\b(MAIN MENU|SETTINGS|MOD LOADER|JUANKEBAB|CONTENT PACKS|UPDATE LOG|OCCUPATION|FULL-TIME|PART-TIME|JOBS?|MILITARY|RELATIONSHIPS?|FAMILY|FRIENDS|LOVE|EXES|SOCIAL|PROFILE|BANK|FINANCES?|TAXES?|CREDIT|LOANS?|DEBT|INVEST|STOCKS?|CRYPTO|PORTFOLIO|TITAN EMPIRE|SECRET LAB|PHILANTHROPY|ANNUAL REPORT|C-SUITE|R&D|CAPITAL|ACTING|CELEBRITY|ACTIVITIES|MIND\s*&\s*BODY|EDUCATION|SCHOOL|UNIVERSITY|COLLEGE|CRIME|PRISON|HEALTH|DOCTOR|HOSPITAL|STATS|LEADERBOARD|CEMETERY|HISTORY|LOGS?|SAVES?|MY LIVES|CAREERS?|POLITICS|ROYAL|DICTATORSHIP|MAFIA|CARTEL)\b/i;
+  const SHOP_TITLE_RE = /\b(SHOP|SHOPPING|STORE|MARKET|M&A|ACQUISITION|DEALER|DEALERSHIP|AUTOS?|MOTORS?|SHOWROOM|REALTY|REAL ESTATE|REALTORS?|ESTATES?|BROKERS?|JEWEL\w*|BOUTIQUE|AUCTION|ISLANDS?|YACHTS?|AIRCRAFT|JETS?|BOATS?|PLANES?|HELIS?|GARAGE|HYPERCARS?|EXOTICS?|CARS?|VEHICLES?|BIKES?|HORSES?|PETS?|WEAPONS?|GUNS?|ARMORY|BLACK\s*MARKET|FENCE|HOTELS?|LAND|PROPERT\w*|LUXURY|COLLECTIBLES?|PAINTINGS?|GALLERY|WATCH\w*|DESIGNER|CLOTH\w*|SNEAKERS?|SHOES|FURNITURE|INSTRUMENTS?|MUSIC|CATALOG|FOR SALE|LISTINGS?|BUY|EMPORIUM|ANTIQUES?|OFF-ROAD|DRIFT|JDM|RENTALS?|MANSIONS?|VILLAS?|PENTHOUSES?|CONDOS?|HOUSES?|HOMES?|FLEET|SUPPL\w*|DRUGS?|PHARMA|SHOP)\b/i;
+  const SHOP_SEC_RE = /\b(FOR SALE|LISTINGS?|INVENTORY|STOCK|AVAILABLE|SHOP|BUY|MARKET|SHOWROOM|CATALOG|OFFERS?|TARGETS?|DEALS?|PROPERTIES|VEHICLES|ISLANDS|ESTATES|WATCHES|JEWELRY|AIRCRAFT|BOATS|YACHTS|CARS|HYPERCARS|EXOTICS|WEAPONS|ITEMS|NEW|USED|BRAND|LUXURY|COLLECTIBLES|REAL ESTATE|BROKERS)\b/i;
+  const EXPLICIT_NOSORT_ALLOW_RE = /\b(M&A MARKET|ACQUISITION|HYPERCARS?|EXOTICS?|DEALER|DEALERSHIP|SHOWROOM|AUCTION|BLACK\s*MARKET|ISLANDS?\s*MARKET|LUXURY\s*ESTATE|FOR SALE)\b/i;
+  const SALARY_NOISE_RE = /(\/\s*(?:yr|year|mo|month|hr|hour|wk|week)\b|\bsalary\b|\bwage\b|\bpay\s*:|\bincome\b|\bupkeep\b|\brevenue\b|\brev\b|\bprofit\b|\bnet worth\b|\bbalance\b|\bmortgage\b|\blow\b|\bdividend\b|\bcommission\b|\btax\b|\bretainer\b|\bper\s+(?:year|month|week|hour)\b)/i;
+
+  const CUR_PREFIX = "(?:R\\$|C\\$|A\\$|HK\\$|S\\$|NZ\\$|MX\\$|CA\\$|AU\\$|US\\$|Rp\\.?|CHF|RM|AED|SAR|QAR|KWD|ZAR|SEK|NOK|DKK|PLN|BRL|CAD|AUD|USD|EUR|GBP|JPY|KRW|INR|CNY|SGD|HKD|kr\\.?|z[lł]|[$€£¥₹₩₽₱₺฿₫₦₴₪₡₲₸])";
+  const NUM_PART = "(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*([TBMK])?";
+  const PRICE_PRE_RE = new RegExp(CUR_PREFIX + "\\s*" + NUM_PART, "gi");
+  const PRICE_SUF_RE = new RegExp(NUM_PART + "\\s*" + CUR_PREFIX, "gi");
+
+  function parseNumeric(numStr, suffix) {
+    let s = String(numStr || "").trim();
+    if (!s) return NaN;
+    const hasComma = s.includes(",");
+    const hasDot = s.includes(".");
+    if (hasComma && hasDot) {
+      // Last separator is decimal marker
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else {
+        s = s.replace(/,/g, "");
+      }
+    } else if (hasComma) {
+      const parts = s.split(",");
+      if (parts.length > 2 || parts[parts.length - 1].length === 3) s = s.replace(/,/g, "");
+      else s = s.replace(",", ".");
+    } else if (hasDot) {
+      const parts = s.split(".");
+      if (parts.length > 2 || (parts[parts.length - 1].length === 3 && !suffix)) s = s.replace(/\./g, "");
+    }
+    let val = parseFloat(s);
+    if (!Number.isFinite(val)) return NaN;
+    const suf = String(suffix || "").toUpperCase();
+    if (suf === "T") val *= 1e12;
+    else if (suf === "B") val *= 1e9;
+    else if (suf === "M") val *= 1e6;
+    else if (suf === "K") val *= 1e3;
+    return val;
+  }
+
+  function extractMaxPrice(text) {
+    const clean = String(text || "").replace(/\u00a0/g, " ");
+    if (!clean) return null;
+    // Strip known recurring/stat segments separated by · | • or parentheses if they describe upkeep/income/rev
+    const segments = clean.split(/[·•|\n]+/);
+    let best = null;
+    const scan = (str) => {
+      let m;
+      PRICE_PRE_RE.lastIndex = 0;
+      while ((m = PRICE_PRE_RE.exec(str))) {
+        const after = str.slice(m.index + m[0].length, m.index + m[0].length + 12);
+        const before = str.slice(Math.max(0, m.index - 16), m.index);
+        if (/^\s*\/\s*(yr|year|mo|month|hr|hour|wk|week)\b/i.test(after)) continue;
+        if (/(upkeep|salary|wage|income|rev|revenue|profit|tax|retainer|rent|mortgage|balance|worth)\s*[:=-]?\s*$/i.test(before)) continue;
+        const v = parseNumeric(m[1], m[2]);
+        if (Number.isFinite(v) && v >= 0 && (best === null || v > best)) best = v;
+      }
+      PRICE_SUF_RE.lastIndex = 0;
+      while ((m = PRICE_SUF_RE.exec(str))) {
+        const after = str.slice(m.index + m[0].length, m.index + m[0].length + 12);
+        const before = str.slice(Math.max(0, m.index - 16), m.index);
+        if (/^\s*\/\s*(yr|year|mo|month|hr|hour|wk|week)\b/i.test(after)) continue;
+        if (/(upkeep|salary|wage|income|rev|revenue|profit|tax|retainer|rent|mortgage|balance|worth)\s*[:=-]?\s*$/i.test(before)) continue;
+        const v = parseNumeric(m[1], m[2]);
+        if (Number.isFinite(v) && v >= 0 && (best === null || v > best)) best = v;
+      }
+    };
+    for (const seg of segments) {
+      if (SALARY_NOISE_RE.test(seg) && !/\b(price|cost|ask|asking|offer|buy|for sale)\b/i.test(seg)) continue;
+      scan(seg);
+    }
+    return best;
+  }
+
+  function rowPrice(row) {
+    if (!row || !row.classList || !row.classList.contains("row")) return null;
+    if (row.dataset && (row.dataset.prof === "1" || row.dataset.nosort === "1")) return null;
+    // Prefer dedicated .sal / price pill elements first
+    if (typeof row.querySelector === "function") {
+      const salEl = row.querySelector(".sal, .price, .jk-te-pill.gold");
+      if (salEl) {
+        const sv = extractMaxPrice(salEl.textContent || "");
+        if (sv !== null) return sv;
+      }
+    }
+    const txt = row.textContent || "";
+    if (!txt) return null;
+    return extractMaxPrice(txt);
+  }
+
+  let active = false;
+  let sorting = false;
+  let obs = null;
+  let obsTarget = null;
+  let bootTimer = null;
+  let debounceTimer = null;
+  let titleEl = null;
+
+  function currentTitle() {
+    const el = titleEl || (typeof sTitle !== "undefined" ? sTitle : document.getElementById("sTitle"));
+    if (el) titleEl = el;
+    return String((el && el.textContent) || "").trim();
+  }
+
+  function sortScreen(force) {
+    if (!active || sorting) return 0;
+    const list = typeof sList !== "undefined" && sList ? sList : document.getElementById("sList");
+    if (!list || !list.children || list.children.length < 2) return 0;
+
+    const title = currentTitle();
+    const nosort = list.dataset && list.dataset.nosort === "1";
+    if (!force) {
+      if (nosort && !EXPLICIT_NOSORT_ALLOW_RE.test(title)) return 0;
+      if (title && DENY_TITLE_RE.test(title) && !SHOP_TITLE_RE.test(title)) return 0;
+    }
+
+    const titleIsShop = SHOP_TITLE_RE.test(title);
+    const kids = Array.from(list.children);
+    // Partition into contiguous runs separated by .sec headers
+    const sections = [];
+    let curSec = "";
+    let curItems = [];
+    const flush = () => {
+      if (curItems.length >= 2) sections.push({ sec: curSec, items: curItems });
+      curItems = [];
+    };
+    for (const el of kids) {
+      if (el.classList && el.classList.contains("sec")) {
+        flush();
+        curSec = String(el.textContent || "").trim();
+      } else {
+        curItems.push(el);
+      }
+    }
+    flush();
+
+    let movedCount = 0;
+    sorting = true;
+    try {
+      for (const group of sections) {
+        const secIsShop = SHOP_SEC_RE.test(group.sec);
+        const priced = [];
+        const slots = [];
+        let rowTotal = 0;
+        let noiseHits = 0;
+
+        for (let i = 0; i < group.items.length; i++) {
+          const node = group.items[i];
+          if (!node.classList || !node.classList.contains("row")) continue;
+          rowTotal++;
+          const txt = node.textContent || "";
+          if (/\b(salary|wage|per year|per month|annual pay)\b/i.test(txt) || /\/\s*(yr|year|hr|hour)\b/i.test(txt)) {
+            noiseHits++;
+          }
+          const p = rowPrice(node);
+          if (p !== null) {
+            priced.push({ node, price: p, idx: i });
+            slots.push(i);
+          }
+        }
+
+        if (priced.length < 2) continue;
+        // Decide whether this section is a shop / for-sale listing
+        const ratio = rowTotal > 0 ? priced.length / rowTotal : 0;
+        const autoDetected = priced.length >= 3 && ratio >= 0.7 && noiseHits === 0 && !DENY_TITLE_RE.test(title);
+        if (!force && !titleIsShop && !secIsShop && !autoDetected) continue;
+        // Skip sections that look like job listings even if title wasn't denied
+        if (!force && !titleIsShop && !secIsShop && noiseHits > priced.length * 0.4) continue;
+
+        const sorted = priced.slice().sort((a, b) => (b.price - a.price) || (a.idx - b.idx));
+        let changed = false;
+        for (let k = 0; k < sorted.length; k++) {
+          if (sorted[k].node !== priced[k].node) { changed = true; break; }
+        }
+        if (!changed) continue;
+
+        // Reorder ONLY the priced nodes across their original slot positions, keeping non-priced rows in place!
+        const slotAfter = group.items[slots[slots.length - 1]].nextSibling || null;
+        const updatedGroup = group.items.slice();
+        for (let k = 0; k < slots.length; k++) {
+          updatedGroup[slots[k]] = sorted[k].node;
+        }
+        // Place each slot's sorted node right before the node that should follow it
+        for (let k = slots.length - 1; k >= 0; k--) {
+          const pos = slots[k];
+          const ref = pos + 1 < updatedGroup.length ? updatedGroup[pos + 1] : slotAfter;
+          if (updatedGroup[pos] !== ref && list.insertBefore) {
+            list.insertBefore(updatedGroup[pos], ref);
+          }
+        }
+        movedCount += sorted.length;
+      }
+    } finally {
+      sorting = false;
+    }
+    return movedCount;
+  }
+
+  function scheduleSort() {
+    if (!active || sorting) return;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      try { sortScreen(false); } catch (e) { console.warn("[price-sort-desc]", e); }
+    }, 20);
+  }
+
+  function installObserver() {
+    const list = typeof sList !== "undefined" && sList ? sList : document.getElementById("sList");
+    if (!list) return false;
+    if (obs && obsTarget === list) return true;
+    if (obs) obs.disconnect();
+    obsTarget = list;
+    if (typeof MutationObserver === "function") {
+      obs = new MutationObserver(() => {
+        if (!active || sorting) return;
+        scheduleSort();
+      });
+      obs.observe(list, { childList: true });
+    }
+    scheduleSort();
+    return true;
+  }
+
+  function bootInstall(attempt = 0) {
+    if (!active) return;
+    if (!installObserver() && attempt < 30) {
+      bootTimer = setTimeout(() => bootInstall(attempt + 1), 120);
+    }
+  }
+
+  const mod = {
+    id: "price-sort-desc",
+    name: "Auto-Sort Shops (Highest First)",
+    version: VERSION,
+    on() {
+      if (active) return;
+      active = true;
+      bootInstall(0);
+      console.log(`[price-sort-desc] v${VERSION} loaded`);
+    },
+    off() {
+      if (!active) return;
+      active = false;
+      clearTimeout(bootTimer); bootTimer = null;
+      clearTimeout(debounceTimer); debounceTimer = null;
+      if (obs) { obs.disconnect(); obs = null; obsTarget = null; }
+      console.log(`[price-sort-desc] v${VERSION} unloaded`);
+    },
+  };
+
+  window.JK_PRICE_SORT = {
+    __v1: true,
+    version: VERSION,
+    parsePrice: extractMaxPrice,
+    sortNow: () => sortScreen(true),
+    sortIfShop: () => sortScreen(false),
+    on: mod.on,
+    off: mod.off,
+  };
+
+  if (typeof window.__JK_REGISTER_HELPER === "function") {
+    window.__JK_REGISTER_HELPER(mod);
+  } else if (window.MOD_SOURCES && typeof window.MOD_SOURCES.register === "function") {
+    if (!window.MOD_SOURCES.register(mod)) mod.on();
+  } else {
+    mod.on();
+  }
+})();
+} catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
+
 // SOURCE: mod-menu-unified.js (v3.9.0 - BitLife-Native Mod Menu)
 currentModule='mod-menu-unified.js';
 try {
@@ -26774,7 +27060,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.13.0";
+  const VERSION = "3.14.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -32695,6 +32981,7 @@ const JK_MODULE_META = [
   { key: 'cartel and local mafia localization.js', cat: 'Politics, Royalty & Crime', title: 'Cartel & Mafia Localization', desc: 'Localized crime orgs, faces & names', icon: 'emoji/1f575-fe0f.png' },
 
   // Menu & Utilities
+  { key: 'price-sort-desc.js', cat: 'Menu & Utilities', title: 'Auto-Sort Shops (Highest First)', desc: 'Sorts all shop & for-sale items from most expensive first', icon: 'emoji/1f4b0.png' },
   { key: 'mod-menu-unified.js', cat: 'Menu & Utilities', title: 'Mod Menu (Floating Badge)', desc: 'BitLife-style cheat, sports, invest & data menu', icon: 'ui/gear.png' },
 ];
 const JK_META_BY_KEY = Object.create(null);
@@ -32963,8 +33250,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.13.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.13.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.14.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.14.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
