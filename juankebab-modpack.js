@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.12.0 — NaBlooLife 2026-12-28 Compatibility (Engine.Storage, FL_CAREERS, acting v26, v24 Themes). */
+/* JuanKebab Modpack v3.12.1 — Acting Active Productions Max Cheat + NaBlooLife 2026-12-28 Compatibility. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -26512,7 +26512,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.12.0";
+  const VERSION = "3.12.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -30965,10 +30965,12 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
       if (a) {
         const ag = a.agent;
+        const activeProds = (a.films || []).filter((f) => f && !f.released && !f.left);
         const summary = [
           `Skill: ${a.skill ?? 0}`,
           `Fame: ${s.art && s.art.fameOn ? s.art.fame : 0}`,
           x ? `Ind. Rep: ${x.industryRep}` : null,
+          `Active: ${activeProds.length}`,
           `Credits: ${(a.films || []).length}`,
           `Awards: ${(a.awards || []).length}`,
           ag ? `Agent: ${ag.first} ${ag.last} (T${ag.tier || 1}, ${ag.comm}%)` : "Agent: Freelance",
@@ -31022,6 +31024,37 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           apply([[s, "talent", "acting"]], "SPECIAL TALENT = ACTING");
           render();
         });
+        mkBtn(
+          gb,
+          "MAX ALL ACTIVE PRODUCTIONS",
+          () => {
+            const filming = (a.films || []).filter((f) => f && !f.released && !f.left);
+            if (!filming.length) return toast("NO ACTIVE PRODUCTIONS", false);
+            const titles = new Set();
+            filming.forEach((f) => {
+              // On-set performance bar in acting-ext.js is clamp(50 + 2 * f.bonus)
+              f.bonus = Math.max(Number(f.bonus) || 0, 25);
+              f.perf = 100;
+              f.chemistry = 100;
+              f.hype = 100;
+              if (f.title) titles.add(f.title);
+            });
+            if (Array.isArray(a.coworkers)) {
+              a.coworkers.forEach((co) => {
+                if (co && titles.has(co.film)) co.rel = 100;
+              });
+            }
+            try { window.Engine?.Storage?.markDirty?.("acting-ext"); } catch {}
+            try {
+              if (typeof window.blSaveLife === "function") window.blSaveLife(true);
+              else if (typeof saveLife === "function") saveLife(true);
+            } catch {}
+            refreshGame();
+            toast(`MAXED ${filming.length} ACTIVE PRODUCTION${filming.length === 1 ? "" : "S"}`);
+            render();
+          },
+          "on",
+        );
         body.appendChild(gb);
 
         sec(body, "Talent Agent & Exclusive Offers");
@@ -32668,8 +32701,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.12.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.12.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.12.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.12.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
