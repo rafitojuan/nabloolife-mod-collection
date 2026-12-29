@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.17.0 — Titan Empire Products Portfolio, Revenue Analytics & Rebranding. */
+/* JuanKebab Modpack v3.17.1 — Titan Empire Products Icon & Label Fix. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -22886,11 +22886,11 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: titan-empire.js (v1.4.0 - Titan Empire + Products Portfolio)
+// SOURCE: titan-empire.js (v1.4.1 - Titan Empire + Products Portfolio Icon/Label Fix)
 currentModule='titan-empire.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
-/* NaBlooLife — Titan Empire v1.4.0 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.4.1 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates across aerospace, EV/robotics, social networks, cloud/AI, biotech & hardware.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -22899,7 +22899,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.4.0";
+  const VERSION = "1.4.1";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -24312,7 +24312,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       filtered.forEach((p) => {
         const isSun = p.status === "discontinued";
         const isRec = p.recalled || p.status === "recalled";
-        const ico = isSun ? E("1f4e4") : isRec ? E("26a0-fe0f") : sec.icon;
+        const ico = isSun ? E("1f5d1-fe0f") : isRec ? E("26a0-fe0f") : sec.icon;
         const badgeCls = isSun ? "" : isRec ? "warn" : p.score >= 80 ? "ok" : "";
         const genTag = p.gen > 1 ? ` · Gen ${p.gen}` : "";
         const tierLbl = (PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced).label;
@@ -24418,7 +24418,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         ) +
         rowHtml(
           'data-tp="pricing"',
-          E("1f3f7-fe0f"),
+          E("1f4b3"),
           `Pricing Strategy <span class="jk-te-pill">${tier.label.toUpperCase()}</span>`,
           "Adjust between Budget, Balanced, Premium, or Luxury positioning",
         ) +
@@ -24430,7 +24430,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         ) +
         rowHtml(
           'data-tp="patch"',
-          isRec ? E("1f6e0-fe0f") : E("1f527"),
+          isRec ? E("1f527") : E("1f527"),
           isRec
             ? `Issue Recall Fix &amp; Apology <span class="jk-te-pill warn">URGENT</span>`
             : `Quality Patch &amp; Update ${p.did.patch >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
@@ -24440,20 +24440,20 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         ) +
         rowHtml(
           'data-tp="license"',
-          E("1f4c4"),
+          E("1f4dc"),
           `Licensing &amp; Spin-Off Deal ${p.did.license >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
           "License brand/tech to partners for an immediate cash windfall",
         ) +
         rowHtml(
           'data-tp="toggle"',
-          E("1f4e4"),
-          "Discontinue / Sunset Product",
+          E("1f5d1-fe0f"),
+          "Discontinue",
           "End production cleanly or run a limited Collector's Finale sale",
         );
     } else {
       html += rowHtml(
         'data-tp="toggle"',
-        E("1f504"),
+        E("1f501"),
         "Relaunch Classic Edition",
         "Revive this discontinued product with nostalgia hype &amp; a fresh name",
       );
@@ -24669,7 +24669,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     safeCard({
       tag: "Pricing Strategy",
-      iconSrc: E("1f3f7-fe0f"),
+      iconSrc: E("1f4b3"),
       title: esc(p.name),
       lead: `Current tier: <b>${(PRICE_TIERS[cur] || PRICE_TIERS.balanced).label}</b> (${Math.round(p.profitMargin * 100)}% margin). Select a new pricing tier:`,
       choices: [
@@ -24779,7 +24779,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
     safeCard({
       tag: "Licensing & Spin-Off",
-      iconSrc: E("1f4c4"),
+      iconSrc: E("1f4dc"),
       title: `License ${esc(p.name)}`,
       lead: `External manufacturers want to license the <b>${esc(p.name)}</b> brand and core design.`,
       choices: [
@@ -24818,8 +24818,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (p.status !== "discontinued") {
       const finaleCash = Math.max(scaleCash(15000), Math.round((p.annualRev || 0) * 0.25));
       safeCard({
-        tag: "Sunset Product",
-        iconSrc: E("1f4e4"),
+        tag: "Discontinue",
+        iconSrc: E("1f5d1-fe0f"),
         title: `Discontinue ${esc(p.name)}?`,
         lead: `Retiring <b>${esc(p.name)}</b> stops its annual revenue (${fmtMoney(p.annualRev)}/yr), keeps its lifetime history, and lets you relaunch it later as a classic.`,
         choices: [
@@ -24844,7 +24844,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       const relaunchCost = Math.max(scaleCash(50000), Math.round(c.revenue * 0.05));
       bitlifePrompt({
         tag: "Classic Relaunch",
-        iconSrc: E("1f504"),
+        iconSrc: E("1f501"),
         title: `Relaunch ${p.name}`,
         lead: `Revive this classic for <b>${fmtMoney(relaunchCost)}</b>! Keep the iconic name or give it a fresh edition title.`,
         label: "Relaunch name:",
@@ -26975,7 +26975,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.17.0";
+  const VERSION = "3.17.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -33414,8 +33414,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.17.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.17.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.17.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.17.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 

@@ -1,4 +1,4 @@
-/* NaBlooLife — Titan Empire v1.4.0 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.4.1 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates across aerospace, EV/robotics, social networks, cloud/AI, biotech & hardware.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -7,7 +7,7 @@
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.4.0";
+  const VERSION = "1.4.1";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -1420,7 +1420,7 @@
       filtered.forEach((p) => {
         const isSun = p.status === "discontinued";
         const isRec = p.recalled || p.status === "recalled";
-        const ico = isSun ? E("1f4e4") : isRec ? E("26a0-fe0f") : sec.icon;
+        const ico = isSun ? E("1f5d1-fe0f") : isRec ? E("26a0-fe0f") : sec.icon;
         const badgeCls = isSun ? "" : isRec ? "warn" : p.score >= 80 ? "ok" : "";
         const genTag = p.gen > 1 ? ` · Gen ${p.gen}` : "";
         const tierLbl = (PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced).label;
@@ -1526,7 +1526,7 @@
         ) +
         rowHtml(
           'data-tp="pricing"',
-          E("1f3f7-fe0f"),
+          E("1f4b3"),
           `Pricing Strategy <span class="jk-te-pill">${tier.label.toUpperCase()}</span>`,
           "Adjust between Budget, Balanced, Premium, or Luxury positioning",
         ) +
@@ -1538,7 +1538,7 @@
         ) +
         rowHtml(
           'data-tp="patch"',
-          isRec ? E("1f6e0-fe0f") : E("1f527"),
+          isRec ? E("1f527") : E("1f527"),
           isRec
             ? `Issue Recall Fix &amp; Apology <span class="jk-te-pill warn">URGENT</span>`
             : `Quality Patch &amp; Update ${p.did.patch >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
@@ -1548,20 +1548,20 @@
         ) +
         rowHtml(
           'data-tp="license"',
-          E("1f4c4"),
+          E("1f4dc"),
           `Licensing &amp; Spin-Off Deal ${p.did.license >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
           "License brand/tech to partners for an immediate cash windfall",
         ) +
         rowHtml(
           'data-tp="toggle"',
-          E("1f4e4"),
-          "Discontinue / Sunset Product",
+          E("1f5d1-fe0f"),
+          "Discontinue",
           "End production cleanly or run a limited Collector's Finale sale",
         );
     } else {
       html += rowHtml(
         'data-tp="toggle"',
-        E("1f504"),
+        E("1f501"),
         "Relaunch Classic Edition",
         "Revive this discontinued product with nostalgia hype &amp; a fresh name",
       );
@@ -1777,7 +1777,7 @@
 
     safeCard({
       tag: "Pricing Strategy",
-      iconSrc: E("1f3f7-fe0f"),
+      iconSrc: E("1f4b3"),
       title: esc(p.name),
       lead: `Current tier: <b>${(PRICE_TIERS[cur] || PRICE_TIERS.balanced).label}</b> (${Math.round(p.profitMargin * 100)}% margin). Select a new pricing tier:`,
       choices: [
@@ -1887,7 +1887,7 @@
 
     safeCard({
       tag: "Licensing & Spin-Off",
-      iconSrc: E("1f4c4"),
+      iconSrc: E("1f4dc"),
       title: `License ${esc(p.name)}`,
       lead: `External manufacturers want to license the <b>${esc(p.name)}</b> brand and core design.`,
       choices: [
@@ -1926,8 +1926,8 @@
     if (p.status !== "discontinued") {
       const finaleCash = Math.max(scaleCash(15000), Math.round((p.annualRev || 0) * 0.25));
       safeCard({
-        tag: "Sunset Product",
-        iconSrc: E("1f4e4"),
+        tag: "Discontinue",
+        iconSrc: E("1f5d1-fe0f"),
         title: `Discontinue ${esc(p.name)}?`,
         lead: `Retiring <b>${esc(p.name)}</b> stops its annual revenue (${fmtMoney(p.annualRev)}/yr), keeps its lifetime history, and lets you relaunch it later as a classic.`,
         choices: [
@@ -1952,7 +1952,7 @@
       const relaunchCost = Math.max(scaleCash(50000), Math.round(c.revenue * 0.05));
       bitlifePrompt({
         tag: "Classic Relaunch",
-        iconSrc: E("1f504"),
+        iconSrc: E("1f501"),
         title: `Relaunch ${p.name}`,
         lead: `Revive this classic for <b>${fmtMoney(relaunchCost)}</b>! Keep the iconic name or give it a fresh edition title.`,
         label: "Relaunch name:",
