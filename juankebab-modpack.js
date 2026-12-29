@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.17.1 — Titan Empire Products Icon & Label Fix. */
+/* JuanKebab Modpack v3.17.2 — Mod Menu Titan Product Cheats. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -26975,7 +26975,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.17.1";
+  const VERSION = "3.17.2";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -30508,7 +30508,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       const tcos = ts && Array.isArray(ts.companies) ? ts.companies : [];
       const eq = tf && typeof tf.netEquity === "function" ? tf.netEquity() : tcos.reduce((a, c) => a + (Number(c.valuation) || 0) * ((Number(c.equity) || 0) / 100), 0);
       const labLv = ts && ts.lab && ts.lab.projects ? Object.values(ts.lab.projects).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-      strip.innerHTML = `<span><strong>${tcos.length} TITAN</strong> · EQ ${fmtShort(eq)} · LAB LV ${labLv}</span>`;
+      const prodTotal = tcos.reduce((a, c) => a + (Array.isArray(c.products) ? c.products.length : 0), 0);
+      strip.innerHTML = `<span><strong>${tcos.length} TITAN</strong> · ${prodTotal} PROD · EQ ${fmtShort(eq)} · LAB LV ${labLv}</span>`;
       if (tf && typeof tf.open === "function") {
         const ob = el("button", "um-mini", "OPEN");
         ob.type = "button";
@@ -30912,7 +30913,13 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }, "primary");
       mkBtn(gm2, "RESET COOLDOWNS", () => {
         if (!tcos.length) return toast("NO TITAN COMPANIES YET", false);
-        tcos.forEach((c) => { c.did = { age: s.age, launch: 0, sig: 0, pr: 0, lobby: 0 }; });
+        tcos.forEach((c) => {
+          c.did = { age: s.age, launch: 0, sig: 0, pr: 0, lobby: 0 };
+          (Array.isArray(c.products) ? c.products : []).forEach((p) => {
+            p.did = { age: s.age, promo: 0, patch: 0, rebrand: 0, upgrade: 0, license: 0 };
+          });
+        });
+        try { window.Engine?.Storage?.markDirty?.("titan-empire"); } catch {}
         refreshGame();
         render();
         toast("ALL YEARLY LAUNCH / OPS / PR COOLDOWNS RESET");
@@ -30989,22 +30996,165 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       }, "warn");
       body.appendChild(gs);
 
+      const markTitanDirty = () => {
+        try { window.Engine?.Storage?.markDirty?.("titan-empire"); } catch {}
+      };
+      const allProdPairs = [];
+      tcos.forEach((c) => {
+        (Array.isArray(c.products) ? c.products : []).forEach((p, idx) => {
+          if (p && typeof p === "object") {
+            if (!p.id) p.id = `p_${p.year || (s.birthYear || 2000) + (s.age || 26)}_${idx}`;
+            allProdPairs.push({ c, p });
+          }
+        });
+      });
+      const resetProdDid = (p) => {
+        p.did = { age: s.age, promo: 0, patch: 0, rebrand: 0, upgrade: 0, license: 0 };
+      };
+      const maxProdStats = (p) => {
+        p.score = 100;
+        p.hype = 100;
+        p.loyalty = 100;
+        p.profitMargin = Math.max(Number(p.profitMargin) || 0, 0.72);
+      };
+      const godTitanProduct = (c, p, reviveDiscontinued) => {
+        if (p.status === "discontinued" && !reviveDiscontinued) return false;
+        p.status = "active";
+        p.recalled = false;
+        maxProdStats(p);
+        const curRev = Math.max(Number(p.annualRev) || 0, 2e9);
+        p.annualRev = curRev;
+        p.lifetimeRev = Math.max(Number(p.lifetimeRev) || 0, curRev);
+        if (!Array.isArray(p.notes)) p.notes = [];
+        resetProdDid(p);
+        recalc(c);
+        return true;
+      };
+
+      sec(body, "Products Cheats");
+      const gp = el("div", "um-grid");
+      mkBtn(
+        gp,
+        "GOD ALL PRODUCTS",
+        () => {
+          if (!allProdPairs.length) return toast("NO PRODUCTS RELEASED YET", false);
+          let cnt = 0;
+          allProdPairs.forEach(({ c, p }) => { if (godTitanProduct(c, p, false)) cnt++; });
+          if (!cnt) return toast("NO ACTIVE PRODUCTS (USE FIX & REVIVE)", false);
+          markTitanDirty();
+          refreshGame();
+          render();
+          toast(`GOD MODE APPLIED TO ${cnt} ACTIVE PRODUCT${cnt === 1 ? "" : "S"}`);
+        },
+        "primary",
+      );
+      mkBtn(
+        gp,
+        "FIX RECALLS & REVIVE",
+        () => {
+          if (!allProdPairs.length) return toast("NO PRODUCTS RELEASED YET", false);
+          let cnt = 0;
+          allProdPairs.forEach(({ c, p }) => {
+            if (p.recalled || p.status === "recalled" || p.status === "discontinued") {
+              p.recalled = false;
+              p.status = "active";
+              p.score = Math.max(Number(p.score) || 0, 82);
+              p.hype = Math.max(Number(p.hype) || 0, 75);
+              p.loyalty = Math.max(Number(p.loyalty) || 0, 80);
+              p.annualRev = Math.max(Number(p.annualRev) || 0, Math.round((Number(c.revenue) || 1e6) * 0.18));
+              p.lifetimeRev = Math.max(Number(p.lifetimeRev) || 0, p.annualRev);
+              recalc(c);
+              cnt++;
+            }
+          });
+          if (!cnt) return toast("ALL PRODUCTS ARE ALREADY ACTIVE", false);
+          markTitanDirty();
+          refreshGame();
+          render();
+          toast(`FIXED & REVIVED ${cnt} PRODUCT${cnt === 1 ? "" : "S"}`);
+        },
+        "on",
+      );
+      mkBtn(gp, "PRODUCT REV ×10", () => {
+        const activePairs = allProdPairs.filter(({ p }) => p.status !== "discontinued");
+        if (!activePairs.length) return toast("NO ACTIVE PRODUCTS", false);
+        activePairs.forEach(({ c, p }) => {
+          const oldR = Math.max(Number(p.annualRev) || 1e5, 1e5);
+          const newR = Math.round(oldR * 10);
+          p.annualRev = newR;
+          p.lifetimeRev = (Number(p.lifetimeRev) || 0) + (newR - oldR);
+          c.revenue = Math.round((Number(c.revenue) || 0) + (newR - oldR));
+          recalc(c);
+        });
+        markTitanDirty();
+        refreshGame();
+        render();
+        toast(`MULTIPLIED REVENUE ×10 FOR ${activePairs.length} PRODUCT${activePairs.length === 1 ? "" : "S"}`);
+      }, "warn");
+      mkBtn(gp, "NEXT-GEN +1 ALL", () => {
+        const activePairs = allProdPairs.filter(({ p }) => p.status !== "discontinued");
+        if (!activePairs.length) return toast("NO ACTIVE PRODUCTS", false);
+        activePairs.forEach(({ c, p }) => {
+          p.gen = (Number(p.gen) || 1) + 1;
+          p.score = Math.min(100, (Number(p.score) || 70) + 10);
+          p.hype = 100;
+          p.loyalty = 100;
+          const base = Math.max(Number(p.annualRev) || 1e5, 1e5);
+          p.annualRev = Math.round(base * 1.25);
+          p.lifetimeRev = (Number(p.lifetimeRev) || 0) + Math.round(base * 0.25);
+          recalc(c);
+        });
+        markTitanDirty();
+        refreshGame();
+        render();
+        toast(`UPGRADED ${activePairs.length} PRODUCT${activePairs.length === 1 ? "" : "S"} TO NEXT GEN`);
+      });
+      mkBtn(gp, "MAX SCORE/HYPE/LOY", () => {
+        const activePairs = allProdPairs.filter(({ p }) => p.status !== "discontinued");
+        if (!activePairs.length) return toast("NO ACTIVE PRODUCTS", false);
+        activePairs.forEach(({ c, p }) => { maxProdStats(p); recalc(c); });
+        markTitanDirty();
+        refreshGame();
+        render();
+        toast("ALL ACTIVE PRODUCTS MAXED (100/100/100)");
+      });
+      mkBtn(gp, "RESET PROD COOLDOWNS", () => {
+        if (!allProdPairs.length) return toast("NO PRODUCTS RELEASED YET", false);
+        allProdPairs.forEach(({ p }) => resetProdDid(p));
+        markTitanDirty();
+        refreshGame();
+        render();
+        toast("ALL PRODUCT ACTION COOLDOWNS RESET");
+      });
+      body.appendChild(gp);
+
       if (tcos.length) {
         sec(body, "Your Titan Companies");
         const list = el("div", "um-list");
         tcos.forEach((c) => {
+          const pCnt = Array.isArray(c.products) ? c.products.length : 0;
           const item = el("div", "um-item");
           const left = el("div");
-          left.innerHTML = `<strong>${esc(c.name)}</strong> ${c.stage >= 5 ? `<span class="um-badge">${esc(c.ticker || "IPO")}</span>` : ""}<div class="um-meta">Val ${fmtShort(c.valuation)} · Eq ${(Number(c.equity) || 0).toFixed(1)}% · Heat ${Math.round(c.heat || 0)}${c.ousted ? " · OUSTED" : ""}</div>`;
+          left.innerHTML = `<strong>${esc(c.name)}</strong> ${c.stage >= 5 ? `<span class="um-badge">${esc(c.ticker || "IPO")}</span>` : ""}<div class="um-meta">Val ${fmtShort(c.valuation)} · Eq ${(Number(c.equity) || 0).toFixed(1)}% · ${pCnt} Prod · Heat ${Math.round(c.heat || 0)}${c.ousted ? " · OUSTED" : ""}</div>`;
           const right = el("div", "um-right");
           const gb = el("button", "um-mini on", "GOD");
           gb.type = "button";
           gb.addEventListener("click", () => {
             godTitanCo(c);
+            markTitanDirty();
             refreshGame();
             render();
             toast(`GOD MODE: ${c.name}`);
           });
+          if (typeof tf.openProducts === "function") {
+            const pb = el("button", "um-mini", "PROD");
+            pb.type = "button";
+            pb.addEventListener("click", () => {
+              closePanel();
+              tf.openProducts(c.id);
+            });
+            right.appendChild(pb);
+          }
           const ob = el("button", "um-mini", "OPEN");
           ob.type = "button";
           ob.addEventListener("click", () => {
@@ -31016,6 +31166,52 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
           list.appendChild(item);
         });
         body.appendChild(list);
+
+        if (allProdPairs.length) {
+          sec(body, `Your Products (${allProdPairs.length})`);
+          const plist = el("div", "um-list");
+          allProdPairs
+            .slice()
+            .sort((a, b) => {
+              const ad = a.p.status === "discontinued" ? 1 : 0;
+              const bd = b.p.status === "discontinued" ? 1 : 0;
+              if (ad !== bd) return ad - bd;
+              return (Number(b.p.annualRev) || 0) - (Number(a.p.annualRev) || 0);
+            })
+            .slice(0, 20)
+            .forEach(({ c, p }) => {
+              const isSun = p.status === "discontinued";
+              const isRec = p.recalled || p.status === "recalled";
+              const statusTxt = isSun ? " · DISCONTINUED" : isRec ? " · RECALLED" : "";
+              const genTxt = (Number(p.gen) || 1) > 1 ? ` Gen ${p.gen}` : "";
+              const item = el("div", "um-item");
+              const left = el("div");
+              left.innerHTML = `<strong>${esc(p.name)}${genTxt}</strong><div class="um-meta">${esc(c.name)} · Rev ${fmtShort(p.annualRev || 0)} · Score ${Math.round(p.score || 0)}/100${statusTxt}</div>`;
+              const right = el("div", "um-right");
+              const mb = el("button", "um-mini on", "MAX");
+              mb.type = "button";
+              mb.addEventListener("click", () => {
+                godTitanProduct(c, p, true);
+                markTitanDirty();
+                refreshGame();
+                render();
+                toast(`MAXED: ${p.name}`);
+              });
+              right.appendChild(mb);
+              if (typeof tf.openProductDetail === "function") {
+                const ob = el("button", "um-mini", "OPEN");
+                ob.type = "button";
+                ob.addEventListener("click", () => {
+                  closePanel();
+                  tf.openProductDetail(c.id, p.id);
+                });
+                right.appendChild(ob);
+              }
+              item.append(left, right);
+              plist.appendChild(item);
+            });
+          body.appendChild(plist);
+        }
       } else {
         note(body, "No Titan companies founded yet. Tap OPEN above to launch one in Aerospace, EV, Social, Cloud & AI, Biotech, or Hardware.");
       }
@@ -33414,8 +33610,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.17.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.17.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.17.2',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.17.2',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
