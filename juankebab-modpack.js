@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.15.0 — Removed Exes Expanded Mod + Cleaner Acting & Titan UI. */
+/* JuanKebab Modpack v3.15.1 — Hotel & Resort Empire Cheats (BIZ -> HOTEL) + v3.15 Cleanup. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -25841,7 +25841,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.15.0";
+  const VERSION = "3.15.1";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -29350,7 +29350,25 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     const totalStake = cos.reduce((acc, c) => acc + bizCoValue(c), 0);
     const ecoVal = e && typeof e.eco === "number" ? e.eco : 1;
     const strip = el("div", "um-strip");
-    if (sub === "TITAN") {
+    if (sub === "HOTEL") {
+      const hf = window.FL_HOTEL;
+      const hs = hf && typeof hf.state === "function" ? hf.state() : s.hotel;
+      const co = hs && hs.co ? hs.co : null;
+      const hotels = hs && Array.isArray(hs.hotels) ? hs.hotels : [];
+      const debt = co && Array.isArray(co.loans) ? co.loans.reduce((a, l) => a + Math.max(0, Number(l.balance) || 0), 0) : 0;
+      const coVal = hf && typeof hf.companyValue === "function" ? hf.companyValue() : 0;
+      const repVal = co ? Math.round(Number(co.rep) || 0) : 0;
+      strip.innerHTML = `<span><strong>${hotels.length} HOTEL${hotels.length === 1 ? "" : "S"}</strong> · ${coVal > 0 ? `VAL ${fmtShort(coVal)} · ` : ""}REP ${repVal}${debt > 0 ? ` · DEBT ${fmtShort(debt)}` : ""}</span>`;
+      if (hf && typeof hf.open === "function") {
+        const ob = el("button", "um-mini", "OPEN");
+        ob.type = "button";
+        ob.addEventListener("click", () => {
+          closePanel();
+          hf.open();
+        });
+        strip.appendChild(ob);
+      }
+    } else if (sub === "TITAN") {
       const tf = window.FL_TITAN;
       const ts = tf && typeof tf.state === "function" ? tf.state() : s.jkTitan;
       const tcos = ts && Array.isArray(ts.companies) ? ts.companies : [];
@@ -29866,6 +29884,237 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         body.appendChild(list);
       } else {
         note(body, "No Titan companies founded yet. Tap OPEN above to launch one in Aerospace, EV, Social, Cloud & AI, Biotech, or Hardware.");
+      }
+    } else if (sub === "HOTEL") {
+      const hf = window.FL_HOTEL;
+      const hs = hf && typeof hf.state === "function" ? hf.state() : s.hotel;
+      if (!hs || !hf) {
+        note(body, "Hotel & Resort Empire pack is not loaded yet. Enable it in Content Packs, then reopen this tab.");
+        return;
+      }
+      const co = hs.co || null;
+      const hotels = Array.isArray(hs.hotels) ? hs.hotels : [];
+      const market = Array.isArray(hs.market) ? hs.market : [];
+      const svcKeys = hf.SERVICE_KEYS || ["restaurant", "pool", "spa", "gym", "beach", "events", "kids", "transport"];
+      const execDefs = hf.EXECS || {
+        coo: { name: "Chief Operating Officer" },
+        cfo: { name: "Chief Financial Officer" },
+        cbo: { name: "Chief Brand Officer" },
+        cdo: { name: "Chief Development Officer" },
+      };
+      const awardDefs = hf.AWARD_DEFS || {
+        five_star: "Five-Star Hotel Rating",
+        hotel_of_year: "Hotel of the Year",
+        best_luxury: "Best Luxury Resort",
+        best_boutique: "World's Best Boutique Hotel",
+        best_family: "Best Family Resort",
+        leading_brand: "World's Leading Hotel Brand",
+      };
+      const saveHotel = () => {
+        try { window.Engine?.Storage?.markDirty?.("hotel-empire"); } catch {}
+        try {
+          if (typeof window.blSaveLife === "function") window.blSaveLife(true);
+          else if (typeof saveLife === "function") saveLife(true);
+        } catch {}
+      };
+      const maxSingleHotel = (h) => {
+        h.condition = 100;
+        h.staffing = "premium";
+        h.services = h.services || {};
+        svcKeys.forEach((k) => { h.services[k] = 3; });
+        h.mods = [];
+        h.events = [];
+        if (h.last && typeof h.last === "object") {
+          h.last.sat = 100;
+          h.last.stars = 5;
+        }
+      };
+
+      sec(body, "Hotel Empire Bulk Cheats");
+      const hg1 = el("div", "um-grid");
+      mkBtn(
+        hg1,
+        "GOD ALL HOTELS",
+        () => {
+          if (!co && !hotels.length) return toast("FOUND A HOTEL COMPANY FIRST", false);
+          hotels.forEach(maxSingleHotel);
+          if (co) {
+            co.rep = 100;
+            co.marketing = 3;
+            co.loans = [];
+            co.mods = [];
+            co.events = [];
+          }
+          saveHotel();
+          refreshGame();
+          render();
+          toast(`GOD MODE APPLIED TO ${hotels.length} HOTEL${hotels.length === 1 ? "" : "S"}`);
+        },
+        "primary",
+      );
+      mkBtn(
+        hg1,
+        "MAX REPUTATION & MKTG",
+        () => {
+          if (!co) return toast("NO HOTEL COMPANY YET", false);
+          co.rep = 100;
+          co.marketing = 3;
+          saveHotel();
+          refreshGame();
+          render();
+          toast("REPUTATION 100 & MAX MARKETING");
+        },
+        "on",
+      );
+      mkBtn(hg1, "RENOVATE & MAX SERVICES", () => {
+        if (!hotels.length) return toast("NO HOTELS OWNED YET", false);
+        hotels.forEach((h) => {
+          h.condition = 100;
+          h.services = h.services || {};
+          svcKeys.forEach((k) => { h.services[k] = 3; });
+        });
+        saveHotel();
+        refreshGame();
+        render();
+        toast(`MAXED CONDITION & SERVICES (${hotels.length})`);
+      });
+      mkBtn(hg1, "CLEAR ALL LOANS", () => {
+        if (!co) return toast("NO HOTEL COMPANY YET", false);
+        const cleared = (co.loans || []).length;
+        co.loans = [];
+        saveHotel();
+        refreshGame();
+        render();
+        toast(cleared ? `CLEARED ${cleared} HOTEL LOAN${cleared === 1 ? "" : "S"}` : "NO ACTIVE LOANS");
+      });
+      body.appendChild(hg1);
+
+      sec(body, "Execs, Market & Awards");
+      const hg2 = el("div", "um-grid");
+      mkBtn(hg2, "HIRE ALL EXECS ($1/YR)", () => {
+        if (!co) return toast("NO HOTEL COMPANY YET", false);
+        co.execs = Array.isArray(co.execs) ? co.execs : [];
+        const yr = (Number(s.birthYear) || 2000) + (Number(s.age) || 25);
+        const names = ["E. Vance", "L. Martinez", "S. Okafor", "R. Haddad"];
+        Object.keys(execDefs).forEach((role, idx) => {
+          let ex = co.execs.find((e) => e && e.role === role);
+          if (!ex) {
+            ex = { role, name: names[idx % names.length], salary: 1, since: yr };
+            co.execs.push(ex);
+          } else {
+            ex.salary = 1;
+          }
+        });
+        saveHotel();
+        refreshGame();
+        render();
+        toast("ALL 4 C-SUITE EXECS HIRED ($1/YR)");
+      });
+      mkBtn(hg2, "PREMIUM STAFFING ALL", () => {
+        if (!hotels.length) return toast("NO HOTELS OWNED YET", false);
+        hotels.forEach((h) => { h.staffing = "premium"; });
+        saveHotel();
+        refreshGame();
+        render();
+        toast("ALL HOTELS SET TO PREMIUM STAFF");
+      });
+      mkBtn(hg2, "MARKET DEALS TO $1", () => {
+        if (!market.length) return toast("NO HOTELS FOR SALE", false);
+        market.forEach((l) => {
+          l.asking = 1;
+          l.hiddenDebt = 0;
+          l.motivation = 1;
+          l.investigated = true;
+        });
+        saveHotel();
+        refreshGame();
+        render();
+        toast(`${market.length} HOTEL LISTING${market.length === 1 ? "" : "S"} SET TO $1`);
+      });
+      mkBtn(hg2, "REFRESH MARKET", () => {
+        if (typeof hf.refreshMarket === "function") {
+          hf.refreshMarket(undefined, true);
+          saveHotel();
+          refreshGame();
+          render();
+          toast("HOTEL MARKET REFRESHED");
+        } else {
+          toast("REFRESH UNAVAILABLE", false);
+        }
+      });
+      mkBtn(
+        hg2,
+        "UNLOCK ALL 6 AWARDS",
+        () => {
+          if (!co) return toast("NO HOTEL COMPANY YET", false);
+          co.awards = Array.isArray(co.awards) ? co.awards : [];
+          const yr = (Number(s.birthYear) || 2000) + (Number(s.age) || 25);
+          const best = hotels[0] || null;
+          let added = 0;
+          Object.keys(awardDefs).forEach((key) => {
+            if (!co.awards.some((a) => a && a.key === key && a.year === yr)) {
+              co.awards.unshift({
+                year: yr,
+                key,
+                name: awardDefs[key],
+                hotelId: best ? best.id : null,
+                hotelName: best ? best.name : co.name,
+              });
+              added++;
+            }
+          });
+          if (co.awards.length > 40) co.awards.length = 40;
+          saveHotel();
+          refreshGame();
+          render();
+          toast(added ? `UNLOCKED ${added} HOTEL AWARD${added === 1 ? "" : "S"}` : "ALL AWARDS HELD FOR THIS YEAR");
+        },
+        "on",
+      );
+      mkBtn(hg2, "FORCE YEAR TICK", () => {
+        if (typeof hf.tick !== "function") return toast("TICK UNAVAILABLE", false);
+        hf.tick(true);
+        saveHotel();
+        refreshGame();
+        render();
+        toast("HOTEL YEAR TICK EXECUTED");
+      });
+      body.appendChild(hg2);
+
+      sec(body, `Owned Hotels (${hotels.length})`);
+      if (hotels.length) {
+        const list = el("div", "um-list");
+        hotels.forEach((h) => {
+          const rooms = typeof hf.totalRooms === "function" ? hf.totalRooms(h) : 0;
+          const stars = h.last && h.last.stars ? `${h.last.stars}★` : "";
+          const sat = h.last && h.last.sat != null ? ` · Sat ${Math.round(h.last.sat)}` : "";
+          const item = el("div", "um-item");
+          const left = el("div");
+          left.innerHTML = `<strong>${esc(h.name || "Hotel")}</strong> ${stars ? `<span class="um-badge">${stars}</span>` : ""}<div class="um-meta">${esc(h.city || "")} · ${esc(h.type || "")}${rooms ? ` · ${rooms} rms` : ""} · Cond ${Math.round(h.condition || 0)}${sat}</div>`;
+          const right = el("div", "um-right");
+          const mb = el("button", "um-mini on", "MAX");
+          mb.type = "button";
+          mb.addEventListener("click", () => {
+            maxSingleHotel(h);
+            saveHotel();
+            refreshGame();
+            render();
+            toast(`MAXED: ${h.name}`);
+          });
+          const ob = el("button", "um-mini", "OPEN");
+          ob.type = "button";
+          ob.addEventListener("click", () => {
+            closePanel();
+            if (typeof hf.screenHotel === "function") hf.screenHotel(h.id);
+            else hf.open();
+          });
+          right.append(mb, ob);
+          item.append(left, right);
+          list.appendChild(item);
+        });
+        body.appendChild(list);
+      } else {
+        note(body, co ? `Company "${co.name}" has no hotels yet. Tap OPEN above or set MARKET DEALS TO $1 to grab one cheap.` : "No hotel company founded yet. Tap OPEN above to launch your hotel & resort empire.");
       }
     }
   }
@@ -30942,7 +31191,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     FOOTBALL: ["STATS", "MATCH", "CLUB", "CAREER"],
     NBA: ["STATS", "TEAM & DEAL", "TROPHIES"],
     INVEST: ["INSIDER", "MARKET", "SHIELD"],
-    BIZ: ["EMPIRE", "MARKET", "TITAN"],
+    BIZ: ["EMPIRE", "MARKET", "TITAN", "HOTEL"],
     LIFE: ["CHAR", "PEOPLE", "ACTING", "CELEB", "MONEY", "ASSETS", "CAREERS", "EDU", "LICENSES", "SCREENS"],
     RULES: ["ODDS", "HIRING", "EVENTS"],
     DATA: ["SEARCH", "SAVES"],
@@ -31619,6 +31868,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       openNBA: () => openPanel("NBA"),
       openBiz: () => openPanel("BIZ"),
       openTitan: () => openPanel("BIZ", "TITAN"),
+      openHotel: () => openPanel("BIZ", "HOTEL"),
       openCasino: () => openPanel("CASINO"),
       openInvest: () => openPanel("INVEST"),
     };
@@ -32030,8 +32280,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.15.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.15.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.15.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.15.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
