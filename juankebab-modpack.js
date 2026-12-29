@@ -1,4 +1,4 @@
-/* JuanKebab Modpack v3.15.1 — Hotel & Resort Empire Cheats (BIZ -> HOTEL) + v3.15 Cleanup. */
+/* JuanKebab Modpack v3.16.0 — Real-World Acting Catalog (IDB + Anti-Repeat) & Real Character Names. */
 (()=>{
 'use strict';
 if(window.__juanKebabModpackLoaded)return;
@@ -14225,7 +14225,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   }
 })();
 } catch(e){errors.push({name:currentModule,error:String(e)});console.error('[JuanKebab Modpack load]',currentModule,e);} finally { delete window.__JK_REGISTER_HELPER; }
-// SOURCE: acting-ext.js (v1.1.3 - Acting Career Extended Real-World Edition + Job/Queue Fixes)
+// SOURCE: acting-ext.js (v1.2.0 - Real-World Catalog + IndexedDB Cache + Anti-Repeat + Real Character Names)
 currentModule='acting-ext.js';
 try {
 window.__JK_REGISTER_HELPER = (m) => collector.register(m);
@@ -14245,8 +14245,136 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   if (window.__jkActingExtInit) return;
   window.__jkActingExtInit = true;
 
-  const VERSION = "1.1.3";
+  const VERSION = "1.2.0";
   const STYLE_ID = "jkActingExtCss";
+  const CATALOG_URL =
+    window.__JK_ACTING_CATALOG_URL ||
+    "https://raw.githubusercontent.com/rafitojuan/nabloolife-mod-collection/main/acting-catalog.json";
+  const CATALOG_DB_NAME = "jk-acting-catalog";
+  const CATALOG_STORE = "catalog";
+  const CATALOG_CACHE_KEY = "latest";
+  const CATALOG_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+  const CATALOG_FETCH_TIMEOUT_MS = 8000;
+  const USED_HISTORY_CAP = 2500;
+
+  let remoteCatalog = null; // { version, tv: [], movies: [] }
+  let catalogSource = "builtin"; // "builtin" | "idb" | "network"
+  let catalogDbPromise = null;
+  let catalogLoadPromise = null;
+
+  function openCatalogDB() {
+    if (catalogDbPromise) return catalogDbPromise;
+    catalogDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") return reject(new Error("IndexedDB unavailable"));
+      let settled = false;
+      const done = (ok, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        ok ? resolve(val) : reject(val);
+      };
+      const timer = setTimeout(() => {
+        catalogDbPromise = null;
+        done(false, new Error("IndexedDB open timeout"));
+      }, 2000);
+      try {
+        const req = indexedDB.open(CATALOG_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(CATALOG_STORE)) db.createObjectStore(CATALOG_STORE);
+        };
+        req.onsuccess = () => done(true, req.result);
+        req.onerror = () => {
+          catalogDbPromise = null;
+          done(false, req.error || new Error("IndexedDB error"));
+        };
+        req.onblocked = () => {
+          catalogDbPromise = null;
+          done(false, new Error("IndexedDB blocked"));
+        };
+      } catch (e) {
+        catalogDbPromise = null;
+        done(false, e);
+      }
+    });
+    return catalogDbPromise;
+  }
+
+  async function readCatalogCache() {
+    try {
+      const db = await openCatalogDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CATALOG_STORE, "readonly");
+        const req = tx.objectStore(CATALOG_STORE).get(CATALOG_CACHE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function writeCatalogCache(entry) {
+    try {
+      const db = await openCatalogDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CATALOG_STORE, "readwrite");
+        tx.objectStore(CATALOG_STORE).put(entry, CATALOG_CACHE_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  function isValidCatalog(data) {
+    return !!(data && typeof data === "object" && Array.isArray(data.tv) && Array.isArray(data.movies));
+  }
+
+  function ensureCatalogLoaded(force) {
+    if (catalogLoadPromise && !force) return catalogLoadPromise;
+    catalogLoadPromise = (async () => {
+      let cached = await readCatalogCache();
+      if (cached && isValidCatalog(cached.data)) {
+        remoteCatalog = cached.data;
+        catalogSource = "idb";
+      }
+      const isFresh = cached && typeof cached.savedAt === "number" && Date.now() - cached.savedAt < CATALOG_REFRESH_MS;
+      if (!force && isFresh && remoteCatalog) {
+        return { source: catalogSource, tv: remoteCatalog.tv.length, movies: remoteCatalog.movies.length };
+      }
+      if (typeof fetch !== "function") {
+        return { source: catalogSource, tv: remoteCatalog?.tv?.length || 0, movies: remoteCatalog?.movies?.length || 0 };
+      }
+      let timer = null;
+      try {
+        const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+        if (ctrl) timer = setTimeout(() => ctrl.abort(), CATALOG_FETCH_TIMEOUT_MS);
+        const res = await fetch(CATALOG_URL, {
+          cache: force ? "reload" : "default",
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!isValidCatalog(data)) throw new Error("Invalid acting-catalog schema");
+        remoteCatalog = data;
+        catalogSource = "network";
+        await writeCatalogCache({
+          data,
+          version: data.version || "1.0.0",
+          savedAt: Date.now(),
+        });
+        console.log(`[acting-ext] catalog updated: TV=${data.tv.length}, Movies=${data.movies.length}`);
+      } catch (e) {
+        console.warn("[acting-ext] remote catalog unavailable, using", catalogSource, String(e?.message || e));
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      return { source: catalogSource, tv: remoteCatalog?.tv?.length || 0, movies: remoteCatalog?.movies?.length || 0 };
+    })();
+    return catalogLoadPromise;
+  }
 
   // ------------------------------------------------------------------ Verified Assets & Streaming Platform Logos
   const E = (code) => `emoji/${code}.png`;
@@ -14586,6 +14714,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         agentRoster: null,
         tvCatalog: null,
         movieCatalog: null,
+        usedTvTitles: [],
+        usedMovieTitles: [],
         pitches: { age: -1, n: 0 },
         setDays: { age: -1, map: {} },
         agentAct: { age: -1, map: {} },
@@ -14610,6 +14740,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     if (!Array.isArray(x.sequelOffers)) x.sequelOffers = [];
     if (!Array.isArray(x.endorsements)) x.endorsements = [];
     if (!Array.isArray(x.razzies)) x.razzies = [];
+    if (!Array.isArray(x.usedTvTitles)) x.usedTvTitles = [];
+    if (!Array.isArray(x.usedMovieTitles)) x.usedMovieTitles = [];
     if (!x.pitches || typeof x.pitches !== "object") x.pitches = { age: -1, n: 0 };
     if (!x.setDays || typeof x.setDays !== "object") x.setDays = { age: -1, map: {} };
     if (!x.setDays.map || typeof x.setDays.map !== "object") x.setDays.map = {};
@@ -14722,45 +14854,45 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   const REAL_TV_SHOWS = [
     // Netflix
-    { title: "Stranger Things", platform: "Netflix", genre: "Sci-Fi", director: "Matt & Ross Duffer", producer: "Shawn Levy", cast: ["Millie Bobby Brown", "Finn Wolfhard", "Winona Ryder"], eps: 9, seasons: 5, roles: { Lead: "Hawkins Investigator", Recurring: "Lab Researcher", Guest: "Hawkins Local" } },
-    { title: "Squid Game", platform: "Netflix", genre: "Thriller", director: "Hwang Dong-hyuk", producer: "Kim Ji-yeon", cast: ["Lee Jung-jae", "Wi Ha-joon", "Lee Byung-hun"], eps: 8, seasons: 3, roles: { Lead: "Player 118", Recurring: "VIP Observer", Guest: "Front Man Guard" } },
-    { title: "The Crown", platform: "Netflix", genre: "Drama", director: "Peter Morgan", producer: "Suzanne Mackie", cast: ["Olivia Colman", "Imelda Staunton", "Jonathan Pryce"], eps: 10, seasons: 6, roles: { Lead: "Cabinet Minister", Recurring: "Palace Secretary", Guest: "Royal Correspondent" } },
-    { title: "Wednesday", platform: "Netflix", genre: "Mystery", director: "Tim Burton", producer: "Alfred Gough", cast: ["Jenna Ortega", "Catherine Zeta-Jones", "Luis Guzmán"], eps: 8, seasons: 2, roles: { Lead: "Nevermore Prefect", Recurring: "Occult Professor", Guest: "Jericho Deputy" } },
-    { title: "Bridgerton", platform: "Netflix", genre: "Romance", director: "Tom Verica", producer: "Shonda Rhimes", cast: ["Nicola Coughlan", "Jonathan Bailey", "Luke Newton"], eps: 8, seasons: 4, roles: { Lead: "Viscountess / Viscount", Recurring: "Mayfair Debutante", Guest: "Ballroom Envoy" } },
-    { title: "Black Mirror", platform: "Netflix", genre: "Sci-Fi", director: "Charlie Brooker", producer: "Annabel Jones", cast: ["Aaron Paul", "Salma Hayek", "Cristin Milioti"], eps: 6, seasons: 7, roles: { Lead: "AI Architect", Recurring: "Neural Tester", Guest: "Tech Analyst" } },
+    { title: "Stranger Things", platform: "Netflix", genre: "Sci-Fi", director: "Matt & Ross Duffer", producer: "Shawn Levy", cast: ["Millie Bobby Brown", "Finn Wolfhard", "Winona Ryder"], eps: 9, seasons: 5, roles: { Lead: "Eleven", Recurring: "Jim Hopper", Guest: "Mike Wheeler" } },
+    { title: "Squid Game", platform: "Netflix", genre: "Thriller", director: "Hwang Dong-hyuk", producer: "Kim Ji-yeon", cast: ["Lee Jung-jae", "Wi Ha-joon", "Lee Byung-hun"], eps: 8, seasons: 3, roles: { Lead: "Seong Gi-hun", Recurring: "Hwang Jun-ho", Guest: "Front Man" } },
+    { title: "The Crown", platform: "Netflix", genre: "Drama", director: "Peter Morgan", producer: "Suzanne Mackie", cast: ["Olivia Colman", "Imelda Staunton", "Jonathan Pryce"], eps: 10, seasons: 6, roles: { Lead: "Queen Elizabeth II", Recurring: "Prince Philip", Guest: "Winston Churchill" } },
+    { title: "Wednesday", platform: "Netflix", genre: "Mystery", director: "Tim Burton", producer: "Alfred Gough", cast: ["Jenna Ortega", "Catherine Zeta-Jones", "Luis Guzmán"], eps: 8, seasons: 2, roles: { Lead: "Wednesday Addams", Recurring: "Morticia Addams", Guest: "Enid Sinclair" } },
+    { title: "Bridgerton", platform: "Netflix", genre: "Romance", director: "Tom Verica", producer: "Shonda Rhimes", cast: ["Nicola Coughlan", "Jonathan Bailey", "Luke Newton"], eps: 8, seasons: 4, roles: { Lead: "Anthony Bridgerton", Recurring: "Penelope Featherington", Guest: "Colin Bridgerton" } },
+    { title: "Black Mirror", platform: "Netflix", genre: "Sci-Fi", director: "Charlie Brooker", producer: "Annabel Jones", cast: ["Aaron Paul", "Salma Hayek", "Cristin Milioti"], eps: 6, seasons: 7, roles: { Lead: "Nanette Cole", Recurring: "Robert Daly", Guest: "Joan Tait" } },
     // HBO / Max
-    { title: "The Last of Us", platform: "HBO / Max", genre: "Drama", director: "Craig Mazin", producer: "Neil Druckmann", cast: ["Pedro Pascal", "Bella Ramsey", "Gabriel Luna"], eps: 9, seasons: 2, roles: { Lead: "Firefly Commander", Recurring: "Jackson Scout", Guest: "FEDRA Officer" } },
-    { title: "Succession", platform: "HBO / Max", genre: "Drama", director: "Mark Mylod", producer: "Jesse Armstrong", cast: ["Brian Cox", "Jeremy Strong", "Sarah Snook"], eps: 10, seasons: 4, roles: { Lead: "Waystar Board Rival", Recurring: "M&A Counsel", Guest: "Financial Anchor" } },
-    { title: "House of the Dragon", platform: "HBO / Max", genre: "Fantasy", director: "Ryan Condal", producer: "George R.R. Martin", cast: ["Matt Smith", "Emma D'Arcy", "Olivia Cooke"], eps: 10, seasons: 3, roles: { Lead: "House Velaryon Heir", Recurring: "Small Council Lord", Guest: "Kingsguard Knight" } },
-    { title: "The White Lotus", platform: "HBO / Max", genre: "Comedy", director: "Mike White", producer: "David Bernad", cast: ["Jennifer Coolidge", "Aubrey Plaza", "Walton Goggins"], eps: 8, seasons: 3, roles: { Lead: "Resort VIP Guest", Recurring: "Hotel Concierge", Guest: "Yacht Captain" } },
-    { title: "Euphoria", platform: "HBO / Max", genre: "Drama", director: "Sam Levinson", producer: "Kevin Turen", cast: ["Zendaya", "Sydney Sweeney", "Jacob Elordi"], eps: 8, seasons: 3, roles: { Lead: "East Highland Senior", Recurring: "Music Producer", Guest: "Club Promoter" } },
+    { title: "The Last of Us", platform: "HBO / Max", genre: "Drama", director: "Craig Mazin", producer: "Neil Druckmann", cast: ["Pedro Pascal", "Bella Ramsey", "Gabriel Luna"], eps: 9, seasons: 2, roles: { Lead: "Joel Miller", Recurring: "Ellie Williams", Guest: "Tommy Miller" } },
+    { title: "Succession", platform: "HBO / Max", genre: "Drama", director: "Mark Mylod", producer: "Jesse Armstrong", cast: ["Brian Cox", "Jeremy Strong", "Sarah Snook"], eps: 10, seasons: 4, roles: { Lead: "Kendall Roy", Recurring: "Shiv Roy", Guest: "Logan Roy" } },
+    { title: "House of the Dragon", platform: "HBO / Max", genre: "Fantasy", director: "Ryan Condal", producer: "George R.R. Martin", cast: ["Matt Smith", "Emma D'Arcy", "Olivia Cooke"], eps: 10, seasons: 3, roles: { Lead: "Daemon Targaryen", Recurring: "Rhaenyra Targaryen", Guest: "Alicent Hightower" } },
+    { title: "The White Lotus", platform: "HBO / Max", genre: "Comedy", director: "Mike White", producer: "David Bernad", cast: ["Jennifer Coolidge", "Aubrey Plaza", "Walton Goggins"], eps: 8, seasons: 3, roles: { Lead: "Tanya McQuoid", Recurring: "Harper Spiller", Guest: "Rick Hatchett" } },
+    { title: "Euphoria", platform: "HBO / Max", genre: "Drama", director: "Sam Levinson", producer: "Kevin Turen", cast: ["Zendaya", "Sydney Sweeney", "Jacob Elordi"], eps: 8, seasons: 3, roles: { Lead: "Rue Bennett", Recurring: "Cassie Howard", Guest: "Nate Jacobs" } },
     // Prime Video
-    { title: "The Boys", platform: "Prime Video", genre: "Action", director: "Eric Kripke", producer: "Seth Rogen", cast: ["Karl Urban", "Antony Starr", "Erin Moriarty"], eps: 8, seasons: 5, roles: { Lead: "New Member of The Seven", Recurring: "Vought Executive", Guest: "CIA Operative" } },
-    { title: "Fallout", platform: "Prime Video", genre: "Sci-Fi", director: "Jonathan Nolan", producer: "Lisa Joy", cast: ["Ella Purnell", "Walton Goggins", "Aaron Moten"], eps: 8, seasons: 2, roles: { Lead: "Vault 33 Wanderer", Recurring: "Brotherhood Paladin", Guest: "Wasteland Trader" } },
-    { title: "Reacher", platform: "Prime Video", genre: "Action", director: "Nick Santora", producer: "Don Granger", cast: ["Alan Ritchson", "Maria Sten", "Serinda Swan"], eps: 8, seasons: 3, roles: { Lead: "Special Investigator", Recurring: "Federal Agent", Guest: "Small-Town Sheriff" } },
+    { title: "The Boys", platform: "Prime Video", genre: "Action", director: "Eric Kripke", producer: "Seth Rogen", cast: ["Karl Urban", "Antony Starr", "Erin Moriarty"], eps: 8, seasons: 5, roles: { Lead: "Billy Butcher", Recurring: "Homelander", Guest: "Starlight" } },
+    { title: "Fallout", platform: "Prime Video", genre: "Sci-Fi", director: "Jonathan Nolan", producer: "Lisa Joy", cast: ["Ella Purnell", "Walton Goggins", "Aaron Moten"], eps: 8, seasons: 2, roles: { Lead: "Lucy MacLean", Recurring: "The Ghoul", Guest: "Maximus" } },
+    { title: "Reacher", platform: "Prime Video", genre: "Action", director: "Nick Santora", producer: "Don Granger", cast: ["Alan Ritchson", "Maria Sten", "Serinda Swan"], eps: 8, seasons: 3, roles: { Lead: "Jack Reacher", Recurring: "Frances Neagley", Guest: "Karla Dixon" } },
     // Apple TV+
-    { title: "Severance", platform: "Apple TV+", genre: "Thriller", director: "Ben Stiller", producer: "Dan Erickson", cast: ["Adam Scott", "Britt Lower", "John Turturro"], eps: 10, seasons: 2, roles: { Lead: "Lumon MDR Lead", Recurring: "Wellness Director", Guest: "Board Liaison" } },
-    { title: "Ted Lasso", platform: "Apple TV+", genre: "Comedy", director: "Declan Lowney", producer: "Bill Lawrence", cast: ["Jason Sudeikis", "Hannah Waddingham", "Brett Goldstein"], eps: 12, seasons: 4, roles: { Lead: "AFC Richmond Star", Recurring: "Sports Journalist", Guest: "Rival Club Manager" } },
-    { title: "Slow Horses", platform: "Apple TV+", genre: "Mystery", director: "James Hawes", producer: "Graham Yost", cast: ["Gary Oldman", "Jack Lowden", "Kristin Scott Thomas"], eps: 6, seasons: 5, roles: { Lead: "Slough House Agent", Recurring: "MI5 Handler", Guest: "Home Office Aide" } },
+    { title: "Severance", platform: "Apple TV+", genre: "Thriller", director: "Ben Stiller", producer: "Dan Erickson", cast: ["Adam Scott", "Britt Lower", "John Turturro"], eps: 10, seasons: 2, roles: { Lead: "Mark Scout", Recurring: "Helly R.", Guest: "Irving Bailiff" } },
+    { title: "Ted Lasso", platform: "Apple TV+", genre: "Comedy", director: "Declan Lowney", producer: "Bill Lawrence", cast: ["Jason Sudeikis", "Hannah Waddingham", "Brett Goldstein"], eps: 12, seasons: 4, roles: { Lead: "Ted Lasso", Recurring: "Rebecca Welton", Guest: "Roy Kent" } },
+    { title: "Slow Horses", platform: "Apple TV+", genre: "Mystery", director: "James Hawes", producer: "Graham Yost", cast: ["Gary Oldman", "Jack Lowden", "Kristin Scott Thomas"], eps: 6, seasons: 5, roles: { Lead: "Jackson Lamb", Recurring: "River Cartwright", Guest: "Diana Taverner" } },
     // Disney+
-    { title: "The Mandalorian", platform: "Disney+", genre: "Sci-Fi", director: "Jon Favreau", producer: "Kathleen Kennedy", cast: ["Pedro Pascal", "Katee Sackhoff", "Giancarlo Esposito"], eps: 8, seasons: 4, roles: { Lead: "Mandalorian Bounty Hunter", Recurring: "New Republic Pilot", Guest: "Cantina Informant" } },
-    { title: "Andor", platform: "Disney+", genre: "Sci-Fi", director: "Tony Gilroy", producer: "Sanne Wohlenberg", cast: ["Diego Luna", "Stellan Skarsgård", "Genevieve O'Reilly"], eps: 12, seasons: 2, roles: { Lead: "Rebel Cell Leader", Recurring: "ISB Supervisor", Guest: "Coruscant Senator" } },
-    { title: "Loki", platform: "Disney+", genre: "Fantasy", director: "Justin Benson", producer: "Kevin Feige", cast: ["Tom Hiddleston", "Owen Wilson", "Sophia Di Martino"], eps: 6, seasons: 2, roles: { Lead: "Timeline Variant", Recurring: "TVA Analyst", Guest: "Chrono Hunter" } },
+    { title: "The Mandalorian", platform: "Disney+", genre: "Sci-Fi", director: "Jon Favreau", producer: "Kathleen Kennedy", cast: ["Pedro Pascal", "Katee Sackhoff", "Giancarlo Esposito"], eps: 8, seasons: 4, roles: { Lead: "Din Djarin", Recurring: "Bo-Katan Kryze", Guest: "Moff Gideon" } },
+    { title: "Andor", platform: "Disney+", genre: "Sci-Fi", director: "Tony Gilroy", producer: "Sanne Wohlenberg", cast: ["Diego Luna", "Stellan Skarsgård", "Genevieve O'Reilly"], eps: 12, seasons: 2, roles: { Lead: "Cassian Andor", Recurring: "Luthen Rael", Guest: "Mon Mothma" } },
+    { title: "Loki", platform: "Disney+", genre: "Fantasy", director: "Justin Benson", producer: "Kevin Feige", cast: ["Tom Hiddleston", "Owen Wilson", "Sophia Di Martino"], eps: 6, seasons: 2, roles: { Lead: "Loki", Recurring: "Mobius M. Mobius", Guest: "Sylvie" } },
     // Hulu / FX
-    { title: "The Bear", platform: "Hulu", genre: "Drama", director: "Christopher Storer", producer: "Joanna Calo", cast: ["Jeremy Allen White", "Ayo Edebiri", "Ebon Moss-Bachrach"], eps: 10, seasons: 4, roles: { Lead: "Michelin Sous Chef", Recurring: "Food Critic", Guest: "Chicago Investor" } },
-    { title: "Shōgun", platform: "FX", genre: "Drama", director: "Jonathan van Tulleken", producer: "Rachel Kondo", cast: ["Hiroyuki Sanada", "Anna Sawai", "Cosmo Jarvis"], eps: 10, seasons: 2, roles: { Lead: "Samurai Strategist", Recurring: "Portuguese Envoy", Guest: "Imperial Messenger" } },
-    { title: "Only Murders in the Building", platform: "Hulu", genre: "Comedy", director: "John Hoffman", producer: "Dan Fogelman", cast: ["Steve Martin", "Martin Short", "Selena Gomez"], eps: 10, seasons: 5, roles: { Lead: "Arconia Suspect", Recurring: "Broadway Producer", Guest: "NYPD Detective" } },
+    { title: "The Bear", platform: "Hulu", genre: "Drama", director: "Christopher Storer", producer: "Joanna Calo", cast: ["Jeremy Allen White", "Ayo Edebiri", "Ebon Moss-Bachrach"], eps: 10, seasons: 4, roles: { Lead: "Carmy Berzatto", Recurring: "Sydney Adamu", Guest: "Richie Jerimovich" } },
+    { title: "Shōgun", platform: "FX", genre: "Drama", director: "Jonathan van Tulleken", producer: "Rachel Kondo", cast: ["Hiroyuki Sanada", "Anna Sawai", "Cosmo Jarvis"], eps: 10, seasons: 2, roles: { Lead: "Lord Yoshii Toranaga", Recurring: "Toda Mariko", Guest: "John Blackthorne" } },
+    { title: "Only Murders in the Building", platform: "Hulu", genre: "Comedy", director: "John Hoffman", producer: "Dan Fogelman", cast: ["Steve Martin", "Martin Short", "Selena Gomez"], eps: 10, seasons: 5, roles: { Lead: "Charles-Haden Savage", Recurring: "Oliver Putnam", Guest: "Mabel Mora" } },
     // Network TV
-    { title: "Breaking Bad: El Camino Chronicles", platform: "AMC", genre: "Drama", director: "Vince Gilligan", producer: "Mark Johnson", cast: ["Bryan Cranston", "Aaron Paul", "Bob Odenkirk"], eps: 13, seasons: 1, roles: { Lead: "DEA Task Force Lead", Recurring: "Defense Attorney", Guest: "Albuquerque Chemist" } },
-    { title: "Grey's Anatomy", platform: "ABC", genre: "Drama", director: "Debbie Allen", producer: "Shonda Rhimes", cast: ["Ellen Pompeo", "Chandra Wilson", "James Pickens Jr."], eps: 20, seasons: 22, roles: { Lead: "Attending Neurosurgeon", Recurring: "Surgical Resident", Guest: "ER Paramedic" } },
-    { title: "NCIS", platform: "CBS", genre: "Mystery", director: "Terrence O'Hara", producer: "Steven D. Binder", cast: ["Sean Murray", "Wilmer Valderrama", "Gary Cole"], eps: 22, seasons: 23, roles: { Lead: "NCIS Special Agent", Recurring: "Forensic Specialist", Guest: "Naval Commander" } },
-    { title: "Law & Order", platform: "NBC", genre: "Thriller", director: "Alex Hall", producer: "Dick Wolf", cast: ["Hugh Dancy", "Reid Scott", "Tony Goldwyn"], eps: 22, seasons: 25, roles: { Lead: "Assistant District Attorney", Recurring: "NYPD Homicide Detective", Guest: "Key Witness" } },
-    { title: "Abbott Elementary", platform: "ABC", genre: "Comedy", director: "Randall Einhorn", producer: "Quinta Brunson", cast: ["Quinta Brunson", "Tyler James Williams", "Sheryl Lee Ralph"], eps: 22, seasons: 5, roles: { Lead: "Visiting Superintendent", Recurring: "History Teacher", Guest: "PTA Parent" } },
+    { title: "Breaking Bad: El Camino Chronicles", platform: "AMC", genre: "Drama", director: "Vince Gilligan", producer: "Mark Johnson", cast: ["Bryan Cranston", "Aaron Paul", "Bob Odenkirk"], eps: 13, seasons: 1, roles: { Lead: "Walter White", Recurring: "Jesse Pinkman", Guest: "Saul Goodman" } },
+    { title: "Grey's Anatomy", platform: "ABC", genre: "Drama", director: "Debbie Allen", producer: "Shonda Rhimes", cast: ["Ellen Pompeo", "Chandra Wilson", "James Pickens Jr."], eps: 20, seasons: 22, roles: { Lead: "Meredith Grey", Recurring: "Miranda Bailey", Guest: "Richard Webber" } },
+    { title: "NCIS", platform: "CBS", genre: "Mystery", director: "Terrence O'Hara", producer: "Steven D. Binder", cast: ["Sean Murray", "Wilmer Valderrama", "Gary Cole"], eps: 22, seasons: 23, roles: { Lead: "Timothy McGee", Recurring: "Nick Torres", Guest: "Alden Parker" } },
+    { title: "Law & Order", platform: "NBC", genre: "Thriller", director: "Alex Hall", producer: "Dick Wolf", cast: ["Hugh Dancy", "Reid Scott", "Tony Goldwyn"], eps: 22, seasons: 25, roles: { Lead: "Nolan Price", Recurring: "Vincent Riley", Guest: "Nicholas Baxter" } },
+    { title: "Abbott Elementary", platform: "ABC", genre: "Comedy", director: "Randall Einhorn", producer: "Quinta Brunson", cast: ["Quinta Brunson", "Tyler James Williams", "Sheryl Lee Ralph"], eps: 22, seasons: 5, roles: { Lead: "Janine Teagues", Recurring: "Gregory Eddie", Guest: "Barbara Howard" } },
   ];
 
   const REAL_TV_1800 = [
     { title: "Hamlet at the Lyceum", platform: "Lyceum Theatre", genre: "Drama", director: "Henry Irving", producer: "Bram Stoker", cast: ["Ellen Terry", "Edwin Booth"], eps: 24, seasons: 1, roles: { Lead: "Prince Hamlet / Ophelia", Recurring: "Horatio", Guest: "Royal Herald" } },
-    { title: "La Traviata", platform: "Royal Opera House", genre: "Musical", director: "Giuseppe Verdi", producer: "Augustus Harris", cast: ["Adelina Patti", "Enrico Caruso"], eps: 18, seasons: 1, roles: { Lead: "Principal Soloist", Recurring: "Baron Douphol", Guest: "Chorus Ensemble" } },
+    { title: "La Traviata", platform: "Royal Opera House", genre: "Musical", director: "Giuseppe Verdi", producer: "Augustus Harris", cast: ["Adelina Patti", "Enrico Caruso"], eps: 18, seasons: 1, roles: { Lead: "Violetta Valéry / Alfredo", Recurring: "Baron Douphol", Guest: "Gastone" } },
     { title: "The Importance of Being Earnest", platform: "Broadway Theatre", genre: "Comedy", director: "Oscar Wilde", producer: "George Alexander", cast: ["Allan Aynesworth", "Irene Vanbrugh"], eps: 20, seasons: 1, roles: { Lead: "Jack Worthing / Gwendolen", Recurring: "Lady Bracknell", Guest: "Butler Lane" } },
     { title: "A Doll's House", platform: "Lyceum Theatre", genre: "Drama", director: "Henrik Ibsen", producer: "Charles Charrington", cast: ["Janet Achurch", "Herbert Waring"], eps: 16, seasons: 1, roles: { Lead: "Nora / Torvald Helmer", Recurring: "Dr. Rank", Guest: "Bank Clerk" } },
     { title: "Macbeth: Royal Revival", platform: "Royal Opera House", genre: "Thriller", director: "Henry Irving", producer: "Bram Stoker", cast: ["Ellen Terry", "Johnston Forbes-Robertson"], eps: 22, seasons: 1, roles: { Lead: "Macbeth / Lady Macbeth", Recurring: "Macduff", Guest: "Scottish Messenger" } },
@@ -14780,39 +14912,39 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
 
   const REAL_MOVIES = [
     // Blockbusters
-    { title: "Avengers: Secret Wars", tierKey: "Blockbuster", studio: "Marvel Studios", genre: "Action", director: "Anthony & Joe Russo", producer: "Kevin Feige", cast: ["Robert Downey Jr.", "Pedro Pascal", "Florence Pugh"], roles: { Lead: "Multiverse Avenger", Supporting: "S.H.I.E.L.D. Commander", Bit: "New York Bystander" } },
-    { title: "Dune: Messiah", tierKey: "Blockbuster", studio: "Warner Bros. Pictures", genre: "Sci-Fi", director: "Denis Villeneuve", producer: "Mary Parent", cast: ["Timothée Chalamet", "Zendaya", "Florence Pugh"], roles: { Lead: "Fremen Strategist", Supporting: "Bene Gesserit Envoy", Bit: "Imperial Guard" } },
-    { title: "The Batman Part II", tierKey: "Blockbuster", studio: "DC Studios / Warner Bros.", genre: "Action", director: "Matt Reeves", producer: "Dylan Clark", cast: ["Robert Pattinson", "Zoë Kravitz", "Colin Farrell"], roles: { Lead: "Gotham Vigilante / Villain", Supporting: "GCPD Detective", Bit: "Iceberg Lounge Patron" } },
-    { title: "Avatar: Fire and Ash", tierKey: "Blockbuster", studio: "20th Century Studios", genre: "Sci-Fi", director: "James Cameron", producer: "Jon Landau", cast: ["Sam Worthington", "Zoe Saldaña", "Sigourney Weaver"], roles: { Lead: "Ash Clan Warrior", Supporting: "RDA Exo-Pilot", Bit: "Pandora Scientist" } },
-    { title: "Spider-Man: Brand New Day", tierKey: "Blockbuster", studio: "Sony Pictures / Marvel", genre: "Action", director: "Destin Daniel Cretton", producer: "Amy Pascal", cast: ["Tom Holland", "Zendaya", "Sadie Sink"], roles: { Lead: "New York Supervillain / Ally", Supporting: "Daily Bugle Editor", Bit: "Midtown Commuter" } },
-    { title: "Mission: Impossible – The Final Reckoning", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Christopher McQuarrie", producer: "Tom Cruise", cast: ["Tom Cruise", "Hayley Atwell", "Simon Pegg"], roles: { Lead: "IMF Field Operative", Supporting: "Intelligence Director", Bit: "Embassy Attaché" } },
-    { title: "Gladiator II", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Ridley Scott", producer: "Douglas Wick", cast: ["Paul Mescal", "Denzel Washington", "Pedro Pascal"], roles: { Lead: "Roman General", Supporting: "Imperial Senator", Bit: "Colosseum Herald" } },
-    { title: "Jurassic World Rebirth", tierKey: "Blockbuster", studio: "Universal Pictures", genre: "Sci-Fi", director: "Gareth Edwards", producer: "Frank Marshall", cast: ["Scarlett Johansson", "Mahershala Ali", "Jonathan Bailey"], roles: { Lead: "Extraction Team Leader", Supporting: "Paleogeneticist", Bit: "Helicopter Pilot" } },
+    { title: "Avengers: Secret Wars", tierKey: "Blockbuster", studio: "Marvel Studios", genre: "Action", director: "Anthony & Joe Russo", producer: "Kevin Feige", cast: ["Robert Downey Jr.", "Pedro Pascal", "Florence Pugh"], roles: { Lead: "Doctor Doom / Tony Stark", Supporting: "Reed Richards", Bit: "Yelena Belova" } },
+    { title: "Dune: Messiah", tierKey: "Blockbuster", studio: "Warner Bros. Pictures", genre: "Sci-Fi", director: "Denis Villeneuve", producer: "Mary Parent", cast: ["Timothée Chalamet", "Zendaya", "Florence Pugh"], roles: { Lead: "Paul Atreides", Supporting: "Chani", Bit: "Princess Irulan" } },
+    { title: "The Batman Part II", tierKey: "Blockbuster", studio: "DC Studios / Warner Bros.", genre: "Action", director: "Matt Reeves", producer: "Dylan Clark", cast: ["Robert Pattinson", "Zoë Kravitz", "Colin Farrell"], roles: { Lead: "Bruce Wayne / Batman", Supporting: "Selina Kyle / Catwoman", Bit: "Oswald Cobblepot / Penguin" } },
+    { title: "Avatar: Fire and Ash", tierKey: "Blockbuster", studio: "20th Century Studios", genre: "Sci-Fi", director: "James Cameron", producer: "Jon Landau", cast: ["Sam Worthington", "Zoe Saldaña", "Sigourney Weaver"], roles: { Lead: "Jake Sully", Supporting: "Neytiri", Bit: "Kiri" } },
+    { title: "Spider-Man: Brand New Day", tierKey: "Blockbuster", studio: "Sony Pictures / Marvel", genre: "Action", director: "Destin Daniel Cretton", producer: "Amy Pascal", cast: ["Tom Holland", "Zendaya", "Sadie Sink"], roles: { Lead: "Peter Parker / Spider-Man", Supporting: "MJ (Michelle Jones)", Bit: "Ned Leeds" } },
+    { title: "Mission: Impossible – The Final Reckoning", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Christopher McQuarrie", producer: "Tom Cruise", cast: ["Tom Cruise", "Hayley Atwell", "Simon Pegg"], roles: { Lead: "Ethan Hunt", Supporting: "Grace", Bit: "Benji Dunn" } },
+    { title: "Gladiator II", tierKey: "Blockbuster", studio: "Paramount Pictures", genre: "Action", director: "Ridley Scott", producer: "Douglas Wick", cast: ["Paul Mescal", "Denzel Washington", "Pedro Pascal"], roles: { Lead: "Lucius Verus", Supporting: "Macrinus", Bit: "Marcus Acacius" } },
+    { title: "Jurassic World Rebirth", tierKey: "Blockbuster", studio: "Universal Pictures", genre: "Sci-Fi", director: "Gareth Edwards", producer: "Frank Marshall", cast: ["Scarlett Johansson", "Mahershala Ali", "Jonathan Bailey"], roles: { Lead: "Zora Bennett", Supporting: "Duncan Kincaid", Bit: "Dr. Henry Loomis" } },
     // Major Studio
-    { title: "Oppenheimer", tierKey: "Major Studio", studio: "Universal Pictures", genre: "Drama", director: "Christopher Nolan", producer: "Emma Thomas", cast: ["Cillian Murphy", "Emily Blunt", "Matt Damon"], roles: { Lead: "Manhattan Project Physicist", Supporting: "Senate Committee Counsel", Bit: "Los Alamos Technician" } },
-    { title: "Barbie", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Comedy", director: "Greta Gerwig", producer: "Margot Robbie", cast: ["Margot Robbie", "Ryan Gosling", "America Ferrera"], roles: { Lead: "Iconic Barbieland Lead", Supporting: "Mattel Board Executive", Bit: "Venice Beach Skater" } },
-    { title: "Killers of the Flower Moon", tierKey: "Major Studio", studio: "Paramount / Apple Original Films", genre: "Drama", director: "Martin Scorsese", producer: "Dan Friedkin", cast: ["Leonardo DiCaprio", "Lily Gladstone", "Robert De Niro"], roles: { Lead: "Federal Bureau Investigator", Supporting: "Osage County Attorney", Bit: "Railroad Clerk" } },
-    { title: "John Wick: Chapter 4", tierKey: "Major Studio", studio: "Lionsgate", genre: "Action", director: "Chad Stahelski", producer: "Basil Iwanyk", cast: ["Keanu Reeves", "Donnie Yen", "Bill Skarsgård"], roles: { Lead: "High Table Assassin", Supporting: "Continental Concierge", Bit: "Osaka Lounge Guard" } },
-    { title: "F1", tierKey: "Major Studio", studio: "Warner Bros. / Apple Original Films", genre: "Action", director: "Joseph Kosinski", producer: "Jerry Bruckheimer", cast: ["Brad Pitt", "Damson Idris", "Javier Bardem"], roles: { Lead: "Formula 1 Driver", Supporting: "Race Strategist", Bit: "Pit Lane Engineer" } },
-    { title: "Sinners", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Horror", director: "Ryan Coogler", producer: "Zinzi Coogler", cast: ["Michael B. Jordan", "Hailee Steinfeld", "Delroy Lindo"], roles: { Lead: "Delta Blues Musician", Supporting: "Juke Joint Owner", Bit: "Town Sheriff" } },
-    { title: "Wake Up Dead Man: A Knives Out Mystery", tierKey: "Major Studio", studio: "Netflix / T-Street", genre: "Mystery", director: "Rian Johnson", producer: "Ram Bergman", cast: ["Daniel Craig", "Josh O'Connor", "Glenn Close"], roles: { Lead: "Prime Murder Suspect", Supporting: "Estate Executor", Bit: "Local Constable" } },
+    { title: "Oppenheimer", tierKey: "Major Studio", studio: "Universal Pictures", genre: "Drama", director: "Christopher Nolan", producer: "Emma Thomas", cast: ["Cillian Murphy", "Emily Blunt", "Matt Damon"], roles: { Lead: "J. Robert Oppenheimer", Supporting: "Kitty Oppenheimer", Bit: "Leslie Groves" } },
+    { title: "Barbie", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Comedy", director: "Greta Gerwig", producer: "Margot Robbie", cast: ["Margot Robbie", "Ryan Gosling", "America Ferrera"], roles: { Lead: "Barbie", Supporting: "Ken", Bit: "Gloria" } },
+    { title: "Killers of the Flower Moon", tierKey: "Major Studio", studio: "Paramount / Apple Original Films", genre: "Drama", director: "Martin Scorsese", producer: "Dan Friedkin", cast: ["Leonardo DiCaprio", "Lily Gladstone", "Robert De Niro"], roles: { Lead: "Ernest Burkhart", Supporting: "Mollie Kyle", Bit: "William Hale" } },
+    { title: "John Wick: Chapter 4", tierKey: "Major Studio", studio: "Lionsgate", genre: "Action", director: "Chad Stahelski", producer: "Basil Iwanyk", cast: ["Keanu Reeves", "Donnie Yen", "Bill Skarsgård"], roles: { Lead: "John Wick", Supporting: "Caine", Bit: "Marquis Vincent de Gramont" } },
+    { title: "F1", tierKey: "Major Studio", studio: "Warner Bros. / Apple Original Films", genre: "Action", director: "Joseph Kosinski", producer: "Jerry Bruckheimer", cast: ["Brad Pitt", "Damson Idris", "Javier Bardem"], roles: { Lead: "Sonny Hayes", Supporting: "Joshua Pearce", Bit: "Ruben Cervantes" } },
+    { title: "Sinners", tierKey: "Major Studio", studio: "Warner Bros. Pictures", genre: "Horror", director: "Ryan Coogler", producer: "Zinzi Coogler", cast: ["Michael B. Jordan", "Hailee Steinfeld", "Delroy Lindo"], roles: { Lead: "Smoke / Stack", Supporting: "Mary", Bit: "Delta Slim" } },
+    { title: "Wake Up Dead Man: A Knives Out Mystery", tierKey: "Major Studio", studio: "Netflix / T-Street", genre: "Mystery", director: "Rian Johnson", producer: "Ram Bergman", cast: ["Daniel Craig", "Josh O'Connor", "Glenn Close"], roles: { Lead: "Benoit Blanc", Supporting: "Rev. Jud Duplenticy", Bit: "Martha Delacroix" } },
     // Prestige / A24
-    { title: "Everything Everywhere All at Once", tierKey: "Prestige/A24", studio: "A24", genre: "Sci-Fi", director: "Daniel Kwan & Daniel Scheinert", producer: "Jonathan Wang", cast: ["Michelle Yeoh", "Ke Huy Quan", "Stephanie Hsu"], roles: { Lead: "Multiverse Jumper", Supporting: "IRS Auditor", Bit: "Laundromat Customer" } },
-    { title: "Past Lives", tierKey: "Prestige/A24", studio: "A24", genre: "Romance", director: "Celine Song", producer: "David Hinojosa", cast: ["Greta Lee", "Teo Yoo", "John Magaro"], roles: { Lead: "Playwright / Childhood Love", Supporting: "Literary Editor", Bit: "East Village Bartender" } },
-    { title: "The Brutalist", tierKey: "Prestige/A24", studio: "A24", genre: "Drama", director: "Brady Corbet", producer: "Nick Gordon", cast: ["Adrien Brody", "Felicity Jones", "Guy Pearce"], roles: { Lead: "Visionary Architect", Supporting: "Industrialist Patron", Bit: "Gallery Curator" } },
-    { title: "Parasite", tierKey: "Prestige/A24", studio: "Neon / CJ Entertainment", genre: "Thriller", director: "Bong Joon-ho", producer: "Kwak Sin-ae", cast: ["Song Kang-ho", "Cho Yeo-jeong", "Choi Woo-shik"], roles: { Lead: "Mastermind Tutor", Supporting: "Tech CEO", Bit: "Garden Party Guest" } },
-    { title: "Anora", tierKey: "Prestige/A24", studio: "Neon", genre: "Comedy", director: "Sean Baker", producer: "Alex Coco", cast: ["Mikey Madison", "Yura Borisov", "Mark Eydelshteyn"], roles: { Lead: "Brooklyn Lead", Supporting: "Oligarch Fixer", Bit: "Vegas Chapel Clerk" } },
-    { title: "Poor Things", tierKey: "Prestige/A24", studio: "Searchlight Pictures", genre: "Fantasy", director: "Yorgos Lanthimos", producer: "Ed Guiney", cast: ["Emma Stone", "Mark Ruffalo", "Willem Dafoe"], roles: { Lead: "Eccentric Explorer", Supporting: "Victorian Surgeon", Bit: "Lisbon Café Host" } },
-    { title: "Whiplash", tierKey: "Prestige/A24", studio: "Sony Pictures Classics", genre: "Drama", director: "Damien Chazelle", producer: "Jason Blum", cast: ["Miles Teller", "J.K. Simmons", "Paul Reiser"], roles: { Lead: "Conservatory Jazz Prodigy", Supporting: "Rival Percussionist", Bit: "Carnegie Stagehand" } },
+    { title: "Everything Everywhere All at Once", tierKey: "Prestige/A24", studio: "A24", genre: "Sci-Fi", director: "Daniel Kwan & Daniel Scheinert", producer: "Jonathan Wang", cast: ["Michelle Yeoh", "Ke Huy Quan", "Stephanie Hsu"], roles: { Lead: "Evelyn Wang", Supporting: "Waymond Wang", Bit: "Joy Wang" } },
+    { title: "Past Lives", tierKey: "Prestige/A24", studio: "A24", genre: "Romance", director: "Celine Song", producer: "David Hinojosa", cast: ["Greta Lee", "Teo Yoo", "John Magaro"], roles: { Lead: "Nora Moon", Supporting: "Hae Sung", Bit: "Arthur" } },
+    { title: "The Brutalist", tierKey: "Prestige/A24", studio: "A24", genre: "Drama", director: "Brady Corbet", producer: "Nick Gordon", cast: ["Adrien Brody", "Felicity Jones", "Guy Pearce"], roles: { Lead: "László Tóth", Supporting: "Erzsébet Tóth", Bit: "Harrison Lee Van Buren" } },
+    { title: "Parasite", tierKey: "Prestige/A24", studio: "Neon / CJ Entertainment", genre: "Thriller", director: "Bong Joon-ho", producer: "Kwak Sin-ae", cast: ["Song Kang-ho", "Cho Yeo-jeong", "Choi Woo-shik"], roles: { Lead: "Kim Ki-taek", Supporting: "Park Yeon-gyo", Bit: "Kim Ki-woo" } },
+    { title: "Anora", tierKey: "Prestige/A24", studio: "Neon", genre: "Comedy", director: "Sean Baker", producer: "Alex Coco", cast: ["Mikey Madison", "Yura Borisov", "Mark Eydelshteyn"], roles: { Lead: "Anora Mikheeva", Supporting: "Igor", Bit: "Vanya Zakharov" } },
+    { title: "Poor Things", tierKey: "Prestige/A24", studio: "Searchlight Pictures", genre: "Fantasy", director: "Yorgos Lanthimos", producer: "Ed Guiney", cast: ["Emma Stone", "Mark Ruffalo", "Willem Dafoe"], roles: { Lead: "Bella Baxter", Supporting: "Duncan Wedderburn", Bit: "Godwin Baxter" } },
+    { title: "Whiplash", tierKey: "Prestige/A24", studio: "Sony Pictures Classics", genre: "Drama", director: "Damien Chazelle", producer: "Jason Blum", cast: ["Miles Teller", "J.K. Simmons", "Paul Reiser"], roles: { Lead: "Andrew Neiman", Supporting: "Terence Fletcher", Bit: "Jim Neiman" } },
     // Voice & Game Mocap
-    { title: "Grand Theft Auto VI", tierKey: "Voice & Mocap", studio: "Rockstar Games", genre: "Action", director: "Sam Houser", producer: "Aaron Garbut", cast: ["Manni L. Perez", "Dylan Rourke", "Roger Clark"], roles: { Lead: "Vice City Protagonist (Mocap)", Supporting: "Leonida Cartel Fixer (Voice)", Bit: "Vice City Radio Host" } },
-    { title: "The Last of Us Part III", tierKey: "Voice & Mocap", studio: "Naughty Dog", genre: "Thriller", director: "Neil Druckmann", producer: "Evan Wells", cast: ["Ashley Johnson", "Troy Baker", "Laura Bailey"], roles: { Lead: "Survivor Lead (Full Mocap)", Supporting: "Faction Leader (Voice)", Bit: "Radio Scout (Voice)" } },
-    { title: "Cyberpunk: Orion", tierKey: "Voice & Mocap", studio: "CD Projekt Red", genre: "Sci-Fi", director: "Gabe Amatangelo", producer: "Paweł Sasko", cast: ["Keanu Reeves", "Idris Elba", "Cherami Leigh"], roles: { Lead: "Night City Netrunner (Mocap)", Supporting: "Arasaka Executive (Voice)", Bit: "Ripperdoc (Voice)" } },
-    { title: "God of War: Ragnarok", tierKey: "Voice & Mocap", studio: "Santa Monica Studio", genre: "Fantasy", director: "Eric Williams", producer: "Cory Barlog", cast: ["Christopher Judge", "Sunny Suljic", "Danielle Bisutti"], roles: { Lead: "Mythic Deity (Full Mocap)", Supporting: "Realm Guide (Voice)", Bit: "Midgard Warrior (Voice)" } },
-    { title: "Marvel's Spider-Man 3", tierKey: "Voice & Mocap", studio: "Insomniac Games", genre: "Action", director: "Bryan Intihar", producer: "Ryan Schneider", cast: ["Yuri Lowenthal", "Nadji Jeter", "Laura Bailey"], roles: { Lead: "Green Goblin / Hero (Mocap)", Supporting: "Oscorp Scientist (Voice)", Bit: "NYPD Dispatcher (Voice)" } },
-    { title: "Spider-Man: Beyond the Spider-Verse", tierKey: "Voice & Mocap", studio: "Sony Pictures Animation", genre: "Animated", director: "Bob Persichetti", producer: "Phil Lord & Chris Miller", cast: ["Shameik Moore", "Hailee Steinfeld", "Oscar Isaac"], roles: { Lead: "Spider-Society Lead (Voice)", Supporting: "Alternate Dimension Hero (Voice)", Bit: "Multiverse Cameo (Voice)" } },
-    { title: "Toy Story 5", tierKey: "Voice & Mocap", studio: "Pixar Animation Studios", genre: "Animated", director: "Andrew Stanton", producer: "Pete Docter", cast: ["Tom Hanks", "Tim Allen", "Joan Cusack"], roles: { Lead: "New Hero Toy (Voice)", Supporting: "Smart Tablet Rival (Voice)", Bit: "Playroom Toy (Voice)" } },
-    { title: "Shrek 5", tierKey: "Voice & Mocap", studio: "DreamWorks Animation", genre: "Animated", director: "Walt Dohrn", producer: "Gina Shay", cast: ["Mike Myers", "Eddie Murphy", "Cameron Diaz"], roles: { Lead: "Far Far Away Heir (Voice)", Supporting: "Fairy Tale Villain (Voice)", Bit: "Swamp Villager (Voice)" } },
+    { title: "Grand Theft Auto VI", tierKey: "Voice & Mocap", studio: "Rockstar Games", genre: "Action", director: "Sam Houser", producer: "Aaron Garbut", cast: ["Manni L. Perez", "Dylan Rourke", "Roger Clark"], roles: { Lead: "Lucia (Mocap)", Supporting: "Jason (Voice)", Bit: "Raul Bautista (Voice)" } },
+    { title: "The Last of Us Part III", tierKey: "Voice & Mocap", studio: "Naughty Dog", genre: "Thriller", director: "Neil Druckmann", producer: "Evan Wells", cast: ["Ashley Johnson", "Troy Baker", "Laura Bailey"], roles: { Lead: "Ellie Williams (Full Mocap)", Supporting: "Abby Anderson (Voice)", Bit: "Dina (Voice)" } },
+    { title: "Cyberpunk: Orion", tierKey: "Voice & Mocap", studio: "CD Projekt Red", genre: "Sci-Fi", director: "Gabe Amatangelo", producer: "Paweł Sasko", cast: ["Keanu Reeves", "Idris Elba", "Cherami Leigh"], roles: { Lead: "V (Mocap)", Supporting: "Johnny Silverhand (Voice)", Bit: "Solomon Reed (Voice)" } },
+    { title: "God of War: Ragnarok", tierKey: "Voice & Mocap", studio: "Santa Monica Studio", genre: "Fantasy", director: "Eric Williams", producer: "Cory Barlog", cast: ["Christopher Judge", "Sunny Suljic", "Danielle Bisutti"], roles: { Lead: "Kratos (Full Mocap)", Supporting: "Atreus (Voice)", Bit: "Freya (Voice)" } },
+    { title: "Marvel's Spider-Man 3", tierKey: "Voice & Mocap", studio: "Insomniac Games", genre: "Action", director: "Bryan Intihar", producer: "Ryan Schneider", cast: ["Yuri Lowenthal", "Nadji Jeter", "Laura Bailey"], roles: { Lead: "Peter Parker / Spider-Man (Mocap)", Supporting: "Miles Morales (Voice)", Bit: "Mary Jane Watson (Voice)" } },
+    { title: "Spider-Man: Beyond the Spider-Verse", tierKey: "Voice & Mocap", studio: "Sony Pictures Animation", genre: "Animated", director: "Bob Persichetti", producer: "Phil Lord & Chris Miller", cast: ["Shameik Moore", "Hailee Steinfeld", "Oscar Isaac"], roles: { Lead: "Miles Morales (Voice)", Supporting: "Gwen Stacy (Voice)", Bit: "Miguel O'Hara (Voice)" } },
+    { title: "Toy Story 5", tierKey: "Voice & Mocap", studio: "Pixar Animation Studios", genre: "Animated", director: "Andrew Stanton", producer: "Pete Docter", cast: ["Tom Hanks", "Tim Allen", "Joan Cusack"], roles: { Lead: "Woody (Voice)", Supporting: "Buzz Lightyear (Voice)", Bit: "Jessie (Voice)" } },
+    { title: "Shrek 5", tierKey: "Voice & Mocap", studio: "DreamWorks Animation", genre: "Animated", director: "Walt Dohrn", producer: "Gina Shay", cast: ["Mike Myers", "Eddie Murphy", "Cameron Diaz"], roles: { Lead: "Shrek (Voice)", Supporting: "Donkey (Voice)", Bit: "Princess Fiona (Voice)" } },
   ];
 
   const REAL_MOVIES_1800 = [
@@ -14820,7 +14952,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     { title: "Cyrano de Bergerac", tierKey: "Grand Production", studio: "Théâtre de la Porte Saint-Martin", genre: "Romance", director: "Edmond Rostand", producer: "Constant Coquelin", cast: ["Constant Coquelin", "Sarah Bernhardt"], roles: { Lead: "Cyrano / Roxane", Supporting: "Christian de Neuvillette", Bit: "Cadet of Gascony" } },
     { title: "The Count of Monte Cristo", tierKey: "Grand Production", studio: "Broadway Dramatic Company", genre: "Thriller", director: "James O'Neill", producer: "Charles Frohman", cast: ["James O'Neill", "Minnie Maddern Fiske"], roles: { Lead: "Edmond Dantès / Mercédès", Supporting: "Abbé Faria", Bit: "Marseille Sailor" } },
     { title: "The Pirates of Penzance", tierKey: "Vaudeville", studio: "D'Oyly Carte Opera Company", genre: "Musical", director: "Arthur Sullivan", producer: "Richard D'Oyly Carte", cast: ["George Grossmith", "Rutland Barrington"], roles: { Lead: "Frederic / Mabel", Supporting: "Major-General Stanley", Bit: "Pirate Chorus" } },
-    { title: "P.T. Barnum's Grand Showcase", tierKey: "Vaudeville", studio: "American Museum Stage", genre: "Comedy", director: "P. T. Barnum", producer: "James Anthony Bailey", cast: ["Jenny Lind", "Lillian Russell"], roles: { Lead: "Headlining Performer", Supporting: "Master of Ceremonies", Bit: "Stage Accompanist" } },
+    { title: "P.T. Barnum's Grand Showcase", tierKey: "Vaudeville", studio: "American Museum Stage", genre: "Comedy", director: "P. T. Barnum", producer: "James Anthony Bailey", cast: ["Jenny Lind", "Lillian Russell"], roles: { Lead: "Jenny Lind", Supporting: "P.T. Barnum", Bit: "Tom Thumb" } },
   ];
 
   const BRAND_CATALOG_MODERN = [
@@ -15044,30 +15176,171 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     return a;
   }
 
+  function normalizeRemoteRoles(rawRoles, isTv) {
+    const r = Array.isArray(rawRoles) ? rawRoles.filter((s) => typeof s === "string" && s.trim()) : [];
+    const lead = r[0] || `${randFirst(getGender())} ${randLast()}`;
+    const mid = r[1] || `${randFirst(chance(0.5) ? "f" : "m")} ${randLast()}`;
+    const bit = r[2] || `${randFirst(chance(0.5) ? "f" : "m")} ${randLast()}`;
+    return isTv
+      ? { Lead: lead, Recurring: mid, Guest: bit }
+      : { Lead: lead, Supporting: mid, Bit: bit };
+  }
+
+  function normalizeRemoteTv(item) {
+    if (!item || !item.t) return null;
+    const platform = TV_PLATFORMS_META[item.p] ? item.p : "Netflix";
+    return {
+      title: String(item.t).trim(),
+      platform,
+      genre: GENRE_ICONS[item.g] ? item.g : "Drama",
+      director: item.d || "Series Creator",
+      producer: pick(REAL_PRODUCERS),
+      cast: Array.isArray(item.c) ? item.c.slice(0, 3) : [],
+      eps: Number(item.e) || 10,
+      seasons: Number(item.s) || 2,
+      roles: normalizeRemoteRoles(item.r, true),
+    };
+  }
+
+  function normalizeRemoteMovie(item) {
+    if (!item || !item.t) return null;
+    const tierKey = MOVIE_TIERS_META[item.k] ? item.k : "Major Studio";
+    return {
+      title: String(item.t).trim(),
+      tierKey,
+      studio: item.st || "Major Studio",
+      genre: GENRE_ICONS[item.g] ? item.g : "Drama",
+      director: item.d || "Film Director",
+      producer: pick(REAL_PRODUCERS),
+      cast: Array.isArray(item.c) ? item.c.slice(0, 3) : [],
+      roles: normalizeRemoteRoles(item.r, false),
+      year: Number(item.y) || null,
+    };
+  }
+
+  function getMergedTvPool(old) {
+    if (old) return REAL_TV_1800.slice();
+    const seen = new Set();
+    const out = [];
+    for (const item of REAL_TV_SHOWS) {
+      const k = item.title.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+    }
+    if (remoteCatalog && Array.isArray(remoteCatalog.tv)) {
+      for (const raw of remoteCatalog.tv) {
+        const k = String(raw?.t || "").trim().toLowerCase();
+        if (!k || seen.has(k)) continue;
+        const normItem = normalizeRemoteTv(raw);
+        if (!normItem) continue;
+        seen.add(k);
+        out.push(normItem);
+      }
+    }
+    return out;
+  }
+
+  function getMergedMoviePool(old) {
+    if (old) return REAL_MOVIES_1800.slice();
+    const seen = new Set();
+    const out = [];
+    for (const item of REAL_MOVIES) {
+      const k = item.title.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+    }
+    if (remoteCatalog && Array.isArray(remoteCatalog.movies)) {
+      for (const raw of remoteCatalog.movies) {
+        const k = String(raw?.t || "").trim().toLowerCase();
+        if (!k || seen.has(k)) continue;
+        const normItem = normalizeRemoteMovie(raw);
+        if (!normItem) continue;
+        seen.add(k);
+        out.push(normItem);
+      }
+    }
+    return out;
+  }
+
+  function pickFreshGrouped(pool, usedArr, prevList, groupKeyFn, perGroup, totalLimit) {
+    const usedSet = new Set(usedArr.map((t) => String(t).toLowerCase()));
+    let fresh = pool.filter((item) => !usedSet.has(item.title.toLowerCase()));
+    if (fresh.length < totalLimit) {
+      // Exhausted catalog — reset history while excluding the immediately previous year's titles
+      const prevSet = new Set((prevList || []).map((p) => String(p.title || "").toLowerCase()));
+      usedArr.length = 0;
+      const nonPrev = pool.filter((item) => !prevSet.has(item.title.toLowerCase()));
+      fresh = nonPrev.length >= totalLimit ? nonPrev : pool.slice();
+    }
+    const shuffled = shuffle(fresh);
+    const byGrp = {};
+    shuffled.forEach((item) => {
+      const gk = groupKeyFn(item);
+      (byGrp[gk] ||= []).push(item);
+    });
+    const chosen = [];
+    const chosenKeys = new Set();
+    Object.values(byGrp).forEach((arr) => {
+      for (const item of arr.slice(0, perGroup)) {
+        if (chosen.length >= totalLimit) break;
+        const k = item.title.toLowerCase();
+        if (chosenKeys.has(k)) continue;
+        chosen.push(item);
+        chosenKeys.add(k);
+      }
+    });
+    if (chosen.length < totalLimit) {
+      for (const item of shuffled) {
+        if (chosen.length >= totalLimit) break;
+        const k = item.title.toLowerCase();
+        if (chosenKeys.has(k)) continue;
+        chosen.push(item);
+        chosenKeys.add(k);
+      }
+    }
+    chosen.forEach((item) => {
+      const k = item.title.toLowerCase();
+      if (!usedSet.has(k)) usedArr.push(k);
+    });
+    if (usedArr.length > USED_HISTORY_CAP) {
+      usedArr.splice(0, usedArr.length - USED_HISTORY_CAP);
+    }
+    return chosen;
+  }
+
+  function canReuseAnnualCatalog(cat, old) {
+    if (!cat || cat.age !== state.age || !Array.isArray(cat.list)) return false;
+    // If catalog was generated from built-in list before IndexedDB/network finished loading,
+    // upgrade it seamlessly as long as player hasn't auditioned yet this year.
+    if (!old && cat.source === "builtin" && catalogSource !== "builtin" && !cat.list.some((p) => p.tried)) {
+      return false;
+    }
+    return true;
+  }
+
   function buildAdultTvCatalog() {
     const x = extOf();
-    if (x.tvCatalog && x.tvCatalog.age === state.age && Array.isArray(x.tvCatalog.list)) {
+    const old = isOldEraNow();
+    if (canReuseAnnualCatalog(x.tvCatalog, old)) {
       return x.tvCatalog.list;
     }
-    const old = isOldEraNow();
-    const source = old ? REAL_TV_1800 : REAL_TV_SHOWS;
+    const prevList = x.tvCatalog?.list || [];
+    const source = getMergedTvPool(old);
     const a = actState();
     const fame = getFame();
 
-    // Ensure balanced platform representation across tabs
-    let chosen;
-    if (old) {
-      chosen = shuffle(source);
-    } else {
-      const byGrp = {};
-      shuffle(source).forEach((item) => {
-        const meta = TV_PLATFORMS_META[item.platform] || TV_PLATFORMS_META.Netflix;
-        (byGrp[meta.grp] ||= []).push(item);
-      });
-      chosen = [];
-      Object.values(byGrp).forEach((arr) => chosen.push(...arr.slice(0, 2)));
-      chosen = chosen.slice(0, 12);
-    }
+    const chosen = old
+      ? shuffle(source)
+      : pickFreshGrouped(
+          source,
+          x.usedTvTitles,
+          prevList,
+          (item) => (TV_PLATFORMS_META[item.platform] || TV_PLATFORMS_META.Netflix).grp,
+          2,
+          12,
+        );
 
     const list = chosen.map((item, i) => {
       const meta = TV_PLATFORMS_META[item.platform] || TV_PLATFORMS_META.Netflix;
@@ -15101,30 +15374,32 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         tried: false,
       };
     });
-    x.tvCatalog = { age: state.age, list };
+    x.tvCatalog = { age: state.age, source: old ? "era" : catalogSource, list };
+    safeSave();
     return list;
   }
 
   function buildAdultMovieCatalog() {
     const x = extOf();
-    if (x.movieCatalog && x.movieCatalog.age === state.age && Array.isArray(x.movieCatalog.list)) {
+    const old = isOldEraNow();
+    if (canReuseAnnualCatalog(x.movieCatalog, old)) {
       return x.movieCatalog.list;
     }
-    const old = isOldEraNow();
-    const source = old ? REAL_MOVIES_1800 : REAL_MOVIES;
+    const prevList = x.movieCatalog?.list || [];
+    const source = getMergedMoviePool(old);
     const a = actState();
     const fame = getFame();
 
-    let chosen;
-    if (old) {
-      chosen = shuffle(source);
-    } else {
-      const byTier = {};
-      shuffle(source).forEach((item) => (byTier[item.tierKey] ||= []).push(item));
-      chosen = [];
-      Object.values(byTier).forEach((arr) => chosen.push(...arr.slice(0, 3)));
-      chosen = chosen.slice(0, 12);
-    }
+    const chosen = old
+      ? shuffle(source)
+      : pickFreshGrouped(
+          source,
+          x.usedMovieTitles,
+          prevList,
+          (item) => item.tierKey,
+          3,
+          12,
+        );
 
     const list = chosen.map((item, i) => {
       const meta = MOVIE_TIERS_META[item.tierKey] || MOVIE_TIERS_META["Major Studio"];
@@ -15159,7 +15434,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
         tried: false,
       };
     });
-    x.movieCatalog = { age: state.age, list };
+    x.movieCatalog = { age: state.age, source: old ? "era" : catalogSource, list };
+    safeSave();
     return list;
   }
 
@@ -17193,7 +17469,8 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
       if (chance(directProb) && x.directOffers.length < 4) {
         const isTv = chance(0.45);
         const pool = isTv ? buildAdultTvCatalog() : buildAdultMovieCatalog();
-        const pickP = pick(pool.filter((p) => p.major) || pool);
+        const majPool = pool.filter((p) => p.major);
+        const pickP = pick(majPool.length ? majPool : pool);
         if (pickP) {
           const directPay = roundMoney(Math.round(pickP.leadPay * (1.1 + (ag.tier || 1) * 0.12)));
           x.directOffers.unshift({
@@ -17488,6 +17765,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     on() {
       if (active) return;
       active = true;
+      ensureCatalogLoaded(false);
       bootInstall(0);
       console.log(`[acting-ext] v${VERSION} loaded`);
     },
@@ -17521,6 +17799,28 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
     spawnDirectOfferNow,
     grantHollywoodAwardsSweep,
     onAgeUpTick,
+    refreshCatalog: () => ensureCatalogLoaded(true),
+    getCatalogStats: () => {
+      const x = extOf();
+      return {
+        source: catalogSource,
+        tvPool: getMergedTvPool(false).length,
+        moviePool: getMergedMoviePool(false).length,
+        remoteTv: remoteCatalog?.tv?.length || 0,
+        remoteMovies: remoteCatalog?.movies?.length || 0,
+        usedTv: x ? x.usedTvTitles.length : 0,
+        usedMovies: x ? x.usedMovieTitles.length : 0,
+      };
+    },
+    resetUsedCatalog: () => {
+      const x = extOf();
+      if (!x) return;
+      x.usedTvTitles = [];
+      x.usedMovieTitles = [];
+      x.tvCatalog = null;
+      x.movieCatalog = null;
+      safeSave();
+    },
     on: mod.on,
     off: mod.off,
   };
@@ -25841,7 +26141,7 @@ window.__JK_REGISTER_HELPER = (m) => collector.register(m);
   "use strict";
   if (window.MOD_MENU && window.MOD_MENU.__unifiedV3) return;
 
-  const VERSION = "3.15.1";
+  const VERSION = "3.16.0";
   const POS_KEY = "nl_um_fab_pos_v3";
 
   // ------------------------------------------------------------------ static tables
@@ -32280,8 +32580,8 @@ function jkRemoveSettingsHook() {
 
 function on(){if(active)return;active=true;for(const entry of modules){if(!jkIsEnabled(entry.name))continue;try{entry.mod.on();started.push(entry);}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack activation]',entry.name,e);try{entry.mod.off();}catch(_){}}}jkInstallSettingsHook(0);}
 function off(){if(!active)return;active=false;jkRemoveSettingsHook();for(const entry of started.splice(0).reverse()){try{entry.mod.off();}catch(e){errors.push({name:entry.name,error:String(e)});console.error('[JuanKebab Modpack deactivation]',entry.name,e);}}}
-window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.15.1',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
-try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.15.1',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
+window.__juanKebabModpackLoaded={name:'JuanKebab Modpack',version:'3.16.0',modules:modules.map(m=>m.name),errors,on,off,isEnabled:jkIsEnabled,setEnabled:jkSetEnabled,openSettings:jkOpenModSettings,disabledKey:JK_DISABLED_KEY};
+try{if(typeof window.FL_MOD_REGISTER==='function'){window.FL_MOD_REGISTER({id:'juankebab-modpack',name:'JuanKebab Modpack',version:'3.16.0',apiVersion:1,permissions:['game'],autoTrack:false,install(){},start(){on();},stop(){off();},dispose(){off();}});}}catch(e){console.warn('[JuanKebab] FL_MOD_REGISTER skipped',e);}
 if(!jkRegister||!jkRegister({on,off})){on();}
 })();
 
