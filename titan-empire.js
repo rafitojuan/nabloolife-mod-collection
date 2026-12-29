@@ -1,5 +1,5 @@
-/* NaBlooLife — Titan Empire v1.3.0 (JuanKebab Modpack Edition)
- * Build trillion-dollar conglomerates inspired by Tony Stark, Elon Musk, Jeff Bezos, Mark Zuckerberg & Steve Jobs.
+/* NaBlooLife — Titan Empire v1.3.1 (JuanKebab Modpack Edition)
+ * Build trillion-dollar conglomerates across aerospace, EV/robotics, social networks, cloud/AI, biotech & hardware.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
  */
@@ -7,7 +7,7 @@
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.3.0";
+  const VERSION = "1.3.1";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -161,7 +161,7 @@
       name: "Aerospace & Defense",
       oldName: "Aviation & Ordnance",
       icon: E("1f680"),
-      inspo: "Tony Stark / SpaceX style",
+      inspo: "Orbital launch systems, satellites & defense contracts",
       seedCost: 1200000,
       baseRev: 2600000,
       margin: 0.24,
@@ -169,7 +169,7 @@
       metricLabel: "Launches",
       sigTitle: "Launch & Defense Mission",
       sigSub: "Test rockets, deploy satellites, or bid on defense payloads",
-      names: ["Valiant Aerospace", "Aegis Dynamics", "Apex Orbital", "Hyperion Defense", "Starkworks", "Stratos Launch"],
+      names: ["Valiant Aerospace", "Aegis Dynamics", "Apex Orbital", "Hyperion Defense", "Valkyrie Orbital", "Stratos Launch"],
       products: ["Orbital Booster Mk IV", "Global Satellite Mesh", "Autonomous Recon Drone", "Heavy Lunar Lander", "Hypersonic Jet", "Mars Cargo Capsule"],
       oldProducts: ["Twin-Engine Biplane", "Long-Range Airship", "Steel Artillery Turret", "Transatlantic Clipper", "Turbine Prototype", "High-Altitude Balloon"],
       techs: [
@@ -184,7 +184,7 @@
       name: "EV, Robotics & Energy",
       oldName: "Motors, Grid & Automation",
       icon: E("26a1"),
-      inspo: "Tesla / Optimus / Neuralink style",
+      inspo: "Electric fleets, autonomous robotics & clean power grids",
       seedCost: 900000,
       baseRev: 2400000,
       margin: 0.19,
@@ -207,7 +207,7 @@
       name: "Social Media & Metaverse",
       oldName: "Media, Press & Radio Network",
       icon: E("1f4f1"),
-      inspo: "Mark Zuckerberg / Meta style",
+      inspo: "Global digital networks, ad platforms & spatial computing",
       seedCost: 220000,
       baseRev: 950000,
       margin: 0.36,
@@ -230,7 +230,7 @@
       name: "E-Commerce, Cloud & AI",
       oldName: "Freight, Catalog & Computing",
       icon: E("1f916"),
-      inspo: "Jeff Bezos / OpenAI / NVIDIA style",
+      inspo: "Global logistics, cloud infrastructure & frontier intelligence",
       seedCost: 350000,
       baseRev: 1800000,
       margin: 0.22,
@@ -253,7 +253,7 @@
       name: "Biotech & Longevity",
       oldName: "Pharma & Medical Research",
       icon: E("1f9ec"),
-      inspo: "Longevity / Bio-Billionaire style",
+      inspo: "Next-gen therapeutics, gene editing & longevity science",
       seedCost: 750000,
       baseRev: 1700000,
       margin: 0.31,
@@ -276,7 +276,7 @@
       name: "Tech Hardware & Ecosystem",
       oldName: "Precision Instruments & Optics",
       icon: E("1f4bb"),
-      inspo: "Steve Jobs / Apple style",
+      inspo: "Flagship devices, custom silicon & retail ecosystems",
       seedCost: 600000,
       baseRev: 2200000,
       margin: 0.28,
@@ -314,7 +314,7 @@
   ];
 
   const LAB_PROJECTS = [
-    { id: "ai_assist", name: "Personal AI Assistant", icon: E("1f916"), maxLv: 3, costs: [15e6, 80e6, 350e6], desc: "JARVIS-style assistant: +R&D speed, +Smarts & lower scandal damage" },
+    { id: "ai_assist", name: "Personal AI Assistant", icon: E("1f916"), maxLv: 3, costs: [15e6, 80e6, 350e6], desc: "Autonomous voice assistant: +R&D speed, +Smarts & lower scandal damage" },
     { id: "armor", name: "Powered Exoskeleton Suit", icon: E("1f6e1-fe0f"), maxLv: 3, costs: [40e6, 180e6, 650e6], desc: "Iconic high-tech armor: +Fame, +Health boost & personal protection" },
     { id: "fusion", name: "Clean Fusion Core", icon: E("26a1"), maxLv: 3, costs: [90e6, 400e6, 1.5e9], desc: "Compact reactor: boosts ALL company valuations & operating margins" },
     { id: "mars", name: "Mars Colony Ark", icon: E("1f680"), maxLv: 5, costs: [200e6, 600e6, 1.5e9, 3.5e9, 8e9], desc: "5-stage interplanetary program: establish humanity's backup world" },
@@ -2676,10 +2676,10 @@
     const t = tState();
     const sub = t.companies.length
       ? `${t.companies.length} active · Equity ${fmtMoney(playerTitanWorth())} · Tech, Space, EV, AI &amp; Biotech`
-      : "Build SpaceX, Tesla, Meta, Amazon, Stark Industries &amp; more";
+      : "Build conglomerates in aerospace, energy, media, cloud, biotech &amp; hardware";
     const html =
       `<div class="sec" data-jk-titan="sec">Titan Empire</div>` +
-      rowHtml('data-jk-titan="entry"', E("1f680"), `Titan Empire <span class="jk-te-pill gold">TECH CEO</span>`, sub);
+      rowHtml('data-jk-titan="entry"', E("1f680"), "Titan Empire", sub);
     sList.insertAdjacentHTML("beforeend", html);
     const el = sList.querySelector('[data-jk-titan="entry"]');
     if (el) el.onclick = () => { safePlay("choice"); openHub(); };
