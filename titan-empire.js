@@ -1,4 +1,4 @@
-/* NaBlooLife — Titan Empire v1.3.1 (JuanKebab Modpack Edition)
+/* NaBlooLife — Titan Empire v1.4.0 (JuanKebab Modpack Edition)
  * Build trillion-dollar conglomerates across aerospace, EV/robotics, social networks, cloud/AI, biotech & hardware.
  * State: state.jkTitan (pure JSON, zero collision with state.biz, state.empire, state.celeb, or wall-street.js).
  * API: window.FL_TITAN
@@ -7,7 +7,7 @@
   "use strict";
   if (window.FL_TITAN && window.FL_TITAN.__titanV1) return;
 
-  const VERSION = "1.3.1";
+  const VERSION = "1.4.0";
   const STYLE_ID = "jkTitanStyle";
   const MAX_COMPANIES = 4;
 
@@ -484,6 +484,21 @@
         color: #e2401f; font-size: 13px; font-weight: 800; text-align: center;
       }
       .jk-te-cancel { margin-top: 8px; }
+      .jk-te-tabs {
+        display: flex; gap: 6px; padding: 8px 12px 4px;
+        flex-wrap: wrap;
+      }
+      .jk-te-tabs button {
+        flex: 1 1 0; min-width: 72px; padding: 7px 10px;
+        border: 1px solid rgba(128,128,128,0.28); border-radius: 999px;
+        background: rgba(128,128,128,0.1); color: inherit;
+        font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+      }
+      .jk-te-tabs button.on {
+        background: #0077d4; border-color: #0077d4; color: #fff;
+      }
+      .phone.dark .jk-te-tabs button { background: #36393e; border-color: #4b5058; color: #e6e8ec; }
+      .phone.dark .jk-te-tabs button.on { background: #1a83e2; border-color: #1a83e2; color: #fff; }
     `;
     document.head.appendChild(st);
   }
@@ -990,6 +1005,18 @@
           `Product Launch &amp; Keynote ${c.did.launch >= 1 ? `<span class="jk-te-pill">DONE</span>` : `<span class="jk-te-pill ok">READY</span>`}`,
           `Design flagship product, pick launch strategy &amp; react to reviews (${c.products.length} shipped)`,
         ) +
+        (() => {
+          const pStats = portfolioSummary(c);
+          const sub = pStats.total
+            ? `${pStats.active} active · Rev ${fmtMoney(pStats.annualRev)}/yr · Avg ${pStats.avgScore}/100 · Rebrand, upgrade &amp; price`
+            : "Ship your first product to track revenue, rebrand, upgrade &amp; manage pricing";
+          return rowHtml(
+            'data-te="products"',
+            E("1f4e6"),
+            `Products Portfolio <span class="jk-te-pill">${pStats.total}</span>`,
+            sub,
+          );
+        })() +
         rowHtml(
           'data-te="sig"',
           sec.icon,
@@ -1056,6 +1083,7 @@
     };
     bind("proxy", () => openProxyFight(c));
     bind("launch", () => openProductLaunch(c));
+    bind("products", () => openProducts(c));
     bind("sig", () => runSignatureOp(c));
     bind("rd", () => openRD(c));
     bind("execs", () => openExecs(c));
@@ -1120,7 +1148,31 @@
           if (c.sector === "social") c.metric = Math.round(c.metric * (recalled ? 0.95 : 1.18 + score / 400));
           const popProfit = Math.round(c.revenue * (c.effectiveMargin + marginD) * (recalled ? -0.18 : 0.25));
           c.cash += popProfit;
-          c.products.push({ name: pName, year: yearNow(), score, recalled });
+          const initRev = Math.max(scaleCash(40000), Math.round(c.revenue * (recalled ? 0.1 : 0.18 + (score / 100) * 0.2)));
+          const initMargin = Math.max(0.08, Math.min(0.75, c.effectiveMargin + marginD));
+          const initTier = strategy === "premium" ? "premium" : strategy === "disrupt" ? "budget" : "balanced";
+          const newProd = {
+            id: `p_${Date.now().toString(36)}_${rint(100, 999)}`,
+            name: pName,
+            originalName: pName,
+            year: yearNow(),
+            score,
+            recalled,
+            strategy,
+            status: recalled ? "recalled" : "active",
+            gen: 1,
+            annualRev: initRev,
+            lifetimeRev: initRev,
+            profitMargin: initMargin,
+            hype: clampN((recalled ? 34 : 58) + hypeD + (score >= 82 ? 10 : 0)),
+            loyalty: clampN((recalled ? 32 : 52) + (score - 50) * 0.5),
+            priceTier: initTier,
+            rebrandCount: 0,
+            revHistory: [{ year: yearNow(), rev: initRev, profit: Math.round(initRev * initMargin * (recalled ? -0.3 : 1)) }],
+            notes: [`Launched in ${yearNow()} (${score}/100${recalled ? ", initial recall" : ""})`],
+            did: { age: state.age, promo: 0, patch: 0, rebrand: 0, upgrade: 0, license: 0 },
+          };
+          c.products.push(newProd);
           recalcCompany(c);
           syncTitanJob(false);
           addPlayerFame(score >= 85 ? 5 : recalled ? 2 : 3);
@@ -1143,7 +1195,11 @@
               ["Cash Impact", fmtMoney(popProfit)],
               ["New Valuation", fmtMoney(c.valuation)],
             ],
-            choices: [["Back to Company", () => openCompany(c.id), recalled ? "gray" : "green"]],
+            choices: [
+              ["Manage Product", () => openProductDetail(c.id, newProd.id), recalled ? "dark" : "green"],
+              ["Products Portfolio", () => openProducts(c.id)],
+              ["Back to Company", () => openCompany(c.id), "gray"],
+            ],
             close: true,
           });
         };
@@ -1164,6 +1220,774 @@
         });
       },
     });
+  }
+
+  // ------------------------------------------------------------------ Products Portfolio & Lifecycle Management
+  const PRICE_TIERS = {
+    budget:   { id: "budget",   label: "Budget",   revMul: 1.16, marginDelta: -0.09, loyaltyDelta: 4 },
+    balanced: { id: "balanced", label: "Balanced", revMul: 1.02, marginDelta: 0,     loyaltyDelta: 1 },
+    premium:  { id: "premium",  label: "Premium",  revMul: 0.96, marginDelta: 0.08,  loyaltyDelta: -1 },
+    luxury:   { id: "luxury",   label: "Luxury",   revMul: 0.9,  marginDelta: 0.16,  loyaltyDelta: -4 },
+  };
+
+  function ensureProductDid(p) {
+    if (!p.did || p.did.age !== state.age) {
+      p.did = { age: state.age, promo: 0, patch: 0, rebrand: 0, upgrade: 0, license: 0 };
+    }
+    return p.did;
+  }
+
+  function addProductNote(p, text) {
+    if (!Array.isArray(p.notes)) p.notes = [];
+    p.notes.unshift(text);
+    if (p.notes.length > 8) p.notes.length = 8;
+  }
+
+  function ensureProduct(c, p, idx) {
+    if (!p || typeof p !== "object") return null;
+    if (!p.id) p.id = `p_${p.year || yearNow()}_${idx}`;
+    if (!p.originalName) p.originalName = p.name || "Product";
+    if (!Number.isFinite(p.score)) p.score = 65;
+    p.score = clampN(p.score, 10, 100);
+    if (!Number.isFinite(p.gen) || p.gen < 1) p.gen = 1;
+    if (!p.priceTier || !PRICE_TIERS[p.priceTier]) p.priceTier = "balanced";
+    if (!p.status) p.status = p.recalled ? "recalled" : "active";
+    if (p.status === "recalled" && !p.recalled) p.status = "active";
+    if (p.recalled && p.status === "active") p.status = "recalled";
+    if (!Number.isFinite(p.rebrandCount)) p.rebrandCount = 0;
+
+    // Backfill realistic revenue for pre-v1.4.0 saved products
+    const activeCount = Math.max(1, (c.products || []).length);
+    if (!Number.isFinite(p.annualRev) || p.annualRev < 0) {
+      const share = Math.min(0.6, 0.85 / activeCount);
+      const scoreFactor = 0.55 + (p.score / 100) * 0.9;
+      p.annualRev = p.status === "discontinued"
+        ? 0
+        : Math.max(scaleCash(30000), Math.round((c.revenue || scaleCash(500000)) * share * scoreFactor * (p.recalled ? 0.45 : 1)));
+    }
+    if (!Number.isFinite(p.lifetimeRev) || p.lifetimeRev < 0) {
+      const yrs = Math.max(1, yearNow() - (p.year || yearNow()) + 1);
+      p.lifetimeRev = Math.round(Math.max(p.annualRev, scaleCash(40000)) * yrs * 0.85);
+    }
+    if (!Number.isFinite(p.profitMargin)) {
+      p.profitMargin = Math.max(0.08, Math.min(0.75, (c.effectiveMargin || 0.22) + (PRICE_TIERS[p.priceTier].marginDelta || 0)));
+    }
+    if (!Number.isFinite(p.hype)) p.hype = clampN(p.recalled ? 32 : 45 + (p.score - 50) * 0.6);
+    if (!Number.isFinite(p.loyalty)) p.loyalty = clampN(p.recalled ? 30 : 48 + (p.score - 50) * 0.5);
+    if (!Array.isArray(p.revHistory) || !p.revHistory.length) {
+      p.revHistory = [{
+        year: p.year || yearNow(),
+        rev: p.annualRev,
+        profit: Math.round(p.annualRev * p.profitMargin * (p.recalled ? -0.25 : 1)),
+      }];
+    }
+    if (!Array.isArray(p.notes) || !p.notes.length) {
+      p.notes = [`Launched in ${p.year || yearNow()} (${p.score}/100${p.recalled ? ", recalled" : ""})`];
+    }
+    ensureProductDid(p);
+    return p;
+  }
+
+  function ensureAllProducts(c) {
+    if (!Array.isArray(c.products)) c.products = [];
+    c.products.forEach((p, i) => ensureProduct(c, p, i));
+    return c.products;
+  }
+
+  function portfolioSummary(c) {
+    const list = ensureAllProducts(c);
+    let active = 0, recalled = 0, discontinued = 0, annualRev = 0, lifetimeRev = 0, scoreSum = 0;
+    let top = null;
+    list.forEach((p) => {
+      if (p.status === "discontinued") discontinued++;
+      else if (p.recalled || p.status === "recalled") { recalled++; active++; }
+      else active++;
+      if (p.status !== "discontinued") annualRev += Number(p.annualRev) || 0;
+      lifetimeRev += Number(p.lifetimeRev) || 0;
+      scoreSum += Number(p.score) || 0;
+      if (!top || (p.annualRev || 0) > (top.annualRev || 0)) top = p;
+    });
+    return {
+      total: list.length,
+      active,
+      recalled,
+      discontinued,
+      annualRev,
+      lifetimeRev,
+      avgScore: list.length ? Math.round(scoreSum / list.length) : 0,
+      top,
+    };
+  }
+
+  function tickCompanyProducts(c) {
+    const list = ensureAllProducts(c);
+    if (!list.length) return 0;
+    const cooBoost = (execSkill(c, "coo") - 50) * 0.0015;
+    let momentumBonus = 0;
+    list.forEach((p) => {
+      if (p.status === "discontinued") {
+        p.annualRev = 0;
+        p.hype = clampN(p.hype - 4);
+        return;
+      }
+      const tier = PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced;
+      const ageYrs = Math.max(0, yearNow() - (p.year || yearNow()));
+      const decay = ageYrs > 3 ? Math.min(0.16, (ageYrs - 3) * 0.025) : 0;
+      const qFactor = (p.score - 58) * 0.004;
+      const hFactor = (p.hype - 48) * 0.0045;
+      const lFactor = (p.loyalty - 50) * 0.0025;
+      const priceBoost = tier.revMul - 1;
+      let growth = 1.01 + qFactor + hFactor + lFactor + priceBoost + cooBoost - decay + rint(-5, 6) / 100;
+      if (p.recalled || p.status === "recalled") growth = Math.min(growth, 0.84);
+      growth = Math.max(0.62, Math.min(1.48, growth));
+
+      p.annualRev = Math.max(scaleCash(12000), Math.round((p.annualRev || scaleCash(50000)) * growth));
+      p.lifetimeRev = (Number(p.lifetimeRev) || 0) + p.annualRev;
+      const estMargin = Math.max(0.05, Math.min(0.78, p.profitMargin));
+      const estProfit = Math.round(p.annualRev * estMargin * (p.recalled ? -0.1 : 1));
+      p.revHistory.push({ year: yearNow(), rev: p.annualRev, profit: estProfit });
+      if (p.revHistory.length > 10) p.revHistory.shift();
+
+      // Natural hype cooling & loyalty adjustment
+      p.hype = clampN(p.hype - (ageYrs >= 2 ? rint(4, 9) : rint(1, 5)));
+      if (p.priceTier === "luxury" && p.score < 72) p.loyalty = clampN(p.loyalty - 4);
+      else if (p.priceTier === "budget") p.loyalty = clampN(p.loyalty + 1);
+      else if (p.recalled) p.loyalty = clampN(p.loyalty - 3);
+      else if (p.score >= 82) p.loyalty = clampN(p.loyalty + 1);
+
+      if (p.score >= 80 && p.hype >= 60 && !p.recalled) momentumBonus += 0.015;
+      if (p.recalled) momentumBonus -= 0.015;
+    });
+    return Math.max(-0.06, Math.min(0.08, momentumBonus));
+  }
+
+  function findProduct(c, pId) {
+    ensureAllProducts(c);
+    return c.products.find((p) => p.id === pId) || null;
+  }
+
+  function openProducts(cOrId, filterKey = "all") {
+    const t = tState();
+    const c = typeof cOrId === "string" ? t.companies.find((x) => x.id === cOrId) : cOrId;
+    if (!c) return openHub();
+    recalcCompany(c);
+    const list = ensureAllProducts(c);
+    const stats = portfolioSummary(c);
+    const sec = SECTOR_BY_ID[c.sector] || SECTORS[0];
+    const fk = ["all", "active", "discontinued"].includes(filterKey) ? filterKey : "all";
+
+    const filtered = list
+      .filter((p) => {
+        if (fk === "active") return p.status !== "discontinued";
+        if (fk === "discontinued") return p.status === "discontinued";
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const ad = a.status === "discontinued" ? 1 : 0;
+        const bd = b.status === "discontinued" ? 1 : 0;
+        if (ad !== bd) return ad - bd;
+        return (b.annualRev || 0) - (a.annualRev || 0) || (b.lifetimeRev || 0) - (a.lifetimeRev || 0);
+      });
+
+    let html =
+      `<div class="sec">Portfolio Overview · ${esc(c.name)}</div>` +
+      rowHtml(
+        "",
+        sec.icon,
+        `Portfolio Rev ${fmtMoney(stats.annualRev)}/yr`,
+        stats.total
+          ? `Lifetime ${fmtMoney(stats.lifetimeRev)} · Active ${stats.active}/${stats.total}${stats.recalled ? ` · ${stats.recalled} recalled` : ""} · Avg Score ${stats.avgScore}/100`
+          : "No products shipped yet. Launch your first flagship!",
+        "",
+      ) +
+      `<div class="jk-te-tabs">` +
+      `<button type="button" data-tp-f="all" class="${fk === "all" ? "on" : ""}">All (${stats.total})</button>` +
+      `<button type="button" data-tp-f="active" class="${fk === "active" ? "on" : ""}">Active (${stats.active})</button>` +
+      `<button type="button" data-tp-f="discontinued" class="${fk === "discontinued" ? "on" : ""}">Sunset (${stats.discontinued})</button>` +
+      `</div>`;
+
+    html += `<div class="sec">Released Products (${filtered.length})</div>`;
+    if (!filtered.length) {
+      html += rowHtml(
+        "",
+        E("1f4e6"),
+        fk === "discontinued" ? "No Discontinued Products" : "No Products Found",
+        fk === "all" ? "Launch a flagship product to start tracking revenue and brand power." : "Switch tabs or ship a new product.",
+        "",
+      );
+    } else {
+      filtered.forEach((p) => {
+        const isSun = p.status === "discontinued";
+        const isRec = p.recalled || p.status === "recalled";
+        const ico = isSun ? E("1f4e4") : isRec ? E("26a0-fe0f") : sec.icon;
+        const badgeCls = isSun ? "" : isRec ? "warn" : p.score >= 80 ? "ok" : "";
+        const genTag = p.gen > 1 ? ` · Gen ${p.gen}` : "";
+        const tierLbl = (PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced).label;
+        const revLine = isSun
+          ? `Discontinued · Lifetime ${fmtMoney(p.lifetimeRev)} · ${p.year}`
+          : `Rev ${fmtMoney(p.annualRev)}/yr · Life ${fmtMoney(p.lifetimeRev)} · ${tierLbl}${isRec ? " · RECALLED" : ""}`;
+        const bars = isSun
+          ? `<span>${revLine}</span>`
+          : `<span>${revLine}<br>${barHtml("Hype", p.hype, "#0077d4")} &nbsp; ${barHtml("Loyalty", p.loyalty, "#009e24")}</span>`;
+        html += `<div class="row" data-tp-id="${esc(p.id)}" style="height:auto;min-height:66px;padding-top:9px;padding-bottom:9px"><img src="${ico}" alt="" style="object-fit:contain"><div class="t"><b>${esc(p.name)}${genTag} <span class="jk-te-pill ${badgeCls}">${p.score}/100</span></b>${bars}</div>${chevHtml()}</div>`;
+      });
+    }
+
+    html +=
+      `<div class="sec">Expand Lineup</div>` +
+      rowHtml(
+        'data-tp-launch="1"',
+        E("1f680"),
+        `Launch New Flagship Product ${ensureDid(c).launch >= 1 ? `<span class="jk-te-pill">DONE</span>` : `<span class="jk-te-pill ok">READY</span>`}`,
+        "Unveil a new product line at this year's keynote",
+      );
+
+    setScreen("PRODUCTS", () => openCompany(c.id), html, true);
+
+    sList.querySelectorAll("[data-tp-f]").forEach((btn) => {
+      btn.onclick = () => {
+        safePlay("choice");
+        openProducts(c.id, btn.dataset.tpF);
+      };
+    });
+    sList.querySelectorAll("[data-tp-id]").forEach((el) => {
+      el.onclick = () => {
+        safePlay("choice");
+        openProductDetail(c.id, el.dataset.tpId);
+      };
+    });
+    const lEl = sList.querySelector('[data-tp-launch="1"]');
+    if (lEl) lEl.onclick = () => { safePlay("choice"); openProductLaunch(c); };
+  }
+
+  function openProductDetail(cOrId, pId) {
+    const t = tState();
+    const c = typeof cOrId === "string" ? t.companies.find((x) => x.id === cOrId) : cOrId;
+    if (!c) return openHub();
+    const p = findProduct(c, pId);
+    if (!p) return openProducts(c.id);
+    ensureProductDid(p);
+    const isSun = p.status === "discontinued";
+    const isRec = p.recalled || p.status === "recalled";
+    const tier = PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced;
+    const estProfit = Math.round((p.annualRev || 0) * (p.profitMargin || 0.2) * (isRec ? -0.15 : 1));
+    const sharePct = !isSun && c.revenue > 0 ? Math.min(100, Math.round(((p.annualRev || 0) / c.revenue) * 100)) : 0;
+
+    const statusPill = isSun
+      ? `<span class="jk-te-pill">SUNSET</span>`
+      : isRec
+        ? `<span class="jk-te-pill warn">RECALLED</span>`
+        : `<span class="jk-te-pill ok">ACTIVE</span>`;
+
+    const rebrandCost = Math.max(scaleCash(40000), Math.round(Math.max(p.annualRev || 0, c.revenue * 0.08) * 0.12));
+    const upgradeCost = Math.max(scaleCash(120000), Math.round(Math.max(p.annualRev || 0, c.revenue * 0.12) * 0.32));
+    const patchCost = Math.max(scaleCash(35000), Math.round(Math.max(p.annualRev || 0, c.revenue * 0.06) * (isRec ? 0.22 : 0.08)));
+
+    let html =
+      `<div class="sec">${esc(p.name)} · Gen ${p.gen} ${statusPill}</div>` +
+      rowHtml(
+        'data-tp="rev"',
+        E("1f4b5"),
+        isSun ? `Lifetime Revenue ${fmtMoney(p.lifetimeRev)}` : `Annual Rev ${fmtMoney(p.annualRev)}/yr (${sharePct}% of co.)`,
+        `Lifetime ${fmtMoney(p.lifetimeRev)} · Margin ${Math.round((p.profitMargin || 0) * 100)}% · Est. Profit ${fmtMoney(estProfit)}/yr<br>` +
+        `Launched ${p.year}${p.originalName && p.originalName !== p.name ? ` · Formerly <b>${esc(p.originalName)}</b>` : ""} · Tier: <b>${tier.label}</b>`,
+      ) +
+      rowHtml(
+        "",
+        E("1f4ca"),
+        "Product Performance",
+        barHtml("Score", p.score, p.score >= 80 ? "#009e24" : p.score < 50 ? "#e2401f" : "#e67e00") +
+        " &nbsp; " + barHtml("Hype", p.hype, "#0077d4") +
+        " &nbsp; " + barHtml("Loyalty", p.loyalty, "#009e24"),
+        "",
+      ) +
+      `<div class="sec">Revenue &amp; Brand Interactions</div>` +
+      rowHtml(
+        'data-tp="rev"',
+        E("1f4c8"),
+        "Revenue Report &amp; History",
+        `Inspect ${p.revHistory.length} years of revenue, profit &amp; milestone log`,
+      );
+
+    if (!isSun) {
+      html +=
+        rowHtml(
+          'data-tp="rebrand"',
+          E("2728"),
+          `Rebrand Product ${p.did.rebrand >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
+          `Rename via BitLife modal &amp; refresh brand positioning (${fmtMoney(rebrandCost)}) · Rebranded ${p.rebrandCount}x`,
+        ) +
+        rowHtml(
+          'data-tp="promo"',
+          E("1f4e2"),
+          `Marketing &amp; Promo Campaign ${p.did.promo >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
+          "Run social buzz, creator seeding, or a global ad blitz (+hype &amp; revenue)",
+        ) +
+        rowHtml(
+          'data-tp="pricing"',
+          E("1f3f7-fe0f"),
+          `Pricing Strategy <span class="jk-te-pill">${tier.label.toUpperCase()}</span>`,
+          "Adjust between Budget, Balanced, Premium, or Luxury positioning",
+        ) +
+        rowHtml(
+          'data-tp="upgrade"',
+          E("1f680"),
+          `Next-Gen Upgrade (Gen ${p.gen + 1}) ${p.did.upgrade >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
+          `Ship a major new generation to boost score, hype &amp; revenue (${fmtMoney(upgradeCost)})`,
+        ) +
+        rowHtml(
+          'data-tp="patch"',
+          isRec ? E("1f6e0-fe0f") : E("1f527"),
+          isRec
+            ? `Issue Recall Fix &amp; Apology <span class="jk-te-pill warn">URGENT</span>`
+            : `Quality Patch &amp; Update ${p.did.patch >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
+          isRec
+            ? `Resolve defects, lift recall &amp; restore loyalty (${fmtMoney(patchCost)})`
+            : `Improve reliability, review score &amp; customer loyalty (${fmtMoney(patchCost)})`,
+        ) +
+        rowHtml(
+          'data-tp="license"',
+          E("1f4c4"),
+          `Licensing &amp; Spin-Off Deal ${p.did.license >= 1 ? `<span class="jk-te-pill">DONE</span>` : ""}`,
+          "License brand/tech to partners for an immediate cash windfall",
+        ) +
+        rowHtml(
+          'data-tp="toggle"',
+          E("1f4e4"),
+          "Discontinue / Sunset Product",
+          "End production cleanly or run a limited Collector's Finale sale",
+        );
+    } else {
+      html += rowHtml(
+        'data-tp="toggle"',
+        E("1f504"),
+        "Relaunch Classic Edition",
+        "Revive this discontinued product with nostalgia hype &amp; a fresh name",
+      );
+    }
+
+    setScreen(p.name.toUpperCase(), () => openProducts(c.id), html, true);
+
+    const bind = (k, fn) => {
+      const el = sList.querySelector(`[data-tp="${k}"]`);
+      if (el) el.onclick = () => { safePlay("choice"); fn(); };
+    };
+    bind("rev", () => openProductRevenue(c, p));
+    bind("rebrand", () => runProductRebrand(c, p, rebrandCost));
+    bind("promo", () => runProductPromo(c, p));
+    bind("pricing", () => openProductPricing(c, p));
+    bind("upgrade", () => runProductUpgrade(c, p, upgradeCost));
+    bind("patch", () => runProductPatch(c, p, patchCost));
+    bind("license", () => runProductLicense(c, p));
+    bind("toggle", () => runProductToggleStatus(c, p));
+  }
+
+  function openProductRevenue(c, p) {
+    const isSun = p.status === "discontinued";
+    const sharePct = !isSun && c.revenue > 0 ? Math.min(100, Math.round(((p.annualRev || 0) / c.revenue) * 100)) : 0;
+    const hist = (p.revHistory || []).slice().reverse();
+    let html =
+      `<div class="sec">Revenue Summary · ${esc(p.name)}</div>` +
+      rowHtml(
+        "",
+        E("1f4b0"),
+        `Lifetime ${fmtMoney(p.lifetimeRev)}`,
+        `Current Annual: ${fmtMoney(p.annualRev)}/yr (${sharePct}% share) · Margin ${Math.round((p.profitMargin || 0) * 100)}% · Tier ${(PRICE_TIERS[p.priceTier] || PRICE_TIERS.balanced).label}`,
+        "",
+      ) +
+      `<div class="sec">Annual Revenue Breakdown (${hist.length} yrs)</div>`;
+
+    hist.forEach((h, i) => {
+      const prev = hist[i + 1];
+      let yoy = "";
+      if (prev && prev.rev > 0) {
+        const pct = Math.round(((h.rev - prev.rev) / prev.rev) * 100);
+        yoy = ` · ${pct >= 0 ? "+" : ""}${pct}% YoY`;
+      }
+      html += rowHtml(
+        "",
+        h.profit >= 0 ? E("1f4c8") : E("1f4c9"),
+        `Year ${h.year} · Rev ${fmtMoney(h.rev)}`,
+        `Est. Profit ${fmtMoney(h.profit)}${yoy}`,
+        "",
+      );
+    });
+
+    html += `<div class="sec">Product Milestones (${(p.notes || []).length})</div>`;
+    (p.notes || []).forEach((n) => {
+      html += rowHtml("", E("1f4dd"), esc(n), "", "");
+    });
+
+    setScreen("PRODUCT REVENUE", () => openProductDetail(c.id, p.id), html, true);
+  }
+
+  function runProductRebrand(c, p, cost) {
+    ensureProductDid(p);
+    if (p.did.rebrand >= 1) return safeNotice("Already Rebranded", `<b>${esc(p.name)}</b> was already rebranded this year. Age up to run another rebrand.`);
+    const sec = SECTOR_BY_ID[c.sector] || SECTORS[0];
+    const sugg = pick(isOldEraNow() ? sec.oldProducts : sec.products);
+
+    bitlifePrompt({
+      tag: "Rebrand Product",
+      iconSrc: E("2728"),
+      title: `Rebrand ${p.name}`,
+      lead: `Give <b>${esc(p.name)}</b> a fresh identity to reset hype and shake off old baggage. Cost: <b>${fmtMoney(cost)}</b>.`,
+      label: "New product name:",
+      value: p.name,
+      placeholder: sugg,
+      btn: "Choose Positioning",
+      cancelBtn: "Cancel",
+      maxLen: 36,
+      emptyMsg: "Please enter a new product name.",
+      onOk: (rawName) => {
+        const nextName = String(rawName || "").trim().slice(0, 36);
+        if (!nextName) return;
+        if (c.cash < cost && (state.money || 0) < cost) {
+          return safeNotice("Budget Short", `Rebranding requires ${fmtMoney(cost)} in company cash or personal funds.`);
+        }
+        const applyRebrand = (angle) => {
+          if (c.cash >= cost) c.cash -= cost;
+          else state.money -= cost;
+          const oldName = p.name;
+          p.name = nextName;
+          p.rebrandCount = (p.rebrandCount || 0) + 1;
+          p.did.rebrand++;
+          let hypeGain = 16, loyaltyGain = 6, revBoost = 1.08, mDelta = 0, label = "Fresh Identity";
+          if (angle === "luxury") {
+            p.priceTier = "luxury";
+            hypeGain = 18; loyaltyGain = p.score >= 75 ? 8 : -2; revBoost = 1.04; mDelta = 0.08; label = "Luxury Pivot";
+          } else if (angle === "mass") {
+            p.priceTier = "budget";
+            hypeGain = 14; loyaltyGain = 10; revBoost = 1.18; mDelta = -0.05; label = "Mass-Market Reboot";
+          }
+          if (p.recalled) {
+            p.recalled = false;
+            p.status = "active";
+            loyaltyGain += 6;
+          }
+          p.hype = clampN(p.hype + hypeGain);
+          p.loyalty = clampN(p.loyalty + loyaltyGain);
+          p.profitMargin = Math.max(0.06, Math.min(0.76, p.profitMargin + mDelta));
+          const revDelta = Math.max(scaleCash(15000), Math.round((p.annualRev || scaleCash(40000)) * (revBoost - 1)));
+          p.annualRev = Math.round((p.annualRev || scaleCash(40000)) * revBoost);
+          c.revenue = Math.round(c.revenue + revDelta);
+          c.hype = clampN(c.hype + 4);
+          addProductNote(p, `Rebranded from "${oldName}" → "${nextName}" (${label}, ${yearNow()})`);
+          recalcCompany(c);
+          addPlayerFame(1);
+          safeSay(`I rebranded ${oldName} as ${nextName} at ${c.name} (${label}).`);
+          safeRenderStats();
+          safeSave();
+          safeCard({
+            tag: "Rebrand Complete",
+            iconSrc: E("2728"),
+            title: `${esc(nextName)}`,
+            lead: `<b>${esc(oldName)}</b> is now <b>${esc(nextName)}</b> under a <b>${label}</b> strategy.`,
+            rows: [
+              ["Cost", fmtMoney(cost)],
+              ["New Annual Rev", fmtMoney(p.annualRev) + "/yr"],
+              ["Hype / Loyalty", `${p.hype} / ${p.loyalty}`],
+              ["Company Valuation", fmtMoney(c.valuation)],
+            ],
+            choices: [["Back to Product", () => openProductDetail(c.id, p.id), "green"]],
+            close: true,
+          });
+        };
+
+        safeCard({
+          tag: "Rebrand Strategy",
+          iconSrc: E("2728"),
+          title: esc(nextName),
+          lead: `Pick the new brand direction for <b>${esc(nextName)}</b>:`,
+          choices: [
+            ["Fresh Identity (+Hype & Balanced)", () => applyRebrand("fresh"), "green"],
+            ["Luxury Pivot (++Margin & Prestige)", () => applyRebrand("luxury")],
+            ["Mass-Market Reboot (++Sales Volume)", () => applyRebrand("mass")],
+            ["Cancel", () => openProductDetail(c.id, p.id), "gray"],
+          ],
+          close: true,
+        });
+      },
+    });
+  }
+
+  function runProductPromo(c, p) {
+    ensureProductDid(p);
+    if (p.did.promo >= 1) return safeNotice("Campaign Running", `You already ran a marketing campaign for <b>${esc(p.name)}</b> this year.`);
+    const base = Math.max(scaleCash(30000), Math.round(p.annualRev || c.revenue * 0.1));
+    const opts = [
+      { id: "social",  label: "Social Buzz",      cost: Math.round(base * 0.06), hype: 12, loy: 4, revMul: 1.06, cHype: 2 },
+      { id: "creator", label: "Creator Seeding",  cost: Math.round(base * 0.12), hype: 20, loy: 7, revMul: 1.12, cHype: 4 },
+      { id: "global",  label: "Global Ad Blitz",  cost: Math.round(base * 0.24), hype: 30, loy: 6, revMul: 1.22, cHype: 7 },
+    ];
+    safeCard({
+      tag: "Marketing Campaign",
+      iconSrc: E("1f4e2"),
+      title: `Promote ${esc(p.name)}`,
+      lead: `Choose a campaign to boost sales and hype for <b>${esc(p.name)}</b>:`,
+      choices: [
+        ...opts.map((o) => [`${o.label} (${fmtMoney(o.cost)})`, () => {
+          if (c.cash < o.cost && (state.money || 0) < o.cost) {
+            return safeNotice("Budget Short", `This campaign needs ${fmtMoney(o.cost)} in company cash or personal funds.`);
+          }
+          if (c.cash >= o.cost) c.cash -= o.cost;
+          else state.money -= o.cost;
+          p.did.promo++;
+          const revGain = Math.round((p.annualRev || base) * (o.revMul - 1));
+          p.annualRev = Math.round((p.annualRev || base) * o.revMul);
+          p.lifetimeRev += revGain;
+          p.hype = clampN(p.hype + o.hype);
+          p.loyalty = clampN(p.loyalty + o.loy);
+          c.revenue = Math.round(c.revenue + revGain);
+          c.hype = clampN(c.hype + o.cHype);
+          addProductNote(p, `Ran ${o.label} campaign (+${o.hype} hype, ${yearNow()})`);
+          recalcCompany(c);
+          safeSay(`I launched a ${o.label} campaign for ${p.name} at ${c.name}.`);
+          safeRenderStats();
+          safeSave();
+          safeNotice("Campaign Viral!", `<b>${esc(p.name)}</b> gained <b>+${o.hype} Hype</b> and roughly <b>+${fmtMoney(revGain)}/yr</b> in sales!`, () => openProductDetail(c.id, p.id));
+        }, o.id === "global" ? "green" : undefined]),
+        ["Back", () => openProductDetail(c.id, p.id), "gray"],
+      ],
+      close: true,
+    });
+  }
+
+  function openProductPricing(c, p) {
+    const cur = p.priceTier || "balanced";
+    const applyTier = (tierId) => {
+      if (tierId === cur) return openProductDetail(c.id, p.id);
+      const oldT = PRICE_TIERS[cur] || PRICE_TIERS.balanced;
+      const newT = PRICE_TIERS[tierId];
+      p.priceTier = tierId;
+      p.profitMargin = Math.max(0.06, Math.min(0.76, p.profitMargin - oldT.marginDelta + newT.marginDelta));
+      if (tierId === "luxury" && p.score < 70) {
+        p.loyalty = clampN(p.loyalty - 8);
+        p.hype = clampN(p.hype - 5);
+      } else {
+        p.loyalty = clampN(p.loyalty + newT.loyaltyDelta);
+      }
+      addProductNote(p, `Pricing moved from ${oldT.label} → ${newT.label} (${yearNow()})`);
+      recalcCompany(c);
+      safeSay(`I shifted ${p.name}'s pricing strategy to ${newT.label}.`);
+      safeSave();
+      safeNotice("Pricing Updated", `<b>${esc(p.name)}</b> is now priced as <b>${newT.label}</b> (Margin: <b>${Math.round(p.profitMargin * 100)}%</b>).`, () => openProductDetail(c.id, p.id));
+    };
+
+    safeCard({
+      tag: "Pricing Strategy",
+      iconSrc: E("1f3f7-fe0f"),
+      title: esc(p.name),
+      lead: `Current tier: <b>${(PRICE_TIERS[cur] || PRICE_TIERS.balanced).label}</b> (${Math.round(p.profitMargin * 100)}% margin). Select a new pricing tier:`,
+      choices: [
+        ["Budget (High Growth, Lower Margin)", () => applyTier("budget")],
+        ["Balanced (Steady Growth & Margin)", () => applyTier("balanced")],
+        ["Premium (+Margin, Solid Demand)", () => applyTier("premium")],
+        ["Luxury (++Margin, High Score Needed)", () => applyTier("luxury")],
+        ["Cancel", () => openProductDetail(c.id, p.id), "gray"],
+      ],
+      close: true,
+    });
+  }
+
+  function runProductUpgrade(c, p, cost) {
+    ensureProductDid(p);
+    if (p.did.upgrade >= 1) return safeNotice("Upgrade Cooldown", `<b>${esc(p.name)}</b> already received a Next-Gen upgrade this year.`);
+    if (c.cash < cost && (state.money || 0) < cost) {
+      return safeNotice("Budget Short", `Developing Gen ${p.gen + 1} requires ${fmtMoney(cost)} in company cash or personal funds.`);
+    }
+    safeConfirm(
+      `Ship ${p.name} Gen ${p.gen + 1}?`,
+      `Invest ${fmtMoney(cost)} to build and ship a major next-generation upgrade for ${p.name}?`,
+      () => {
+        if (c.cash >= cost) c.cash -= cost;
+        else state.money -= cost;
+        p.did.upgrade++;
+        p.gen = (p.gen || 1) + 1;
+        const cto = execSkill(c, "cto");
+        const smarts = clampN(Number(state.stats && state.stats.Smarts) || 50);
+        const sGain = Math.round(clampN(4 + (cto + smarts) / 36 + techCount(c) + rint(0, 4), 4, 15));
+        p.score = clampN(p.score + sGain, 20, 100);
+        p.hype = clampN(Math.max(p.hype + 22, 68));
+        p.loyalty = clampN(p.loyalty + 8);
+        if (p.recalled) { p.recalled = false; p.status = "active"; }
+        const revGain = Math.max(scaleCash(45000), Math.round((p.annualRev || scaleCash(100000)) * (0.2 + p.score / 500)));
+        p.annualRev = Math.round((p.annualRev || scaleCash(100000)) + revGain);
+        p.lifetimeRev += Math.round(revGain * 0.5);
+        c.revenue = Math.round(c.revenue + revGain);
+        c.hype = clampN(c.hype + 6);
+        c.boardTrust = clampN(c.boardTrust + 4);
+        addProductNote(p, `Upgraded to Gen ${p.gen} (Score ${p.score}/100, ${yearNow()})`);
+        recalcCompany(c);
+        addPlayerFame(2);
+        safeSay(`I shipped ${p.name} Gen ${p.gen} at ${c.name} (Score: ${p.score}/100).`);
+        safeRenderStats();
+        safeSave();
+        safeCard({
+          tag: "Next-Gen Shipped!",
+          iconSrc: E("1f680"),
+          title: `${esc(p.name)} Gen ${p.gen}`,
+          lead: `Critics loved the generational leap! Orders surged immediately.`,
+          rows: [
+            ["Upgrade Cost", fmtMoney(cost)],
+            ["Review Score", `${p.score} / 100 (+${sGain})`],
+            ["New Annual Rev", `${fmtMoney(p.annualRev)}/yr`],
+            ["Company Valuation", fmtMoney(c.valuation)],
+          ],
+          choices: [["Back to Product", () => openProductDetail(c.id, p.id), "green"]],
+          close: true,
+        });
+      },
+    );
+  }
+
+  function runProductPatch(c, p, cost) {
+    ensureProductDid(p);
+    const isRec = p.recalled || p.status === "recalled";
+    if (!isRec && p.did.patch >= 1) return safeNotice("Patch Complete", `You already shipped a quality patch for <b>${esc(p.name)}</b> this year.`);
+    if (c.cash < cost && (state.money || 0) < cost) {
+      return safeNotice("Budget Short", `This update needs ${fmtMoney(cost)} in company cash or personal funds.`);
+    }
+    if (c.cash >= cost) c.cash -= cost;
+    else state.money -= cost;
+    p.did.patch++;
+    if (isRec) {
+      p.recalled = false;
+      p.status = "active";
+      const sGain = rint(8, 15);
+      p.score = clampN(p.score + sGain);
+      p.loyalty = clampN(p.loyalty + 16);
+      p.hype = clampN(p.hype + 10);
+      p.annualRev = Math.max(scaleCash(40000), Math.round((p.annualRev || scaleCash(50000)) * 1.28));
+      c.boardTrust = clampN(c.boardTrust + 7);
+      c.heat = clampN(c.heat - 6);
+      addProductNote(p, `Recall resolved & fixed (${yearNow()})`);
+      recalcCompany(c);
+      safeSay(`I resolved the recall on ${p.name} and issued a full fix at ${c.name}.`);
+      safeRenderStats();
+      safeSave();
+      return safeNotice("Recall Resolved!", `<b>${esc(p.name)}</b> is back to <b>Active</b> status. Review score rose to <b>${p.score}/100</b> and trust rebounded!`, () => openProductDetail(c.id, p.id));
+    }
+    const sGain = rint(2, 6);
+    p.score = clampN(p.score + sGain);
+    p.loyalty = clampN(p.loyalty + rint(7, 13));
+    addProductNote(p, `Quality patch shipped (+${sGain} score, ${yearNow()})`);
+    safeSay(`I shipped a quality update for ${p.name} at ${c.name}.`);
+    safeSave();
+    safeNotice("Update Shipped", `<b>${esc(p.name)}</b> received a quality patch (+${sGain} score, Loyalty ${p.loyalty}).`, () => openProductDetail(c.id, p.id));
+  }
+
+  function runProductLicense(c, p) {
+    ensureProductDid(p);
+    if (p.did.license >= 1) return safeNotice("Deal Done", `You already negotiated a licensing deal for <b>${esc(p.name)}</b> this year.`);
+    const mult = 0.28 + (p.score / 100) * 0.3 + (p.loyalty / 100) * 0.2;
+    const cashOffer = Math.max(scaleCash(35000), Math.round((p.annualRev || scaleCash(80000)) * mult));
+    const bigOffer = Math.round(cashOffer * 1.65);
+
+    safeCard({
+      tag: "Licensing & Spin-Off",
+      iconSrc: E("1f4c4"),
+      title: `License ${esc(p.name)}`,
+      lead: `External manufacturers want to license the <b>${esc(p.name)}</b> brand and core design.`,
+      choices: [
+        [`Non-Exclusive Deal (+${fmtMoney(cashOffer)} Cash)`, () => {
+          p.did.license++;
+          c.cash += cashOffer;
+          p.lifetimeRev += cashOffer;
+          p.hype = clampN(p.hype + 4);
+          addProductNote(p, `Signed licensing deal (+${fmtMoney(cashOffer)}, ${yearNow()})`);
+          recalcCompany(c);
+          safeSay(`I licensed ${p.name} for ${fmtMoney(cashOffer)} at ${c.name}.`);
+          safeRenderStats();
+          safeSave();
+          safeNotice("Licensing Signed!", `<b>${fmtMoney(cashOffer)}</b> added to ${esc(c.name)}'s cash reserves.`, () => openProductDetail(c.id, p.id));
+        }, "green"],
+        [`Global Spin-Off Rights (+${fmtMoney(bigOffer)}, -Loyalty)`, () => {
+          p.did.license++;
+          c.cash += bigOffer;
+          p.lifetimeRev += bigOffer;
+          p.loyalty = clampN(p.loyalty - 8);
+          p.hype = clampN(p.hype - 4);
+          addProductNote(p, `Sold spin-off license (+${fmtMoney(bigOffer)}, ${yearNow()})`);
+          recalcCompany(c);
+          safeSay(`I sold global spin-off rights for ${p.name} for ${fmtMoney(bigOffer)}.`);
+          safeRenderStats();
+          safeSave();
+          safeNotice("Spin-Off Closed!", `<b>${fmtMoney(bigOffer)}</b> wired to ${esc(c.name)}, though purists grumbled.`, () => openProductDetail(c.id, p.id));
+        }],
+        ["Decline", () => openProductDetail(c.id, p.id), "gray"],
+      ],
+      close: true,
+    });
+  }
+
+  function runProductToggleStatus(c, p) {
+    if (p.status !== "discontinued") {
+      const finaleCash = Math.max(scaleCash(15000), Math.round((p.annualRev || 0) * 0.25));
+      safeCard({
+        tag: "Sunset Product",
+        iconSrc: E("1f4e4"),
+        title: `Discontinue ${esc(p.name)}?`,
+        lead: `Retiring <b>${esc(p.name)}</b> stops its annual revenue (${fmtMoney(p.annualRev)}/yr), keeps its lifetime history, and lets you relaunch it later as a classic.`,
+        choices: [
+          [`Collector's Finale Sale (+${fmtMoney(finaleCash)} &amp; Sunset)`, () => {
+            c.cash += finaleCash;
+            p.lifetimeRev += finaleCash;
+            p.annualRev = 0;
+            p.status = "discontinued";
+            p.recalled = false;
+            addProductNote(p, `Discontinued with Finale Sale (+${fmtMoney(finaleCash)}, ${yearNow()})`);
+            recalcCompany(c);
+            safeSay(`I retired ${p.name} with a Collector's Finale sale (${fmtMoney(finaleCash)}).`);
+            safeRenderStats();
+            safeSave();
+            safeNotice("Product Retired", `<b>${esc(p.name)}</b> moved to Sunset archive. Finale sale raised <b>${fmtMoney(finaleCash)}</b>.`, () => openProducts(c.id));
+          }, "dark"],
+          ["Cancel", () => openProductDetail(c.id, p.id), "gray"],
+        ],
+        close: true,
+      });
+    } else {
+      const relaunchCost = Math.max(scaleCash(50000), Math.round(c.revenue * 0.05));
+      bitlifePrompt({
+        tag: "Classic Relaunch",
+        iconSrc: E("1f504"),
+        title: `Relaunch ${p.name}`,
+        lead: `Revive this classic for <b>${fmtMoney(relaunchCost)}</b>! Keep the iconic name or give it a fresh edition title.`,
+        label: "Relaunch name:",
+        value: `${p.name} Classic`,
+        placeholder: `${p.name} Classic`,
+        btn: "Relaunch Now",
+        cancelBtn: "Cancel",
+        maxLen: 36,
+        onOk: (rawName) => {
+          const rName = String(rawName || "").trim().slice(0, 36);
+          if (!rName) return;
+          if (c.cash < relaunchCost && (state.money || 0) < relaunchCost) {
+            return safeNotice("Budget Short", `Relaunching requires ${fmtMoney(relaunchCost)}.`);
+          }
+          if (c.cash >= relaunchCost) c.cash -= relaunchCost;
+          else state.money -= relaunchCost;
+          p.name = rName;
+          p.status = "active";
+          p.recalled = false;
+          p.gen = (p.gen || 1) + 1;
+          p.hype = clampN(Math.max(66, 52 + p.score * 0.3));
+          p.loyalty = clampN(p.loyalty + 12);
+          p.annualRev = Math.max(scaleCash(45000), Math.round(c.revenue * (0.1 + p.score / 800)));
+          p.lifetimeRev += Math.round(p.annualRev * 0.4);
+          p.revHistory.push({ year: yearNow(), rev: p.annualRev, profit: Math.round(p.annualRev * p.profitMargin) });
+          addProductNote(p, `Relaunched as "${rName}" (Gen ${p.gen}, ${yearNow()})`);
+          recalcCompany(c);
+          addPlayerFame(2);
+          safeSay(`I relaunched ${rName} at ${c.name} to huge nostalgia buzz.`);
+          safeRenderStats();
+          safeSave();
+          safeNotice("It's Back!", `<b>${esc(rName)}</b> is live again with Est. Revenue <b>${fmtMoney(p.annualRev)}/yr</b>!`, () => openProductDetail(c.id, p.id));
+        },
+      });
+    }
   }
 
   // ------------------------------------------------------------------ Feature 2: Sector Signature Operation
@@ -1719,12 +2543,19 @@
       html += rowHtml("", E("1f4ca"), `Year ${h.year} · Val ${fmtMoney(h.val)}`, `Rev ${fmtMoney(h.rev)} · Profit ${fmtMoney(h.profit)} · ${esc(h.note || "")}`, "");
     });
     if (c.products.length) {
+      ensureAllProducts(c);
       html += `<div class="sec">Shipped Products (${c.products.length})</div>`;
       c.products.slice().reverse().slice(0, 12).forEach((p) => {
-        html += rowHtml("", p.recalled ? E("1f4c9") : E("1f3c6"), `${esc(p.name)} <span class="jk-te-pill ${p.score >= 80 ? "ok" : p.recalled ? "warn" : ""}">${p.score}/100</span>`, `Year ${p.year}${p.recalled ? " · Recalled" : ""}`, "");
+        const sub = p.status === "discontinued"
+          ? `Year ${p.year} · Sunset · Life ${fmtMoney(p.lifetimeRev)}`
+          : `Year ${p.year} · Rev ${fmtMoney(p.annualRev)}/yr · Life ${fmtMoney(p.lifetimeRev)}${p.recalled ? " · Recalled" : ""}`;
+        html += rowHtml(`data-te-rp="${esc(p.id)}"`, p.recalled ? E("1f4c9") : E("1f3c6"), `${esc(p.name)}${p.gen > 1 ? ` · Gen ${p.gen}` : ""} <span class="jk-te-pill ${p.score >= 80 ? "ok" : p.recalled ? "warn" : ""}">${p.score}/100</span>`, sub);
       });
     }
-    setScreen("ANNUAL REPORT", () => openCompany(c.id), html);
+    setScreen("ANNUAL REPORT", () => openCompany(c.id), html, true);
+    sList.querySelectorAll("[data-te-rp]").forEach((el) => {
+      el.onclick = () => { safePlay("choice"); openProductDetail(c.id, el.dataset.teRp); };
+    });
   }
 
   // ------------------------------------------------------------------ Feature 8: Secret Lab & Philanthropy
@@ -2601,7 +3432,8 @@
 
     t.companies.forEach((c) => {
       if (c.ousted) return;
-      const growth = 1.04 + (c.hype - 50) * 0.004 + (execSkill(c, "coo") - 50) * 0.0018 + (chance(0.18) ? 0.14 : rint(-6, 9) / 100);
+      const prodMomentum = tickCompanyProducts(c);
+      const growth = 1.04 + (c.hype - 50) * 0.004 + (execSkill(c, "coo") - 50) * 0.0018 + prodMomentum + (chance(0.18) ? 0.14 : rint(-6, 9) / 100);
       c.revenue = Math.max(scaleCash(150000), Math.round(c.revenue * Math.max(0.72, Math.min(1.55, growth))));
       const execPay = Object.values(c.execs || {}).reduce((s, e) => s + (Number(e.salary) || 0), 0);
       const grossProfit = Math.round(c.revenue * c.effectiveMargin);
@@ -2923,6 +3755,8 @@
     state: tState,
     open: openHub,
     openCompany,
+    openProducts,
+    openProductDetail,
     openSecretLab,
     openFoundation,
     netEquity: playerTitanWorth,
